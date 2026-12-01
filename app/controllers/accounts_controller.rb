@@ -862,7 +862,7 @@ class AccountsController < ApplicationController
         latest_sync = item.syncs.ordered.first
         @pluggy_sync_stats_map[item.id] = latest_sync&.sync_stats || {}
       end
-      
+
       # Fio sync stats
       @fio_sync_stats_map = {}
       @fio_items.each do |item|

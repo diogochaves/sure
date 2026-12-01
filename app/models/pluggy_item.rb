@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class PluggyItem < ApplicationRecord
-  include Syncable, Provided, Encryptable, Unlinking
+  include Syncable, Provided, Encryptable, Unlinking, DestroyableLater
 
   enum :status, { good: "good", requires_update: "requires_update" }, default: :good
 
@@ -60,11 +60,6 @@ class PluggyItem < ApplicationRecord
 
   def syncer
     PluggyItem::Syncer.new(self)
-  end
-
-  def destroy_later
-    update!(scheduled_for_deletion: true)
-    DestroyJob.perform_later(self)
   end
 
 

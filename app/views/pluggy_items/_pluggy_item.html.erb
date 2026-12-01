@@ -1,4 +1,4 @@
-<%# locals: (pluggy_item:) %>
+<%# locals: (pluggy_item:, visible_accounts:) %>
 
 <%= tag.div id: dom_id(pluggy_item) do %>
   <%= render DS::Disclosure.new(variant: :card, open: true) do |disclosure| %>
@@ -81,8 +81,8 @@
 
     <% unless pluggy_item.scheduled_for_deletion? %>
       <div class="space-y-4 mt-4">
-        <% if pluggy_item.accounts.any? %>
-          <%= render "accounts/index/account_groups", accounts: pluggy_item.accounts %>
+        <% if visible_accounts.any? %>
+          <%= render "accounts/index/account_groups", accounts: visible_accounts %>
         <% end %>
 
         <%# Sync summary (collapsible) - using shared ProviderSyncSummary component %>
@@ -93,7 +93,8 @@
            end %>
         <%= render ProviderSyncSummary.new(
           stats: stats,
-          provider_item: pluggy_item
+          provider_item: pluggy_item,
+          show_account_details: visible_accounts.size == pluggy_item.accounts.size
         ) %>
 
         <%# Compute unlinked accounts (no AccountProvider link) %>
