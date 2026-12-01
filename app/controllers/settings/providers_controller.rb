@@ -120,6 +120,31 @@ class Settings::ProvidersController < ApplicationController
       @panel_partial = panel[:partial]
       @panel_title   = panel[:title]
       load_provider_items(provider_key)
+
+      # Mint the Pluggy token only on POST; item_id selects CREATE or UPDATE mode.
+      if provider_key == "pluggy"
+        @connect_item = PluggyItem.preferred_for_connect(Current.family)
+        if @connect_item&.credentials_configured? && request.post?
+          begin
+            @connect_token = @connect_item.pluggy_provider.connect_token(
+              client_user_id: @connect_item.client_user_id,
+              webhook_url: @connect_item.webhook_url,
+              redirect_url: @connect_item.redirect_url,
+              item_id: @connect_item.pluggy_item_id.presence
+            )
+          rescue Provider::Pluggy::Error => e
+            # Show provider errors in the drawer instead of returning 500.
+            Rails.logger.error "Failed to mint Pluggy connect token: #{e.class} - #{e.message}"
+            @error_message = e.message
+          end
+        end
+      end
+
+      if provider_key == "pluggy" && request.post?
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Turbo-Cache-Control"] = "no-cache"
+      end
+
       return render :connect_form
     end
 
@@ -231,7 +256,8 @@ class Settings::ProvidersController < ApplicationController
       { key: "indexa_capital", title: "Indexa Capital",  turbo_id: "indexa_capital", partial: "indexa_capital_panel" },
       { key: "sophtron",       title: "Sophtron",        turbo_id: "sophtron",       partial: "sophtron_panel" },
       { key: "questrade",      title: "Questrade",       turbo_id: "questrade",      partial: "questrade_panel" },
-      { key: "sharesight",     title: "Sharesight",      turbo_id: "sharesight",     partial: "sharesight_panel" }
+      { key: "sharesight",     title: "Sharesight",      turbo_id: "sharesight",     partial: "sharesight_panel" },
+      { key: "pluggy",         title: "Pluggy",          turbo_id: "pluggy",         partial: "pluggy_panel" }
     ].freeze
 
     FAMILY_PANEL_KEYS = FAMILY_PANELS.map { |p| p[:key] }.freeze
@@ -264,7 +290,8 @@ class Settings::ProvidersController < ApplicationController
       "trading212"     => "Trading212Item",
       "trade_republic" => "TradeRepublicItem",
       "indexa_capital" => "IndexaCapitalItem",
-      "sophtron"       => "SophtronItem"
+      "sophtron"       => "SophtronItem",
+      "pluggy"         => "PluggyItem"
     }.freeze
 
     def load_provider_items(provider_key)
@@ -321,6 +348,8 @@ class Settings::ProvidersController < ApplicationController
         @questrade_items = Current.family.questrade_items.active.ordered
       when "sharesight"
         @sharesight_items = Current.family.sharesight_items.active.ordered
+      when "pluggy"
+        @pluggy_items = Current.family.pluggy_items.ordered.includes(:syncs, :pluggy_accounts)
       end
     end
 
@@ -361,6 +390,8 @@ class Settings::ProvidersController < ApplicationController
       @onchain_wallet_items = Current.family.onchain_wallet_items.active.ordered
       @questrade_items = Current.family.questrade_items.active.ordered.select(:id)
       @sharesight_items = Current.family.sharesight_items.active.ordered
+      @pluggy_items = Current.family.pluggy_items.where.not(client_id: [ nil, "" ]).ordered.select(:id, :pluggy_item_id, :client_id, :client_secret, :family_id)
+      @connect_item = PluggyItem.preferred_for_connect(Current.family)
       @fio_items = Current.family.fio_items.active.ordered
 
       # Wallet uploads are managed on iOS. Only expose linked accounts the
@@ -414,7 +445,8 @@ class Settings::ProvidersController < ApplicationController
         "trading212"     => @trading212_items,
         "trade_republic" => @trade_republic_items,
         "indexa_capital" => @indexa_capital_items,
-        "sophtron"       => @sophtron_items
+        "sophtron"       => @sophtron_items,
+        "pluggy"         => @pluggy_items
       }
     end
 

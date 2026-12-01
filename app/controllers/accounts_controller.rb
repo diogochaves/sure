@@ -49,6 +49,7 @@ class AccountsController < ApplicationController
     @questrade_items = visible_provider_items(family.questrade_items.ordered.with_attached_logo.includes(:accounts, questrade_accounts: :account_provider))
     @sharesight_items = visible_provider_items(family.sharesight_items.ordered.with_attached_logo.includes(sharesight_accounts: [ :account, :linked_account ])).sort_by(&:created_at)
     @wise_items = visible_provider_items(family.wise_items.ordered.includes(:wise_accounts, :accounts))
+    @pluggy_items = visible_provider_items(family.pluggy_items.ordered.with_attached_logo.includes(:syncs, :pluggy_accounts))
     @trade_republic_items = visible_provider_items(
       family.trade_republic_items.ordered.includes(trade_republic_accounts: { account_provider: :account })
     )
@@ -583,6 +584,7 @@ class AccountsController < ApplicationController
         @questrade_items,
         @sharesight_items,
         @wise_items,
+        @pluggy_items,
         @trade_republic_items,
         @onchain_wallet_items
       ].flatten.compact
@@ -854,6 +856,13 @@ class AccountsController < ApplicationController
         @wise_sync_stats_map[item.id] = latest_sync&.sync_stats || {}
       end
 
+      # Pluggy sync stats
+      @pluggy_sync_stats_map = {}
+      @pluggy_items.each do |item|
+        latest_sync = item.syncs.ordered.first
+        @pluggy_sync_stats_map[item.id] = latest_sync&.sync_stats || {}
+      end
+      
       # Fio sync stats
       @fio_sync_stats_map = {}
       @fio_items.each do |item|
