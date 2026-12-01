@@ -1,8 +1,15 @@
 # frozen_string_literal: true
 
 class PluggyAccount < ApplicationRecord
-  include CurrencyNormalizable
+  include CurrencyNormalizable, Encryptable
   include PluggyAccount::DataHelpers
+
+  if encryption_ready?
+    encrypts :raw_payload
+    encrypts :raw_transactions_payload
+    encrypts :raw_holdings_payload
+    encrypts :raw_activities_payload
+  end
 
   belongs_to :pluggy_item
 

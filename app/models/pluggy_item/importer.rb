@@ -111,11 +111,11 @@ class PluggyItem::Importer
     # a non-empty snapshot, else the lexically-smallest id in /accounts. Returns
     # nil when there's no investment-type account (caller synthesizes).
     def investment_container_id(investment_account_ids)
+      # raw_holdings_payload is encrypted, so the non-empty check runs in Ruby.
       existing = @pluggy_item.pluggy_accounts
         .where(account_type: "investment")
-        .where("jsonb_array_length(raw_holdings_payload) > 0")
         .order(:pluggy_account_id)
-        .first
+        .find { |account| Array(account.raw_holdings_payload).any? }
       return existing.pluggy_account_id if existing
       investment_account_ids.min
     end

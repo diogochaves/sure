@@ -251,8 +251,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     # — not inv-b, despite inv-b now being first.
     carriers = @pluggy_item.pluggy_accounts
       .where(account_type: "investment")
-      .where("jsonb_array_length(raw_holdings_payload) > 0")
-    assert_equal 1, carriers.count, "run 2: exactly one container carries the snapshot (no stale duplicate)"
+      .select { |account| Array(account.raw_holdings_payload).any? }
+    assert_equal 1, carriers.size, "run 2: exactly one container carries the snapshot (no stale duplicate)"
     assert_equal "inv-a", carriers.first.pluggy_account_id,
                  "run 2: inv-a remains the container across the /accounts order swap (sticky pick)"
 
