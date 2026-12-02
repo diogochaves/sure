@@ -1,0 +1,24 @@
+<%= render DS::Card.new do %>
+  <section id="<%= dom_id(goal, :liquidity) %>" class="space-y-3">
+    <div class="flex items-center gap-2">
+      <h2 class="text-lg font-medium text-primary"><%= t("goals.liquidity_breakdown.heading") %></h2>
+      <%= render DS::Pill.new(label: t("shared.preview")) %>
+    </div>
+
+    <dl class="space-y-2">
+      <%= render DS::DetailRow.new(label: t("goals.liquidity_breakdown.available_today"),
+                                   value: liquidity.available_today_money.format(precision: 0),
+                                   value_class: "tabular-nums privacy-sensitive") %>
+      <% liquidity.later_tranches.each do |tranche| %>
+        <%= render DS::DetailRow.new(label: tranche_label(tranche),
+                                     value: tranche.money.format(precision: 0),
+                                     value_class: "tabular-nums privacy-sensitive") %>
+      <% end %>
+    </dl>
+
+    <p class="text-xs text-secondary"><%= t("goals.liquidity_breakdown.rule") %></p>
+    <% if liquidity.partially_backed_accounts.any? %>
+      <p class="text-xs text-secondary"><%= t("goals.liquidity_breakdown.partial", accounts: partial_account_names) %></p>
+    <% end %>
+  </section>
+<% end %>
