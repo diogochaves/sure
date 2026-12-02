@@ -512,6 +512,7 @@ Rails.application.routes.draw do
 
     resources :budget_categories, only: %i[index show update] do
       post :move, on: :collection
+      post :fund_targets, on: :collection, to: "budget_categories/target_fundings#create"
       resource :target, only: %i[new create edit update destroy], controller: "budget_categories/targets" do
         post :fund
       end

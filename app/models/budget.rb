@@ -289,6 +289,25 @@ class Budget < ApplicationRecord
     [ available_cash - earmarked_for_goals, 0 ].max
   end
 
+  # Categories whose dated target wants more this month than they are given.
+  def underfunded_target_categories
+    budget_categories.includes(category: :target).select { |bc| bc.target_progress&.shortfall&.positive? }
+  end
+
+  # Gives every underfunded target's category what it needs this month, as
+  # the per-row button does, and recomputes the rollover chain once. Returns
+  # the categories it changed.
+  def fund_category_targets!
+    funded = underfunded_target_categories
+    return [] if funded.empty?
+
+    transaction do
+      funded.each { |bc| bc.update_budgeted_spending!(bc.target_progress.needed.amount) }
+    end
+    Budget::RolloverCalculator.new(family: family, user: user).recompute!
+    funded
+  end
+
   def name
     if family.uses_custom_month_start?
       I18n.t(
