@@ -19,6 +19,9 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
         the same for every open month. Negative means the budget promised more
         than there is (overassigned).
 
+        `age_of_money_days` is YNAB's age of money: how long, on average, the
+        money behind the last 10 spendings had been in the accounts.
+
         `next_month` says whether the month after the current one is already
         paid for by cash in hand ("a month ahead"): `gap` is what is missing;
         before it is budgeted, `needed` is the current month's plan.
@@ -61,6 +64,7 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
       to_invest: amount(ready.to_invest, budget.currency),
       assigned_to_later_months: amount(ready.assigned_to_later_months, budget.currency),
       card_payments: amount(ready.card_payments, budget.currency),
+      age_of_money_days: budget.age_of_money,
       next_month: {
         month: ready.next_month.start_date.strftime("%Y-%m"),
         budgeted: ready.next_month.budgeted,

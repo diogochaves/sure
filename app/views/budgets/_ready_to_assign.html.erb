@@ -73,6 +73,14 @@
     <% end %>
   </div>
 
+  <% if (age = budget.age_of_money) %>
+    <dl class="mt-3 pt-3 border-t border-subdued">
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".age_of_money"), hint: t(".age_of_money_hint"),
+            value: t(".age_of_money_days", count: age) %>
+    </dl>
+  <% end %>
+
   <% if ready.to_invest.positive? %>
     <dl class="mt-3 pt-3 border-t border-subdued">
       <%= render "budgets/ready_to_assign_line",

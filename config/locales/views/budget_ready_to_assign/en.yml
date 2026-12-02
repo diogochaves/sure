@@ -17,6 +17,11 @@ en:
       overassigned_hint: The budget has promised more than the cash in your accounts.
       to_invest: To invest
       to_invest_hint: Saved for goals, but sitting in accounts that earn no interest.
+      age_of_money: Age of money
+      age_of_money_hint: How many days, on average, the money behind the last 10 spendings had been in the accounts. A month ahead is past 30.
+      age_of_money_days:
+        one: "1 day"
+        other: "%{count} days"
       cards: Card bills to pay
       cards_hint: Card purchases already taken from categories and not yet paid (future installments aside).
       later: Already assigned to later months

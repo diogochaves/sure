@@ -279,6 +279,16 @@ class Budget < ApplicationRecord
     @ready_to_assign ||= Budget::ReadyToAssign.new(self)
   end
 
+  # YNAB's age of money, in days; see Budget::AgeOfMoney.
+  def age_of_money
+    @age_of_money ||= Budget::AgeOfMoney.new(self).days
+  end
+
+  # An amount in another currency, in this budget's (zero when no rate).
+  def to_budget_currency(amount, from_currency)
+    convert_to_budget_currency(amount, from_currency)
+  end
+
   # Live cash only describes months still to be spent. A past month's
   # envelopes are closed, so subtracting them from today's balances means
   # nothing.

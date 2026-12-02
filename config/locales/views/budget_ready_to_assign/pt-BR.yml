@@ -17,6 +17,11 @@ pt-BR:
       overassigned_hint: O orçamento prometeu mais do que há em conta.
       to_invest: A aplicar
       to_invest_hint: Guardado para metas, mas parado em contas que não rendem.
+      age_of_money: Idade do dinheiro
+      age_of_money_hint: Há quantos dias, em média, o dinheiro gasto nos últimos 10 gastos estava em conta. Um mês à frente passa de 30.
+      age_of_money_days:
+        one: "1 dia"
+        other: "%{count} dias"
       cards: Fatura do cartão a pagar
       cards_hint: Compras no cartão que já saíram das categorias e ainda não foram pagas (sem as parcelas futuras).
       later: Já destinado aos próximos meses
