@@ -36,8 +36,9 @@ class Holding < ApplicationRecord
   # as on #reload: `changed?` is false again by then and cannot tell.
   after_save :forget_derived_answers
 
+  # Providers pad some names ("Cdb   Banco C6 S.A."), so runs of spaces collapse.
   def name
-    security.name || ticker
+    security.name&.squish.presence || ticker
   end
 
   def weight

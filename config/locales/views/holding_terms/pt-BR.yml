@@ -5,6 +5,7 @@ pt-BR:
       redeemable_today: Resgatável hoje
       locked_until: Travado até %{date}
       locked_until_maturity: Travado até o vencimento
+    matures: vence %{date}
     rate:
       percent_of_index: "%{percent} do %{index}"
       annual: "%{rate} a.a."

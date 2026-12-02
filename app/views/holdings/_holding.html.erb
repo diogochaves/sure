@@ -11,7 +11,9 @@
       <div class="space-y-0.5">
         <%= link_to holding.name, holding_path(holding), data: { turbo_frame: :drawer }, class: "hover:underline" %>
 
-        <% if holding.amount %>
+        <% if holding.amount && preview_features_enabled? && holding.holding_term&.fixed_income? && (subtitle = holding_term_subtitle(holding.holding_term)) %>
+          <%= tag.p subtitle, class: "text-secondary text-xs" %>
+        <% elsif holding.amount %>
           <%= tag.p holding.ticker, class: "text-secondary text-xs uppercase" %>
         <% else %>
           <%= render "missing_price_tooltip" %>

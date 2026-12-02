@@ -1255,6 +1255,12 @@ class HoldingTest < ActiveSupport::TestCase
     assert_nil @amzn.provider_security_id
   end
 
+  test "name collapses the runs of spaces some providers pad it with" do
+    holding = @account.holdings.create!(security: Security.create!(ticker: "CDB1", name: "Cdb   Banco C6 S.A."), date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
+
+    assert_equal "Cdb Banco C6 S.A.", holding.name
+  end
+
   private
 
     def assert_cost(expected, actual, message)
