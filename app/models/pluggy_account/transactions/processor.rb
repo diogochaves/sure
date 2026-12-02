@@ -126,10 +126,16 @@ class PluggyAccount::Transactions::Processor
       amount = parse_decimal(data[:amount])
       return nil if amount.nil?
 
-      # Pluggy convention: positive = credit (money in), negative = debit (money out).
-      # Sure convention: positive = money out, negative = money in.
-      # Negate so Pluggy credits become Sure inflows (negative) and vice versa.
-      -amount
+      # Sure: positive = money out. Pluggy signs bank transactions from the
+      # account holder's side (positive = money in), so those are negated, but
+      # signs credit card transactions from the card ledger's side (positive =
+      # a new charge, negative = a payment or refund), which already matches
+      # Sure. See https://docs.pluggy.ai/docs/transactions.
+      credit_card? ? amount : -amount
+    end
+
+    def credit_card?
+      pluggy_account.account_type.to_s.downcase.include?("credit")
     end
 
     def build_extra_metadata(data)

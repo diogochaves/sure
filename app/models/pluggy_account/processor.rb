@@ -46,12 +46,13 @@ class PluggyAccount::Processor
       type.to_s.downcase == "investment"
     end
 
-    # Upsert the linked Account's balance. Pluggy reports credit-card/loan
-    # balances as negative for a positive position, so negate to match Sure's
-    # sign convention (positive = money-out) on those accountables.
+    # Upsert the linked Account's balance. A credit card's Pluggy balance is
+    # the amount owed (positive; negative only after overpaying the bill), the
+    # same convention as Sure's CreditCard balance, so it is kept as is. Loan
+    # balances are negated to Sure's positive-owed convention.
     def upsert_balance
       balance = pluggy_account.current_balance || 0
-      balance = -balance if account.accountable_type.in?([ "CreditCard", "Loan" ])
+      balance = -balance if account.accountable_type == "Loan"
 
       account.assign_attributes(
         balance: balance,

@@ -36,6 +36,22 @@ class PluggyAccount::ProcessorTest < ActiveSupport::TestCase
     assert result[:transactions]
   end
 
+  # Pluggy reports a credit card's balance as the amount owed (positive), which
+  # is already Sure's CreditCard convention.
+  test "process keeps a credit card's owed balance positive" do
+    card_account = stub("Account", id: 2, accountable_type: "CreditCard", currency: "BRL", broadcast_sync_complete: true)
+    card_account.expects(:assign_attributes).with(has_entries(balance: 1200.0, cash_balance: 1200.0))
+    card_account.stubs(:save!).returns(true)
+    card_account.expects(:set_current_balance).with(1200.0)
+    @pluggy_account.stubs(:current_account).returns(card_account)
+    @pluggy_account.stubs(:account_type).returns("CREDIT")
+    @pluggy_account.stubs(:raw_payload).returns("type" => "CREDIT")
+    @pluggy_account.stubs(:raw_transactions_payload).returns([])
+    @pluggy_account.stubs(:current_balance).returns(1200.0)
+
+    PluggyAccount::Processor.new(@pluggy_account).process
+  end
+
   test "process dispatches holdings processor for an investment account" do
     @pluggy_account.stubs(:account_type).returns("investment")
     @pluggy_account.stubs(:raw_payload).returns("type" => "investment")

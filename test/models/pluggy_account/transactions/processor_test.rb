@@ -1,10 +1,21 @@
 require "test_helper"
 
 class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
-  test "parse_transaction_amount negates Pluggy amount" do
+  test "parse_transaction_amount negates bank account amounts" do
     p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
     assert_equal(-100, p.send(:parse_transaction_amount, { "amount" => 100 }))
     assert_equal(50, p.send(:parse_transaction_amount, { "amount" => -50 }))
+  end
+
+  # Pluggy signs card transactions from the card ledger's side: a purchase is
+  # positive and a bill payment or refund negative, which is already Sure's
+  # positive-is-money-out convention.
+  test "parse_transaction_amount keeps credit card amounts as Pluggy signs them" do
+    card = pluggy_accounts(:one)
+    card.account_type = "CREDIT"
+    p = PluggyAccount::Transactions::Processor.new(card)
+    assert_equal(75, p.send(:parse_transaction_amount, { "amount" => 75, "type" => "DEBIT" }))
+    assert_equal(-150, p.send(:parse_transaction_amount, { "amount" => -150, "type" => "CREDIT" }))
   end
 
   test "build_extra_metadata flags pending from status" do
