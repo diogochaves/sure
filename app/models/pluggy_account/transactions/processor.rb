@@ -139,6 +139,18 @@ class PluggyAccount::Transactions::Processor
       credit_card? ? amount : -amount
     end
 
+    # Pluggy keeps a card's open-bill purchases and future installments
+    # PENDING until the bill closes, yet each already carries the bill it posts
+    # to (creditCardMetadata.billPostDate) and keeps its id when it posts. They
+    # are real spending, so only a card transaction with no bill yet (a bare
+    # authorization) stays pending; otherwise budgets would miss the open bill.
+    def pending?(data)
+      return false unless data[:status].to_s.upcase == "PENDING"
+      return true unless credit_card?
+
+      data.dig(:creditCardMetadata, :billPostDate).blank?
+    end
+
     def credit_card?
       pluggy_account.account_type.to_s.downcase.include?("credit")
     end
@@ -151,7 +163,7 @@ class PluggyAccount::Transactions::Processor
       {
         "pluggy" => {
           "id" => data[:id]&.to_s,
-          "pending" => (data[:status].to_s.upcase == "PENDING"),
+          "pending" => pending?(data),
           "merchant" => merchant,
           "category" => data[:category]
         }.compact

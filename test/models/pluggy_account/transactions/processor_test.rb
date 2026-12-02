@@ -75,4 +75,21 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert_equal "BRL", brl[:currency]
     assert_nil brl[:extra]["pluggy"]["fx_from"]
   end
+
+  test "a pending card transaction already on a bill is not pending" do
+    card = pluggy_accounts(:one)
+    card.account_type = "CREDIT"
+    p = PluggyAccount::Transactions::Processor.new(card)
+
+    on_bill = p.send(:build_extra_metadata, { "id" => "c1", "status" => "PENDING", "creditCardMetadata" => { "billPostDate" => "2026-12-03" } })
+    refute on_bill["pluggy"]["pending"]
+
+    authorization = p.send(:build_extra_metadata, { "id" => "c2", "status" => "PENDING", "creditCardMetadata" => {} })
+    assert authorization["pluggy"]["pending"]
+  end
+
+  test "a pending bank transaction stays pending" do
+    p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
+    assert p.send(:build_extra_metadata, { "id" => "b1", "status" => "PENDING" })["pluggy"]["pending"]
+  end
 end
