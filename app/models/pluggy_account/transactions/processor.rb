@@ -91,18 +91,23 @@ class PluggyAccount::Transactions::Processor
       external_id = (data[:id] || data[:transaction_id]).to_s
       return nil if external_id.blank?
 
-      # Parse transaction attributes
-      amount = parse_transaction_amount(data)
+      # A purchase in another currency carries the operation's amount and
+      # currency plus `amountInAccountCurrency`, the figure the account (e.g. a
+      # BRL card bill) is actually charged. Book that one in the account's
+      # currency and keep the operation's in extra, as Monobank does.
+      fx = foreign_operation(data)
+      amount = parse_transaction_amount(fx ? data.merge(amount: fx[:account_amount]) : data)
       return nil if amount.nil?
 
       date = parse_date(data[:date] || data[:transaction_date] || data[:posted_at])
       return nil if date.nil?
 
       name = data[:name] || data[:description] || data[:merchant_name] || "Transaction"
-      currency = extract_currency(data, fallback: account.currency)
+      currency = fx ? account.currency : extract_currency(data, fallback: account.currency)
 
       # Build provider-specific metadata for transaction.extra
       extra = build_extra_metadata(data)
+      extra["pluggy"].merge!("fx_from" => fx[:currency], "fx_amount" => fx[:amount].to_s) if fx
 
       # debug (not info): this fires per-transaction on every sync, so info-level
       # would flood the log, and amount is financial PII — keep the trace at debug
@@ -151,6 +156,19 @@ class PluggyAccount::Transactions::Processor
           "category" => data[:category]
         }.compact
       }
+    end
+
+    # The operation's currency and amount when it differs from the account's
+    # and Pluggy reports what the account was charged; nil otherwise, in which
+    # case the entry keeps the operation's own amount and currency.
+    def foreign_operation(data)
+      operation_currency = extract_currency(data)
+      return if operation_currency.blank? || account.currency.blank? || operation_currency == account.currency.to_s.upcase
+
+      account_amount = parse_decimal(data[:amountInAccountCurrency])
+      return if account_amount.nil?
+
+      { currency: operation_currency, amount: parse_decimal(data[:amount]), account_amount: account_amount }
     end
 
     # Override DataHelpers#extract_currency to honor Pluggy's `currencyCode`

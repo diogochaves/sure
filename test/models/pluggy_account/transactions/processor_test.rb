@@ -45,4 +45,34 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert_equal "pluggy", recorded.first[:source]
     assert_equal "t1", recorded.first[:external_id]
   end
+
+  test "a foreign-currency card purchase is booked at the amount charged in the account currency" do
+    recorded = []
+    fake_adapter = Object.new
+    fake_adapter.define_singleton_method(:import_transaction) { |**opts| recorded << opts; true }
+
+    card = pluggy_accounts(:one)
+    card.account_type = "CREDIT"
+    card.stubs(:current_account).returns(OpenStruct.new(currency: "BRL", id: 1))
+    card.stubs(:raw_transactions_payload).returns([
+      { "id" => "t-usd", "amount" => 1, "amountInAccountCurrency" => 5.95, "currencyCode" => "USD", "type" => "DEBIT",
+        "status" => "POSTED", "date" => "2026-11-26", "description" => "Github" },
+      { "id" => "t-brl", "amount" => 20, "amountInAccountCurrency" => nil, "currencyCode" => "BRL", "type" => "DEBIT",
+        "status" => "POSTED", "date" => "2026-11-26", "description" => "Padaria" }
+    ])
+    PluggyAccount::Transactions::Processor.any_instance.stubs(:import_adapter).returns(fake_adapter)
+
+    PluggyAccount::Transactions::Processor.new(card).process
+
+    usd = recorded.find { |r| r[:external_id] == "t-usd" }
+    assert_equal 5.95.to_d, usd[:amount].to_d
+    assert_equal "BRL", usd[:currency]
+    assert_equal "USD", usd[:extra]["pluggy"]["fx_from"]
+    assert_equal "1.0", usd[:extra]["pluggy"]["fx_amount"]
+
+    brl = recorded.find { |r| r[:external_id] == "t-brl" }
+    assert_equal 20.to_d, brl[:amount].to_d
+    assert_equal "BRL", brl[:currency]
+    assert_nil brl[:extra]["pluggy"]["fx_from"]
+  end
 end
