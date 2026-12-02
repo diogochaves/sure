@@ -230,7 +230,8 @@ class Assistant::Function::CreateGoal < Assistant::Function
 
       raw.each_with_object({}) do |(account_name, amount), acc|
         value = parse_decimal(amount)
-        acc[account_name.to_s.strip] = value if value && value.positive?
+        # Zero is a fixed earmark that starts empty, not "whatever is spare".
+        acc[account_name.to_s.strip] = value if value && !value.negative?
       end
     end
 

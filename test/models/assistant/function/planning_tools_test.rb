@@ -149,6 +149,17 @@ class Assistant::Function::PlanningToolsTest < ActiveSupport::TestCase
     assert_equal 1_250, link.reload.allocated_amount
   end
 
+  test "create_goal reads a zero earmark as a fixed, empty one" do
+    other = Account.create!(family: @family, accountable: Depository.new, name: "Spare", currency: "USD", balance: 1_000)
+
+    result = Assistant::Function::CreateGoal.new(@user).call(
+      "name" => "Buffer", "target_amount" => 500, "linked_account_names" => [ "Spare" ], "earmarks" => { "Spare" => 0 }
+    )
+
+    assert result[:success], result.inspect
+    assert_equal 0, @family.goals.find_by!(name: "Buffer").goal_accounts.find_by!(account: other).allocated_amount
+  end
+
   private
     def tool(name)
       Assistant::Function.const_get(name).new(@user)
