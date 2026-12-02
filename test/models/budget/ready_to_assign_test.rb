@@ -262,6 +262,25 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
     assert_equal 1_000, next_month.gap, "12,000 − 5,000 held leaves 7,000; 8,000 needed"
   end
 
+  test "what the cards owe for counted spending comes out, future installments aside" do
+    depository(10_000)
+    card = Account.create!(family: @family, accountable: CreditCard.new, name: "Card", currency: @family.currency, balance: 1_500)
+    create_transaction(account: card, name: "Laptop 2/3", amount: 300, currency: @family.currency, date: Date.current.next_month)
+    budget = bootstrap
+
+    ready = reloaded(budget).ready_to_assign
+
+    assert_equal 1_200, ready.card_payments
+    assert_equal 8_800, ready.amount
+  end
+
+  test "a card in credit owes nothing" do
+    depository(10_000)
+    Account.create!(family: @family, accountable: CreditCard.new, name: "Card", currency: @family.currency, balance: -50)
+
+    assert_equal 0, reloaded(bootstrap).ready_to_assign.card_payments
+  end
+
   private
     def bootstrap(user: nil)
       Budget.find_or_bootstrap(@family, start_date: Date.current, user: user).tap do |budget|

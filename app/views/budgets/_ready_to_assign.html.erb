@@ -27,13 +27,16 @@
     <%= render "budgets/ready_to_assign_line",
           label: t(".held"), hint: t(".held_hint"),
           value: "−#{format_money(ready.held_by_categories_money)}", value_class: "text-sm text-secondary",
-          row_class: ready.assigned_to_later_months.positive? ? nil : "border-b border-subdued pb-2" %>
+          row_class: nil %>
     <% if ready.assigned_to_later_months.positive? %>
       <%= render "budgets/ready_to_assign_line",
             label: t(".later"), hint: t(".later_hint"),
-            value: "−#{format_money(ready.assigned_to_later_months_money)}", value_class: "text-sm text-secondary",
-            row_class: "border-b border-subdued pb-2" %>
+            value: "−#{format_money(ready.assigned_to_later_months_money)}", value_class: "text-sm text-secondary" %>
     <% end %>
+    <%= render "budgets/ready_to_assign_line",
+          label: t(".cards"), hint: t(".cards_hint"),
+          value: "−#{format_money(ready.card_payments_money)}", value_class: "text-sm text-secondary",
+          row_class: "border-b border-subdued pb-2" %>
 
     <% if ready.overassigned? %>
       <%= render "budgets/ready_to_assign_line",

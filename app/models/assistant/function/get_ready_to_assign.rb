@@ -13,7 +13,9 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
         checking and savings, minus goal earmarks on those accounts, minus
         what the current month's categories still hold (allocation plus
         rollover minus spending, per envelope), minus what later months'
-        budgets have already assigned, equals ready to assign. It is one pool,
+        budgets have already assigned, minus what the credit cards owe for
+        spending already counted (`card_payments`, future installments
+        aside), equals ready to assign. It is one pool,
         the same for every open month. Negative means the budget promised more
         than there is (overassigned).
 
@@ -58,6 +60,7 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
       overassigned: ready.overassigned?,
       to_invest: amount(ready.to_invest, budget.currency),
       assigned_to_later_months: amount(ready.assigned_to_later_months, budget.currency),
+      card_payments: amount(ready.card_payments, budget.currency),
       next_month: {
         month: ready.next_month.start_date.strftime("%Y-%m"),
         budgeted: ready.next_month.budgeted,

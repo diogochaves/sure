@@ -17,6 +17,8 @@ en:
       overassigned_hint: The budget has promised more than the cash in your accounts.
       to_invest: To invest
       to_invest_hint: Saved for goals, but sitting in accounts that earn no interest.
+      cards: Card bills to pay
+      cards_hint: Card purchases already taken from categories and not yet paid (future installments aside).
       later: Already assigned to later months
       later_hint: What the following months' budgets have already given their categories.
       next_month:
