@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -420,6 +420,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_120000) do
     t.datetime "updated_at", null: false
     t.index ["family_id", "agreed", "created_at"], name: "index_categorization_comparisons_on_family_agreement"
     t.index ["transaction_id"], name: "index_categorization_comparisons_on_transaction_id"
+  end
+
+  create_table "category_targets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "category_id", null: false
+    t.decimal "amount", precision: 19, scale: 4, null: false
+    t.string "currency", null: false
+    t.date "target_date", null: false
+    t.integer "repeat_every_months"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id"], name: "index_category_targets_on_category_id", unique: true
+    t.check_constraint "amount > 0::numeric", name: "category_targets_amount_positive"
+    t.check_constraint "repeat_every_months IS NULL OR repeat_every_months > 0", name: "category_targets_repeat_positive"
   end
 
   create_table "chats", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3264,6 +3277,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_120000) do
   add_foreign_key "categories", "families"
   add_foreign_key "categorization_comparisons", "families"
   add_foreign_key "categorization_comparisons", "transactions", on_delete: :nullify
+  add_foreign_key "category_targets", "categories", on_delete: :cascade
   add_foreign_key "chats", "users"
   add_foreign_key "coinbase_accounts", "coinbase_items"
   add_foreign_key "coinbase_items", "families"

@@ -1,0 +1,7 @@
+<%= render DS::Dialog.new(width: "md") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: @budget_category.category.display_name) %>
+
+  <% dialog.with_body do %>
+    <%= render "budget_categories/targets/form", target: @target, budget: @budget, budget_category: @budget_category %>
+  <% end %>
+<% end %>

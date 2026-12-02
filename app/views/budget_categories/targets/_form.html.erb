@@ -1,0 +1,42 @@
+<%# locals: (target:, budget:, budget_category:) %>
+
+<% repeat_choices = [ [ t("budget_categories.targets.form.repeat_none"), "" ] ] +
+     CategoryTarget::REPEAT_OPTIONS.map { |months| [ category_target_repeat_label(months), months ] } %>
+<% repeat_choices << [ category_target_repeat_label(target.repeat_every_months), target.repeat_every_months ] if target.repeats? && CategoryTarget::REPEAT_OPTIONS.exclude?(target.repeat_every_months) %>
+
+<%= styled_form_with model: target,
+                     url: budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                     method: target.new_record? ? :post : :patch,
+                     class: "space-y-4" do |f| %>
+  <% if target.errors.any? %>
+    <%= render DS::Alert.new(message: target.errors.full_messages.to_sentence, variant: :error) %>
+  <% end %>
+
+  <%= f.money_field :amount,
+                    label: t("budget_categories.targets.form.amount_label"),
+                    currency_value_override: target.currency,
+                    hide_currency: true,
+                    min: Money::Currency.new(target.currency).step,
+                    required: true,
+                    autofocus: true,
+                    input_class: "privacy-sensitive privacy-sensitive-interactive" %>
+
+  <%= f.month_field :target_date,
+                    label: t("budget_categories.targets.form.target_date_label"),
+                    value: target.target_date&.strftime("%Y-%m"),
+                    required: true %>
+
+  <%= f.select :repeat_every_months,
+               repeat_choices,
+               { label: t("budget_categories.targets.form.repeat_label"),
+                 help_text: t("budget_categories.targets.form.repeat_help") } %>
+
+  <p class="text-xs text-secondary"><%= t("budget_categories.targets.form.explanation") %></p>
+
+  <div class="flex justify-end gap-2 pt-1">
+    <%= render DS::Button.new(text: t("budget_categories.targets.form.cancel"),
+                              variant: :secondary,
+                              data: { action: "DS--dialog#close" }) %>
+    <%= render DS::Button.new(text: t("budget_categories.targets.form.save"), type: :submit) %>
+  </div>
+<% end %>
