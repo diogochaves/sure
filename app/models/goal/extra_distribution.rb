@@ -27,11 +27,14 @@ class Goal::ExtraDistribution
   end
 
   # kind: :refill or :share. blocked: why the goal got nothing it would have
-  # (:whole_account, :missing_exchange_rate), nil otherwise.
-  Line = Data.define(:goal, :kind, :amount, :blocked)
+  # (:whole_account, :missing_exchange_rate), nil otherwise. full: the goal was
+  # already at its target, so it had no room.
+  Line = Data.define(:goal, :kind, :amount, :blocked, :full)
 
   def self.distributable?(entry)
+    # Pending income can still change or vanish before it posts.
     entry.entryable.is_a?(Transaction) &&
+      !entry.entryable.pending? &&
       entry.amount.negative? &&
       entry.account.accountable_type == "Depository" &&
       !entry.excluded? &&
@@ -156,7 +159,7 @@ class Goal::ExtraDistribution
         take = blocked ? 0.to_d : [ pool, need ].min
         pool -= take
         given[goal.id] += take
-        result << Line.new(goal: goal, kind: :refill, amount: take, blocked: blocked) if take.positive? || blocked
+        result << Line.new(goal: goal, kind: :refill, amount: take, blocked: blocked, full: !blocked && need.zero?)
       end
 
       base = pool
@@ -165,7 +168,7 @@ class Goal::ExtraDistribution
         room, blocked = room_for(goal, given[goal.id])
         take = blocked ? 0.to_d : [ share, room ].min
         given[goal.id] += take
-        result << Line.new(goal: goal, kind: :share, amount: take, blocked: blocked)
+        result << Line.new(goal: goal, kind: :share, amount: take, blocked: blocked, full: !blocked && room.zero?)
       end
 
       result

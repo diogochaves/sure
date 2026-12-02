@@ -8,7 +8,7 @@ en:
         no_rule: No goal has a refill or a percentage. Set the extra income rule first.
         refill: Refill to target
         share: "%{percent}% of the rest"
-        full: goal already full
+        full: already at target
         blocked:
           whole_account: Already counts this whole account
           missing_exchange_rate: No exchange rate
