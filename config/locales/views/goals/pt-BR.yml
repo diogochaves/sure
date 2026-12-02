@@ -17,6 +17,7 @@ pt-BR:
       title: Metas
       subtitle: Guarde dinheiro para o que importa.
       new_goal: Nova meta
+      extra_distribution: Regra do dinheiro extra
       empty_filtered: Nenhuma meta encontrada.
       pending_pledges_callout: Você tem aportes pendentes. O Sure vai confirmá-los na próxima sincronização.
       kpi:

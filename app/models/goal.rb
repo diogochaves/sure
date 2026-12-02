@@ -40,6 +40,9 @@ class Goal < ApplicationRecord
   # (#3964).
   PROGRESS_BASES = %w[balance contributions].freeze
   validates :progress_basis, inclusion: { in: PROGRESS_BASES }
+  # The rule for sharing out extra income (Goal::ExtraDistribution).
+  validates :extra_refill_position, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :extra_share_percent, numericality: { greater_than: 0, less_than_or_equal_to: 100 }, allow_nil: true
   # A reserve measured in months is derived, not typed: computing it only in
   # the monthly job would leave a brand-new one wrong until the 1st, so the
   # feature's first impression would be its least convincing moment. Fired on

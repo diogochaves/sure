@@ -530,6 +530,11 @@ Rails.application.routes.draw do
     end
   end
 
+  # Before `resources :goals`, or /goals/distribution/edit reads as goals#edit.
+  namespace :goals do
+    resource :distribution, only: %i[edit update]
+  end
+
   resources :goals do
     member do
       patch :pause
@@ -630,6 +635,7 @@ Rails.application.routes.draw do
   resources :transactions, only: %i[index new create show update destroy] do
     resource :split, only: %i[new create edit update destroy]
     resource :transfer_match, only: %i[new create destroy]
+    resource :extra_distribution, only: %i[new create destroy], module: :transactions
     resource :pending_duplicate_merges, only: %i[new create]
     resource :category, only: :update, controller: :transaction_categories
     resources :attachments, only: %i[show create destroy], controller: :transaction_attachments
