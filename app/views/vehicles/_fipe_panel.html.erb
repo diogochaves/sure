@@ -1,0 +1,43 @@
+<%# locals: (account:) %>
+<% vehicle = account.vehicle %>
+<% valuation = Vehicle::FipeValuation.new(vehicle) %>
+
+<div class="rounded-xl bg-container-inset px-4 py-3 mt-4 space-y-2">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <h3 class="text-sm font-medium text-primary"><%= t("vehicles.fipe.panel.title") %></h3>
+      <%= render DS::Pill.new(label: t("shared.preview")) %>
+    </div>
+
+    <% if vehicle.fipe_code.present? %>
+      <div class="flex items-center gap-2">
+        <%= render DS::Button.new(text: t("vehicles.fipe.panel.refresh"), variant: :outline, size: :sm, icon: "refresh-cw",
+                                  href: vehicle_fipe_path(account), method: :patch) %>
+        <%= render DS::Button.new(text: t("vehicles.fipe.panel.unlink"), variant: :ghost, size: :sm,
+                                  href: vehicle_fipe_path(account), method: :delete,
+                                  confirm: CustomConfirm.new(title: t("vehicles.fipe.panel.unlink_title"), body: t("vehicles.fipe.panel.unlink_body"), btn_text: t("vehicles.fipe.panel.unlink"))) %>
+      </div>
+    <% elsif valuation.linkable? %>
+      <%= render DS::Link.new(text: t("vehicles.fipe.panel.link"), variant: :outline, size: :sm, icon: "link",
+                              href: new_vehicle_fipe_path(account), frame: :modal) %>
+    <% end %>
+  </div>
+
+  <% if vehicle.fipe_code.present? %>
+    <p class="text-sm text-secondary">
+      <%= t("vehicles.fipe.panel.linked", description: vehicle.fipe_description, code: vehicle.fipe_code,
+            year: vehicle.fipe_model_year == Provider::BrasilApiFipe::ZERO_KM_YEAR ? t("vehicles.fipe.new.zero_km") : vehicle.fipe_model_year) %>
+    </p>
+    <p class="text-xs text-secondary">
+      <%= t("vehicles.fipe.panel.synced", month: vehicle.fipe_reference_month, date: l(vehicle.fipe_last_synced_on)) if vehicle.fipe_last_synced_on %>
+      · <%= t("vehicles.fipe.panel.monthly") %>
+    </p>
+    <% if valuation.manual_value_newer? %>
+      <p class="text-xs text-warning"><%= t("vehicles.fipe.panel.manual_newer") %></p>
+    <% end %>
+  <% elsif valuation.linkable? %>
+    <p class="text-sm text-secondary"><%= t("vehicles.fipe.panel.unlinked") %></p>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t("vehicles.fipe.wrong_currency") %></p>
+  <% end %>
+</div>
