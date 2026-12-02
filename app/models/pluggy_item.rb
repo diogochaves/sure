@@ -3,6 +3,9 @@
 class PluggyItem < ApplicationRecord
   include Syncable, Provided, Encryptable, Unlinking, DestroyableLater
 
+  # Pluggy's connector for data shared from the user's own Meu Pluggy account.
+  MEU_PLUGGY_CONNECTOR_ID = 200
+
   enum :status, { good: "good", requires_update: "requires_update" }, default: :good
 
   # Encrypt sensitive credentials if ActiveRecord encryption is configured.
@@ -16,6 +19,8 @@ class PluggyItem < ApplicationRecord
     encrypts :raw_payload
     encrypts :raw_institution_payload
   end
+
+  normalizes :pluggy_item_id, with: ->(value) { value.strip.presence }
 
   validates :name, presence: true
   validates :client_id, presence: true, on: :create
@@ -212,6 +217,19 @@ class PluggyItem < ApplicationRecord
 
   def client_user_id
     "pluggy_#{family_id}"
+  end
+
+  # Whether an upstream item (Provider::Pluggy.get_item response) may be
+  # attached to this record. Widget-created items carry this family's
+  # client_user_id. Meu Pluggy items, which free personal use creates by
+  # authorizing the MeuPluggy connector in the Pluggy dashboard, carry no
+  # clientUserId at all: only the owner of these developer credentials can
+  # create them, so they belong to whoever holds the credentials.
+  def owns_upstream_item?(upstream_item)
+    upstream_client_user_id = upstream_item[:clientUserId].to_s
+    return upstream_client_user_id == client_user_id if upstream_client_user_id.present?
+
+    upstream_item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
   end
 
   def webhook_url

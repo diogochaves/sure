@@ -443,7 +443,7 @@ class PluggyItemsController < ApplicationController
         client_id: item.client_id,
         client_secret: item.client_secret
       )
-      upstream_item[:clientUserId].to_s == item.client_user_id
+      item.owns_upstream_item?(upstream_item)
     rescue Provider::Pluggy::Error
       false
     end

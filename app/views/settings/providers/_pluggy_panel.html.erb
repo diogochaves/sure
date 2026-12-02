@@ -132,6 +132,48 @@
     </div>
     <% end %>
 
+    <%# Free personal use: the user authorizes the MeuPluggy connector in the
+        Pluggy dashboard (no widget, no paid plan) and pastes the resulting
+        Item ID here. Creates one PluggyItem per upstream item; blank
+        credentials reuse the family's saved ones (PluggyItemsController#create),
+        and a second person brings their own client id and secret. %>
+    <% has_saved_credentials = Current.family.pluggy_items.where.not(client_id: [nil, ""]).exists? %>
+    <%= render DS::Disclosure.new(title: t("pluggy_items.panel.meu_pluggy.title"), align: :left, data: { testid: "pluggy-meu-pluggy-form" }) do %>
+      <div class="space-y-3">
+        <p class="text-sm text-secondary"><%= t("pluggy_items.panel.meu_pluggy.description") %></p>
+
+        <%= styled_form_with model: PluggyItem.new,
+                              url: pluggy_items_path,
+                              scope: :pluggy_item,
+                              method: :post,
+                              data: { turbo: true, turbo_frame: "drawer" },
+                              class: "space-y-3" do |form| %>
+          <%= form.text_field :name,
+                              label: t("pluggy_items.panel.meu_pluggy.fields.name.label"),
+                              placeholder: t("pluggy_items.panel.meu_pluggy.fields.name.placeholder"),
+                              required: true %>
+
+          <%= form.text_field :pluggy_item_id,
+                              label: t("pluggy_items.panel.meu_pluggy.fields.item_id.label"),
+                              placeholder: t("pluggy_items.panel.meu_pluggy.fields.item_id.placeholder"),
+                              required: true,
+                              autocomplete: "off" %>
+
+          <%= form.password_field :client_id,
+                                  label: t("pluggy_items.panel.fields.client_id.label"),
+                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_id.placeholder_new") %>
+
+          <%= form.password_field :client_secret,
+                                  label: t("pluggy_items.panel.fields.client_secret.label"),
+                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_secret.placeholder_new") %>
+
+          <div class="flex justify-end">
+            <%= render DS::Button.new(text: t("pluggy_items.panel.meu_pluggy.submit"), variant: "primary", type: "submit") %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
     <% if @connect_token.present? %>
       <!-- Pluggy Connect Widget Flow -->
       <div class="space-y-4">

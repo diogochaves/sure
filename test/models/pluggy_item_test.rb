@@ -29,4 +29,23 @@ class PluggyItemTest < ActiveSupport::TestCase
     ).returns("tok")
     assert_equal "tok", item.pluggy_provider.connect_token(client_user_id: item.client_user_id, webhook_url: item.webhook_url, redirect_url: item.redirect_url)
   end
+
+  test "owns_upstream_item? accepts items minted for this family's client user" do
+    item = pluggy_items(:one)
+    assert item.owns_upstream_item?({ clientUserId: item.client_user_id, connector: { id: 201 } }.with_indifferent_access)
+    refute item.owns_upstream_item?({ clientUserId: "pluggy_other-family", connector: { id: 201 } }.with_indifferent_access)
+  end
+
+  test "owns_upstream_item? accepts Meu Pluggy items, which carry no clientUserId" do
+    item = pluggy_items(:one)
+    assert item.owns_upstream_item?({ clientUserId: nil, connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
+    refute item.owns_upstream_item?({ clientUserId: nil, connector: { id: 201 } }.with_indifferent_access)
+    refute item.owns_upstream_item?({ clientUserId: "pluggy_other-family", connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
+  end
+
+  test "pluggy_item_id is stripped of surrounding whitespace" do
+    item = PluggyItem.new(pluggy_item_id: "  9db90e16-793b  \n")
+    assert_equal "9db90e16-793b", item.pluggy_item_id
+    assert_nil PluggyItem.new(pluggy_item_id: "   ").pluggy_item_id
+  end
 end

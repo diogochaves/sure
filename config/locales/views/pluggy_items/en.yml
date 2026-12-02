@@ -54,6 +54,18 @@ en:
       encryption_warning:
         title: "Encryption is not configured"
         message: "Configure Active Record Encryption before saving Pluggy credentials."
+      meu_pluggy:
+        title: "Add a Meu Pluggy connection"
+        description: "Free personal use: in the Pluggy dashboard, enable the MeuPluggy connector, connect it from your application's Demo and copy the Item ID of each connection. Add one connection per Item ID."
+        submit: "Add connection"
+        fields:
+          name:
+            label: "Name"
+            placeholder: "e.g. Itaú"
+          item_id:
+            label: "Item ID"
+            placeholder: "Paste the Item ID from the Pluggy dashboard"
+          reuse_placeholder: "Leave blank to reuse the saved credentials"
       status_not_configured: "Not configured"
       fields:
         client_id:

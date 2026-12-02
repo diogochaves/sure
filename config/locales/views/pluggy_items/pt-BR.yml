@@ -54,6 +54,18 @@ pt-BR:
       encryption_warning:
         title: "A criptografia não está configurada"
         message: "Configure a criptografia do Active Record antes de salvar as credenciais do Pluggy."
+      meu_pluggy:
+        title: "Adicionar conexão Meu Pluggy"
+        description: "Uso pessoal gratuito: no dashboard da Pluggy, ative o conector MeuPluggy, conecte-o pela Demo da sua aplicação e copie o Item ID de cada conexão. Adicione uma conexão por Item ID."
+        submit: "Adicionar conexão"
+        fields:
+          name:
+            label: "Nome"
+            placeholder: "ex.: Itaú"
+          item_id:
+            label: "Item ID"
+            placeholder: "Cole o Item ID do dashboard da Pluggy"
+          reuse_placeholder: "Deixe em branco para usar as credenciais salvas"
       status_not_configured: "Não configurado"
       fields:
         client_id:

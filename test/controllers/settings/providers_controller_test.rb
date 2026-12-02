@@ -254,6 +254,7 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
     # connected family panel rather than an available ProviderCard.
     assert_includes response.body, "Connected and ready to sync"
     assert_includes response.body, "pluggy-providers-panel"
+    assert_includes response.body, I18n.t("pluggy_items.panel.meu_pluggy.title")
   end
 
   test "GET /settings/providers renders the Connect drawer link and never mints a Pluggy connect_token on the read" do

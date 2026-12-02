@@ -124,6 +124,43 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_includes flash[:alert], "does not belong to this family"
   end
 
+  test "Meu Pluggy item id is accepted and reuses the family's saved credentials" do
+    family = users(:family_admin).family
+    source = family.pluggy_items.create!(name: "Credentials", client_id: "saved_client", client_secret: "saved_secret")
+    Provider::Pluggy.stubs(:get_item).with(
+      item_id: "meu-pluggy-item",
+      client_id: source.client_id,
+      client_secret: source.client_secret
+    ).returns({ clientUserId: nil, connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
+
+    assert_difference -> { PluggyItem.count }, 1 do
+      assert_enqueued_with(job: SyncJob) do
+        post pluggy_items_url, params: {
+          pluggy_item: { name: "Itaú", pluggy_item_id: " meu-pluggy-item ", client_id: "", client_secret: "" }
+        }
+      end
+    end
+
+    assert_redirected_to settings_providers_path
+
+    item = family.pluggy_items.find_by!(pluggy_item_id: "meu-pluggy-item")
+    assert_equal "Itaú", item.name
+    assert_equal "saved_client", item.client_id
+    assert_equal "saved_secret", item.client_secret
+  end
+
+  test "item without clientUserId from another connector is rejected" do
+    Provider::Pluggy.stubs(:get_item).returns({ clientUserId: nil, connector: { id: 201 } }.with_indifferent_access)
+
+    assert_no_difference -> { PluggyItem.count } do
+      post pluggy_items_url, params: {
+        pluggy_item: { name: "Other", client_id: "c", client_secret: "s", pluggy_item_id: "other-item" }
+      }
+    end
+
+    assert_response :unprocessable_entity
+  end
+
   test "create re-renders the providers panel when validation fails" do
     assert_no_difference -> { PluggyItem.count } do
       post pluggy_items_url, params: {
