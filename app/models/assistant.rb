@@ -32,7 +32,16 @@ module Assistant
     Function::GetBillAudit,
     Function::CreateBill,
     Function::UpdateBill,
-    Function::RecordBillPayment
+    Function::RecordBillPayment,
+    # Planning: goals, category targets, ready to assign, card installments
+    # and the extra income rule, all preview-gated in the UI.
+    Function::GetGoals,
+    Function::GetCategoryTargets,
+    Function::SetCategoryTarget,
+    Function::GetReadyToAssign,
+    Function::GetUpcomingInstallments,
+    Function::UpdateExtraIncomeRule,
+    Function::DistributeExtraIncome
   ].freeze
 
   # Guests may view family configuration (tags, categories, rules) but not
@@ -49,6 +58,13 @@ module Assistant
     Function::UpdateRule,
     Function::ApplyRule,
     Function::PreviewRule
+  ].freeze
+
+  # Preview tools that change family-wide planning (category targets, the
+  # extra income rule), left out for guests for the same reason.
+  PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES = [
+    Function::SetCategoryTarget,
+    Function::UpdateExtraIncomeRule
   ].freeze
 
   class << self
@@ -109,7 +125,7 @@ module Assistant
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?
-      classes -= FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
+      classes -= FAMILY_CONFIG_FUNCTION_CLASSES + PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
       classes.select { |fn_class| ai_feature_available?(fn_class, user) }
     end
 
