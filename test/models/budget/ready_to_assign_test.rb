@@ -281,6 +281,20 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
     assert_equal 0, reloaded(bootstrap).ready_to_assign.card_payments
   end
 
+  test "a sinking-fund subcategory given nothing this month still holds what it saved" do
+    car = category("Car")
+    tax = category("Car tax", parent: car)
+    tax.create_target!(amount: 3_000, currency: @family.currency, target_date: Date.current.next_month)
+    budget = bootstrap
+    allocate(budget, car, 500)
+    allocate(budget, tax, 0, rolled_over: 3_000)
+
+    line = reloaded(budget).budget_categories.find_by!(category: tax)
+
+    assert_not line.inherits_parent_budget?
+    assert_equal 3_000, line.available_to_spend
+  end
+
   private
     def bootstrap(user: nil)
       Budget.find_or_bootstrap(@family, start_date: Date.current, user: user).tap do |budget|
