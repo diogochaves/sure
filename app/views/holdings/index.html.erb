@@ -50,5 +50,9 @@
         </div>
       </div>
     </div>
+
+    <% if preview_features_enabled? && (termed = @current_holdings.select(&:holding_term)).any? %>
+      <%= render "holdings/liquidity", holdings: termed %>
+    <% end %>
   </div>
 <% end %>

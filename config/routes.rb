@@ -601,6 +601,8 @@ Rails.application.routes.draw do
     resources :lots, only: :update, controller: "holding_lots" do
       post :unlock, on: :member
     end
+
+    resource :liquidity, only: :update, controller: "holding_liquidities"
   end
   resources :trades, only: %i[show new create update destroy] do
     member do

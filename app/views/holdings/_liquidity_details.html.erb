@@ -1,0 +1,24 @@
+<%# locals: (holding:, term:) %>
+
+<div id="<%= dom_id(holding, :liquidity) %>" class="pb-4 px-3 py-2 space-y-3">
+  <dl class="space-y-3">
+    <%= render DS::DetailRow.new(label: t(".status"), align: :center) do |row| %>
+      <% row.with_value { holding_liquidity_pill(term) } %>
+    <% end %>
+    <%= render DS::DetailRow.new(label: t(".maturity"), value: term.maturity_date ? l(term.maturity_date) : t(".none")) %>
+    <%= render DS::DetailRow.new(label: t(".locked_until"), value: term.locked_until ? l(term.locked_until) : t(".none")) %>
+    <% if (rate = holding_rate_label(term)) %>
+      <%= render DS::DetailRow.new(label: t(".rate"), value: rate) %>
+    <% end %>
+    <% unless term.tax_exempt.nil? %>
+      <%= render DS::DetailRow.new(label: t(".tax_exempt"), value: term.tax_exempt ? t(".yes") : t(".no")) %>
+    <% end %>
+    <%= render DS::DetailRow.new(label: t(".net_if_redeemed"), value: (net = term.net_redeemable_money) ? format_money(net) : t(".none"), value_class: "privacy-sensitive") %>
+    <%= render DS::DetailRow.new(label: t(".gross"), value: format_money(holding.amount_money), value_class: "privacy-sensitive") %>
+  </dl>
+
+  <%= styled_form_with model: term, url: holding_liquidity_path(holding), method: :patch, class: "space-y-3", data: { turbo_frame: "_top" } do |f| %>
+    <%= f.select :liquidity_override, holding_liquidity_override_options, { label: t(".override_label"), help_text: t(".override_hint") } %>
+    <%= f.submit t(".save") %>
+  <% end %>
+</div>
