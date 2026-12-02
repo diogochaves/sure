@@ -117,11 +117,13 @@
                           class: "space-y-3" do |form| %>
     <%= form.password_field :client_id,
                         label: t("pluggy_items.panel.fields.client_id.label"),
-                        placeholder: is_new_record ? t("pluggy_items.panel.fields.client_id.placeholder_new") : t("pluggy_items.panel.fields.client_id.placeholder_update") %>
+                        placeholder: is_new_record ? t("pluggy_items.panel.fields.client_id.placeholder_new") : t("pluggy_items.panel.fields.client_id.placeholder_update"),
+                        autocomplete: "new-password" %>
 
     <%= form.password_field :client_secret,
                         label: t("pluggy_items.panel.fields.client_secret.label"),
-                        placeholder: is_new_record ? t("pluggy_items.panel.fields.client_secret.placeholder_new") : t("pluggy_items.panel.fields.client_secret.placeholder_update") %>
+                        placeholder: is_new_record ? t("pluggy_items.panel.fields.client_secret.placeholder_new") : t("pluggy_items.panel.fields.client_secret.placeholder_update"),
+                        autocomplete: "new-password" %>
 
     <div class="flex justify-end">
       <%= render DS::Button.new(
@@ -151,7 +153,8 @@
           <%= form.text_field :name,
                               label: t("pluggy_items.panel.meu_pluggy.fields.name.label"),
                               placeholder: t("pluggy_items.panel.meu_pluggy.fields.name.placeholder"),
-                              required: true %>
+                              required: true,
+                              autocomplete: "off" %>
 
           <%= form.text_field :pluggy_item_id,
                               label: t("pluggy_items.panel.meu_pluggy.fields.item_id.label"),
@@ -161,11 +164,13 @@
 
           <%= form.password_field :client_id,
                                   label: t("pluggy_items.panel.fields.client_id.label"),
-                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_id.placeholder_new") %>
+                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_id.placeholder_new"),
+                                  autocomplete: "new-password" %>
 
           <%= form.password_field :client_secret,
                                   label: t("pluggy_items.panel.fields.client_secret.label"),
-                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_secret.placeholder_new") %>
+                                  placeholder: has_saved_credentials ? t("pluggy_items.panel.meu_pluggy.fields.reuse_placeholder") : t("pluggy_items.panel.fields.client_secret.placeholder_new"),
+                                  autocomplete: "new-password" %>
 
           <div class="flex justify-end">
             <%= render DS::Button.new(text: t("pluggy_items.panel.meu_pluggy.submit"), variant: "primary", type: "submit") %>
