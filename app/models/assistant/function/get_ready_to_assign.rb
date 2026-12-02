@@ -9,12 +9,17 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
 
     def description
       <<~INSTRUCTIONS
-        Says how much of the money in cash accounts still has no job, for the
-        current or a future budget month: cash in checking and savings, minus
-        goal earmarks on those accounts, minus what the month's categories
-        still hold (allocation plus rollover minus spending, per envelope),
-        equals ready to assign. Negative means the budget promised more than
-        there is (overassigned).
+        Says how much of the money in cash accounts still has no job: cash in
+        checking and savings, minus goal earmarks on those accounts, minus
+        what the current month's categories still hold (allocation plus
+        rollover minus spending, per envelope), minus what later months'
+        budgets have already assigned, equals ready to assign. It is one pool,
+        the same for every open month. Negative means the budget promised more
+        than there is (overassigned).
+
+        `next_month` says whether the month after the current one is already
+        paid for by cash in hand ("a month ahead"): `gap` is what is missing;
+        before it is budgeted, `needed` is the current month's plan.
 
         `to_invest` is goal money still sitting in non-interest-bearing cash
         accounts, waiting to be moved to where the goal is invested.
@@ -51,7 +56,15 @@ class Assistant::Function::GetReadyToAssign < Assistant::Function
       held_by_categories: amount(ready.held_by_categories, budget.currency),
       ready_to_assign: amount(ready.amount, budget.currency),
       overassigned: ready.overassigned?,
-      to_invest: amount(ready.to_invest, budget.currency)
+      to_invest: amount(ready.to_invest, budget.currency),
+      assigned_to_later_months: amount(ready.assigned_to_later_months, budget.currency),
+      next_month: {
+        month: ready.next_month.start_date.strftime("%Y-%m"),
+        budgeted: ready.next_month.budgeted,
+        needed: amount(ready.next_month.needed, budget.currency),
+        gap: amount(ready.next_month.gap, budget.currency),
+        covered: ready.next_month.covered?
+      }
     }
   rescue Assistant::Error => e
     error("invalid_params", e.message)
