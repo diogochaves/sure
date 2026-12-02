@@ -53,6 +53,13 @@
     <% end %>
   </dl>
 
+  <% if ready.amount.positive? && budget.editable_by?(Current.user) %>
+    <div class="mt-2 flex justify-end">
+      <%= render DS::Link.new(text: t(".assign_to_goal"), href: new_budget_goal_assignment_path(budget, **budget_owner_query),
+                              variant: "outline", size: "sm", icon: "target", frame: :modal) %>
+    </div>
+  <% end %>
+
   <% next_month = ready.next_month %>
   <% month_name = l(next_month.start_date, format: "%B").capitalize %>
   <div class="mt-3 pt-3 border-t border-subdued flex items-start justify-between gap-3">

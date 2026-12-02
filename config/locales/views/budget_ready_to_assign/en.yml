@@ -22,6 +22,7 @@ en:
       age_of_money_days:
         one: "1 day"
         other: "%{count} days"
+      assign_to_goal: Assign to a goal
       cards: Card bills to pay
       cards_hint: Card purchases already taken from categories and not yet paid (future installments aside).
       later: Already assigned to later months
@@ -32,3 +33,24 @@ en:
         estimate_hint: "Not budgeted yet. At this month's plan it will need %{amount}."
         covered: Covered
         short: "%{amount} short"
+    goal_assignments:
+      new:
+        title: Assign to a goal
+        subtitle: "Ready to assign: %{amount}"
+        goal: Goal
+        account: Account
+        account_help: Where the money is. The goal earmarks that part of the account.
+        amount: Amount
+        explanation: "No money moves: the goal earmarks the amount on the chosen account and ready to assign drops by as much."
+        cancel: Cancel
+        submit: Assign
+        nothing: There is no ready-to-assign money, active goal or cash account for this.
+      create:
+        success: "Assigned to %{goal}."
+      refused:
+        past_month: Only the current month onward can assign.
+        not_cash: Pick a checking or savings account.
+        non_positive: Enter an amount above zero.
+        more_than_ready: The amount is more than is ready to assign.
+        whole_account: That goal already counts the whole account; pick another.
+        not_active: The goal is not active.

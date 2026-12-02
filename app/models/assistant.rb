@@ -41,7 +41,8 @@ module Assistant
     Function::GetReadyToAssign,
     Function::GetUpcomingInstallments,
     Function::UpdateExtraIncomeRule,
-    Function::DistributeExtraIncome
+    Function::DistributeExtraIncome,
+    Function::AssignReadyToGoal
   ].freeze
 
   # Guests may view family configuration (tags, categories, rules) but not

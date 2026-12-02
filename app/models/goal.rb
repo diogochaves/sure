@@ -720,6 +720,33 @@ class Goal < ApplicationRecord
     @remaining_amount ||= [ target_amount - current_balance - consumed_amount.to_d, 0 ].max
   end
 
+  class EarmarkRefused < StandardError
+    attr_reader :reason
+
+    def initialize(reason)
+      @reason = reason
+      super(reason.to_s)
+    end
+  end
+
+  # Sets `amount` more aside for this goal on `account` (in the account's
+  # currency), linking the account when the goal has none there. Returns
+  # whether it created the link. A goal that already holds the whole account
+  # counts its money already, so it is refused.
+  def add_earmark!(account, amount)
+    amount = amount.to_d
+    raise EarmarkRefused.new(:non_positive) unless amount.positive?
+    raise EarmarkRefused.new(:not_active) unless active?
+
+    link = goal_accounts.find_or_initialize_by(account: account)
+    raise EarmarkRefused.new(:whole_account) if link.persisted? && link.whole_account?
+
+    created = link.new_record?
+    link.allocated_amount = link.allocated_amount.to_d + amount
+    link.save!
+    created
+  end
+
   # Records that `amount` was spent on the thing this goal was for.
   #
   # Two things happen, and the second is the one that is easy to miss: the

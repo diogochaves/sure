@@ -129,6 +129,26 @@ class Assistant::Function::PlanningToolsTest < ActiveSupport::TestCase
     assert_equal "not_found", tool(:DistributeExtraIncome).call("transaction_id" => SecureRandom.uuid)[:error]
   end
 
+  test "create_goal can make a maintained reserve" do
+    result = Assistant::Function::CreateGoal.new(@user).call(
+      "name" => "Month ahead", "target_amount" => 18_000, "linked_account_names" => [ accounts(:depository).name ],
+      "earmarks" => { accounts(:depository).name => 100 }, "kind" => "maintained"
+    )
+
+    assert result[:success], result.inspect
+    assert_equal "maintained", @family.goals.find_by!(name: "Month ahead").kind
+  end
+
+  test "assign_ready_to_goal earmarks what is ready to assign" do
+    Budget::ReadyToAssign.any_instance.stubs(:amount).returns(5_000.to_d)
+    link = goals(:emergency_fund).goal_accounts.find_by!(account: accounts(:depository))
+
+    result = tool(:AssignReadyToGoal).call("goal" => "Emergency fund", "account" => accounts(:depository).name, "amount" => 250)
+
+    assert result[:success], result.inspect
+    assert_equal 1_250, link.reload.allocated_amount
+  end
+
   private
     def tool(name)
       Assistant::Function.const_get(name).new(@user)

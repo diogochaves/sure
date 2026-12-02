@@ -96,10 +96,7 @@ class Goal::ExtraDistribution
       raise Refused.new(:nothing_to_assign) if assigned_lines.empty?
 
       recorded = assigned_lines.map do |line|
-        link = line.goal.goal_accounts.find_or_initialize_by(account: account)
-        created = link.new_record?
-        link.allocated_amount = link.allocated_amount.to_d + line.amount
-        link.save!
+        created = line.goal.add_earmark!(account, line.amount)
         { "goal_id" => line.goal.id, "kind" => line.kind.to_s, "amount" => line.amount.to_s("F"), "linked" => created }
       end
 
