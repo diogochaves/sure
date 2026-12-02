@@ -974,6 +974,8 @@ Rails.application.routes.draw do
     end
   end
 
+  resources :pluggy_credentials, only: [ :create, :update, :destroy ]
+
   resources :pluggy_items, only: [ :index, :new, :create, :show, :edit, :update, :destroy ] do
     collection do
       get :preload_accounts

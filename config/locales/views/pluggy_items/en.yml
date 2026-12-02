@@ -33,30 +33,38 @@ en:
 
     # Panel (settings view)
     panel:
-      setup_instructions: "Setup instructions:"
-      step_1: "Visit your Pluggy dashboard to get your credentials"
-      step_2: "Enter your credentials below and click the Save button"
-      step_3: "After a successful connection, go to the Accounts tab to set up new accounts"
-      field_descriptions: "Field descriptions:"
-      optional: "(Optional)"
-      required: "(required)"
-      optional_with_default: "(optional, defaults to %{default_value})"
-      save_button: "Save Configuration"
-      update_button: "Update Configuration"
-      status_connected_html: "Connected and ready to sync. Visit the <a href=\"%{accounts_path}\" class=\"link\">Accounts</a> tab to manage and set up accounts."
-      status_credentials_only: "Credentials saved. Finish bank connection in Pluggy Connect"
-      connect_action: "Connect Pluggy"
-      connect_widget_title: "Connect via Pluggy Widget"
-      connect_widget_description: "Click below to open Pluggy Connect and link your accounts."
+      intro: "Each Pluggy account is one application in the Pluggy dashboard (its client id and secret). Connections added inside an account use its credentials."
+      add_account:
+        title: "Add a Pluggy account"
+        description: "In the Pluggy dashboard, open Applications and copy the client id and secret of your application. Each person with their own Pluggy account adds it here separately."
+        name_label: "Name"
+        name_placeholder: "e.g. Diogo"
+        submit: "Add account"
+      account:
+        title:
+          one: "%{name} · %{count} connection"
+          other: "%{name} · %{count} connections"
+        no_connections: "No connections yet."
+        remove_connection: "Remove"
+        remove_connection_label: "Remove %{name}"
+        remove_connection_confirm: "Remove the %{name} connection? Its accounts stay in Sure but stop syncing."
+        change_item_id: "Change Item ID"
+        change_item_id_hint: "Meu Pluggy authorizations last one year. After you renew one in the Pluggy dashboard, paste the new Item ID here to keep this connection's history."
+        edit_title: "Edit account"
+        save: "Save"
+        remove: "Remove account"
+        remove_confirm: "Remove the Pluggy account %{name} and all its connections?"
+      connect_widget_title: "Connect a bank through the Pluggy API"
+      connect_widget_description: "Opens Pluggy Connect to link a bank directly. Requires a paid Pluggy plan; for free personal use, add a Meu Pluggy connection instead."
       connect_widget_button: "Open Pluggy Connect"
       connect_widget_note: "A new window will open for authentication."
-      error_retry_hint: "If this error keeps appearing, restart the item in your Pluggy dashboard (delete and reconnect it), then try again."
+      connect_action: "Prepare Pluggy Connect"
       encryption_warning:
         title: "Encryption is not configured"
         message: "Configure Active Record Encryption before saving Pluggy credentials."
       meu_pluggy:
         title: "Add a Meu Pluggy connection"
-        description: "Free personal use: save your client id and secret above. In the Pluggy dashboard, enable the MeuPluggy connector, connect it from your application's Demo and add the Item ID of each connection here. Fill in the credentials below only for a different Pluggy account."
+        description: "Free personal use: in the Pluggy dashboard, enable the MeuPluggy connector, connect it from this application's Demo once per bank and paste each Item ID here."
         submit: "Add connection"
         fields:
           name:
@@ -65,19 +73,15 @@ en:
           item_id:
             label: "Item ID"
             placeholder: "Paste the Item ID from the Pluggy dashboard"
-          reuse_placeholder: "Leave blank to reuse the saved credentials"
-      status_not_configured: "Not configured"
       fields:
         client_id:
-          label: "Client"
-          description: "Your Pluggy client"
-          placeholder_new: "Paste client here"
-          placeholder_update: "Enter new client to update"
+          label: "Client ID"
+          placeholder_new: "Paste the client id here"
+          placeholder_update: "Leave blank to keep the current client id"
         client_secret:
-          label: "Client Secret"
-          description: "Your Pluggy client secret"
-          placeholder_new: "Paste client secret here"
-          placeholder_update: "Enter new client secret to update"
+          label: "Client secret"
+          placeholder_new: "Paste the client secret here"
+          placeholder_update: "Leave blank to keep the current secret"
 
     # CRUD success messages
     create:

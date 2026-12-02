@@ -17,6 +17,7 @@ export default class extends Controller {
     // the Pluggy item id, so these must be distinct values.
     itemId: String,
     recordId: String,
+    credentialId: String,
     // When true the widget opens automatically on connect() (the standalone
     // Pluggy connect page sets this). Defaults to false so the settings panel
     // never auto-opens a background widget behind the Sure drawer — the
@@ -225,6 +226,7 @@ export default class extends Controller {
       body: JSON.stringify({
         pluggy_item: {
           pluggy_item_id: itemId,
+          ...(this.credentialIdValue ? { pluggy_credential_id: this.credentialIdValue } : {}),
         },
       }),
     }).then((response) => {

@@ -1,0 +1,12 @@
+---
+pt-BR:
+  pluggy_credentials:
+    default_connection_name: "Conexão Pluggy"
+    errors:
+      invalid_credentials: "A Pluggy recusou este client id e secret."
+    create:
+      success: "Conta Pluggy adicionada"
+    update:
+      success: "Conta Pluggy atualizada"
+    destroy:
+      success: "Conta Pluggy removida"

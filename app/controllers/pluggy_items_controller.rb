@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class PluggyItemsController < ApplicationController
+  include PluggyItems::PanelResponses
+
   ALLOWED_ACCOUNTABLE_TYPES = %w[Depository CreditCard Investment Loan OtherAsset OtherLiability Crypto Property Vehicle].freeze
 
   before_action :set_pluggy_item, only: [ :show, :edit, :update, :destroy, :sync, :setup_accounts, :complete_account_setup ]
@@ -27,8 +29,11 @@ class PluggyItemsController < ApplicationController
   end
 
   def create
-    @pluggy_item = credentials_only_item_to_fill || Current.family.pluggy_items.build
-    @pluggy_item.assign_attributes(pluggy_item_params.compact_blank)
+    @pluggy_item = if pluggy_credential
+      pluggy_credential.build_connection(name: pluggy_item_params[:name], pluggy_item_id: pluggy_item_params[:pluggy_item_id])
+    else
+      Current.family.pluggy_items.build(pluggy_item_params.except(:pluggy_credential_id))
+    end
     @pluggy_item.name ||= "Pluggy Connection"
 
     # Widget path POSTs only `pluggy_item_id` (no client_id/secret); the
@@ -44,9 +49,23 @@ class PluggyItemsController < ApplicationController
       end
     end
 
+    @pluggy_item.pluggy_credential ||= credential_for(@pluggy_item)
+
     item_id_verified = verify_pluggy_item_id(@pluggy_item)
     @pluggy_item.errors.add(:pluggy_item_id, t("pluggy_items.errors.invalid_item_id")) unless item_id_verified
-    if item_id_verified && @pluggy_item.save
+    saved = item_id_verified && @pluggy_item.save
+
+    if pluggy_credential
+      @pluggy_item.sync_later if saved
+      return render_pluggy_panel(
+        notice: (t(".success") if saved),
+        error: (@pluggy_item.errors.full_messages.to_sentence unless saved),
+        selected_credential: pluggy_credential,
+        status: saved ? :ok : :unprocessable_entity
+      )
+    end
+
+    if saved
       if should_auto_connect?(@pluggy_item)
         redirect_to connect_form_settings_providers_path(provider_key: "pluggy"),
                     notice: t(".connect_next"),
@@ -96,7 +115,7 @@ class PluggyItemsController < ApplicationController
   end
 
   def update
-    attrs = pluggy_item_params
+    attrs = pluggy_item_params.except(:pluggy_credential_id)
 
     # Both credentials are rendered as `password_field`s (blank value, no DOM
     # leak of the decrypted secret — see _pluggy_panel). Leaving a field blank
@@ -147,14 +166,14 @@ class PluggyItemsController < ApplicationController
           turbo_stream.update(
             "pluggy-connect-form",
             partial: "settings/providers/pluggy_panel",
-            locals: { pluggy_items: @pluggy_items, notice_message: notice_message }
+            locals: { pluggy_items: @pluggy_items, notice_message: notice_message, selected_credential_id: @pluggy_item.pluggy_credential_id }
           ),
           # Main page: existing `replace` behavior, now also carrying the inline
           # notice so the toast is visible there too instead of via the occluded tray.
           turbo_stream.replace(
             "pluggy-providers-panel",
             partial: "settings/providers/pluggy_panel",
-            locals: { pluggy_items: @pluggy_items, notice_message: notice_message }
+            locals: { pluggy_items: @pluggy_items, notice_message: notice_message, selected_credential_id: @pluggy_item.pluggy_credential_id }
           )
         ]
       else
@@ -383,7 +402,8 @@ class PluggyItemsController < ApplicationController
         :sync_start_date,
         :client_id,
         :client_secret,
-        :pluggy_item_id
+        :pluggy_item_id,
+        :pluggy_credential_id
       )
     end
 
@@ -427,14 +447,18 @@ class PluggyItemsController < ApplicationController
         Current.family.pluggy_items.ordered.first
     end
 
-    # An Item ID posted without credentials goes into the record the panel's
-    # credential form saved, when it is still waiting for its first
-    # connection, instead of leaving that record behind with nothing to sync.
-    def credentials_only_item_to_fill
-      attrs = pluggy_item_params
-      return if attrs[:pluggy_item_id].blank? || attrs[:client_id].present? || attrs[:client_secret].present?
+    # Groups a connection created without an explicit Pluggy account under the
+    # account holding the same credentials, creating it if needed.
+    def credential_for(item)
+      return unless item.credentials_configured?
 
-      Current.family.pluggy_items.where(pluggy_item_id: [ nil, "" ]).where.not(client_id: [ nil, "" ]).ordered.first
+      Current.family.pluggy_credentials.find_by(client_id: item.client_id) ||
+        Current.family.pluggy_credentials.build(name: "Pluggy", client_id: item.client_id, client_secret: item.client_secret)
+    end
+
+    def pluggy_credential
+      id = params.dig(:pluggy_item, :pluggy_credential_id)
+      @pluggy_credential ||= Current.family.pluggy_credentials.find(id) if id.present?
     end
 
     def preferred_credentialed_pluggy_item

@@ -33,30 +33,38 @@ pt-BR:
 
     # Panel (settings view)
     panel:
-      setup_instructions: "Instruções de configuração:"
-      step_1: "Acesse seu painel do Pluggy para obter suas credenciais"
-      step_2: "Insira suas credenciais abaixo e clique no botão Salvar"
-      step_3: "Após uma conexão bem-sucedida, vá para a aba Contas para configurar novas contas"
-      field_descriptions: "Descrição dos campos:"
-      optional: "(Opcional)"
-      required: "(obrigatório)"
-      optional_with_default: "(opcional, padrão: %{default_value})"
-      save_button: "Salvar Configuração"
-      update_button: "Atualizar Configuração"
-      status_connected_html: "Conectado e pronto para sincronizar. Visite a aba <a href=\"%{accounts_path}\" class=\"link\">Contas</a> para gerenciar e configurar contas."
-      status_credentials_only: "Credenciais salvas. Conclua a conexão do banco no Pluggy Connect"
-      connect_action: "Conectar Pluggy"
-      connect_widget_title: "Conectar via Widget do Pluggy"
-      connect_widget_description: "Clique abaixo para abrir o Pluggy Connect e vincular suas contas."
+      intro: "Cada conta Pluggy é uma aplicação no dashboard da Pluggy (o client id e o secret dela). As conexões adicionadas dentro de uma conta usam as credenciais dela."
+      add_account:
+        title: "Adicionar conta Pluggy"
+        description: "No dashboard da Pluggy, abra Aplicações e copie o client id e o secret da sua aplicação. Cada pessoa com a própria conta Pluggy a adiciona aqui separadamente."
+        name_label: "Nome"
+        name_placeholder: "ex.: Diogo"
+        submit: "Adicionar conta"
+      account:
+        title:
+          one: "%{name} · %{count} conexão"
+          other: "%{name} · %{count} conexões"
+        no_connections: "Nenhuma conexão ainda."
+        remove_connection: "Remover"
+        remove_connection_label: "Remover %{name}"
+        remove_connection_confirm: "Remover a conexão %{name}? As contas continuam no Sure, mas param de sincronizar."
+        change_item_id: "Trocar Item ID"
+        change_item_id_hint: "As autorizações do Meu Pluggy duram um ano. Depois de renovar no dashboard da Pluggy, cole aqui o novo Item ID para manter o histórico desta conexão."
+        edit_title: "Editar conta"
+        save: "Salvar"
+        remove: "Remover conta"
+        remove_confirm: "Remover a conta Pluggy %{name} e todas as conexões dela?"
+      connect_widget_title: "Conectar banco pela API da Pluggy"
+      connect_widget_description: "Abre o Pluggy Connect para conectar um banco direto. Exige um plano pago da Pluggy; para o uso pessoal gratuito, adicione uma conexão Meu Pluggy."
       connect_widget_button: "Abrir Pluggy Connect"
       connect_widget_note: "Uma nova janela será aberta para autenticação."
-      error_retry_hint: "Se esse erro persistir, reinicie o item no seu painel do Pluggy (exclua e reconecte), e tente novamente."
+      connect_action: "Preparar o Pluggy Connect"
       encryption_warning:
         title: "A criptografia não está configurada"
         message: "Configure a criptografia do Active Record antes de salvar as credenciais do Pluggy."
       meu_pluggy:
         title: "Adicionar conexão Meu Pluggy"
-        description: "Uso pessoal gratuito: salve o client id e o secret acima. No dashboard da Pluggy, ative o conector MeuPluggy, conecte-o pela Demo da sua aplicação e adicione aqui o Item ID de cada conexão. Preencha as credenciais abaixo só para outra conta da Pluggy."
+        description: "Uso pessoal gratuito: no dashboard da Pluggy, ative o conector MeuPluggy, conecte-o pela Demo desta aplicação uma vez por banco e cole aqui cada Item ID."
         submit: "Adicionar conexão"
         fields:
           name:
@@ -65,19 +73,15 @@ pt-BR:
           item_id:
             label: "Item ID"
             placeholder: "Cole o Item ID do dashboard da Pluggy"
-          reuse_placeholder: "Deixe em branco para usar as credenciais salvas"
-      status_not_configured: "Não configurado"
       fields:
         client_id:
-          label: "Cliente"
-          description: "Seu cliente do Pluggy"
-          placeholder_new: "Cole o cliente aqui"
-          placeholder_update: "Insira o novo cliente para atualizar"
+          label: "Client ID"
+          placeholder_new: "Cole o client id aqui"
+          placeholder_update: "Deixe em branco para manter o client id atual"
         client_secret:
-          label: "Segredo do Cliente"
-          description: "O segredo do cliente do Pluggy"
-          placeholder_new: "Cole o segredo do cliente aqui"
-          placeholder_update: "Insira o novo segredo do cliente para atualizar"
+          label: "Client secret"
+          placeholder_new: "Cole o secret aqui"
+          placeholder_update: "Deixe em branco para manter o secret atual"
 
     # CRUD success messages
     create:

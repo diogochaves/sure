@@ -149,24 +149,39 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "saved_secret", item.client_secret
   end
 
-  test "Meu Pluggy item id fills the credentials-only item saved by the panel's credential form" do
+  test "Meu Pluggy item id added under a Pluggy account uses that account's credentials" do
     family = users(:family_admin).family
-    family.pluggy_items.where.not(id: nil).update_all(pluggy_item_id: "already-connected")
-    holder = family.pluggy_items.create!(name: "Pluggy Connection", client_id: "saved_client", client_secret: "saved_secret")
-    Provider::Pluggy.stubs(:get_item).returns({ clientUserId: nil, connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
+    mine = pluggy_credentials(:one)
+    wife = family.pluggy_credentials.create!(name: "Esposa", client_id: "wife-client", client_secret: "wife-secret")
+    Provider::Pluggy.expects(:get_item).with(item_id: "wife-item", client_id: "wife-client", client_secret: "wife-secret")
+      .returns({ clientUserId: nil, connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
 
-    assert_no_difference -> { PluggyItem.count } do
-      assert_enqueued_with(job: SyncJob) do
-        post pluggy_items_url, params: {
-          pluggy_item: { name: "Itaú", pluggy_item_id: "meu-pluggy-item", client_id: "", client_secret: "" }
-        }
+    assert_difference -> { wife.pluggy_items.count }, 1 do
+      assert_no_difference -> { mine.pluggy_items.count } do
+        assert_enqueued_with(job: SyncJob) do
+          post pluggy_items_url, params: {
+            pluggy_item: { name: "Nubank", pluggy_item_id: "wife-item", pluggy_credential_id: wife.id }
+          }, headers: { "Turbo-Frame" => "drawer" }
+        end
       end
     end
 
-    assert_redirected_to settings_providers_path
-    holder.reload
-    assert_equal "Itaú", holder.name
-    assert_equal "meu-pluggy-item", holder.pluggy_item_id
+    assert_response :success
+    assert_includes response.body, I18n.t("pluggy_items.create.success")
+    item = wife.pluggy_items.find_by!(pluggy_item_id: "wife-item")
+    assert_equal "Nubank", item.name
+    assert_equal "wife-client", item.client_id
+    assert_equal "wife-secret", item.client_secret
+  end
+
+  test "a Pluggy account from another family cannot receive connections" do
+    other = families(:empty).pluggy_credentials.create!(name: "Other", client_id: "c", client_secret: "s")
+
+    assert_no_difference -> { PluggyItem.count } do
+      post pluggy_items_url, params: { pluggy_item: { name: "X", pluggy_item_id: "x", pluggy_credential_id: other.id } }
+    end
+
+    assert_response :not_found
   end
 
   test "item without clientUserId from another connector is rejected" do

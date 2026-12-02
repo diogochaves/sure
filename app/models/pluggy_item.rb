@@ -27,6 +27,7 @@ class PluggyItem < ApplicationRecord
   validates :client_secret, presence: true, on: :create
 
   belongs_to :family
+  belongs_to :pluggy_credential, optional: true
   has_one_attached :logo, dependent: :purge_later
 
   has_many :pluggy_accounts, dependent: :destroy

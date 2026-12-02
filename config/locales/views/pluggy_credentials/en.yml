@@ -1,0 +1,12 @@
+---
+en:
+  pluggy_credentials:
+    default_connection_name: "Pluggy connection"
+    errors:
+      invalid_credentials: "Pluggy rejected this client id and secret."
+    create:
+      success: "Pluggy account added"
+    update:
+      success: "Pluggy account updated"
+    destroy:
+      success: "Pluggy account removed"
