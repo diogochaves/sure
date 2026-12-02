@@ -17,6 +17,7 @@ en:
       title: Goals
       subtitle: Save toward what matters.
       new_goal: New goal
+      extra_distribution: Extra income rule
       empty_filtered: No goals match.
       pending_pledges_callout: You have pending pledges. Sure will confirm them on the next sync.
       kpi:
