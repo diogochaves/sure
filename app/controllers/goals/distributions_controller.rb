@@ -5,6 +5,7 @@ class Goals::DistributionsController < ApplicationController
   before_action :set_goals
 
   def edit
+    @breadcrumbs = plan_breadcrumb_prefix + [ [ t("goals.index.title"), goals_path ], [ t(".title"), nil ] ]
   end
 
   def update

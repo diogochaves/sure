@@ -9,6 +9,9 @@
      data-goal-form-require-account-value="<%= !goal.persisted? %>"
      data-goal-form-suggested-with-date-value="<%= t("goals.form.suggested_with_date") %>"
      data-goal-form-suggested-no-date-value="<%= t("goals.form.suggested_no_date") %>"
+     data-goal-form-locale-value="<%= I18n.locale %>"
+     data-goal-form-accounts-one-value="<%= t("goals.form.suggested_accounts_one") %>"
+     data-goal-form-accounts-other-value="<%= t("goals.form.suggested_accounts_other") %>"
      data-goal-kind-amount-label-value="<%= t("goals.form.fields.target_amount") %>"
      data-goal-kind-balance-label-value="<%= t("goals.form.fields.target_balance") %>"
      data-goal-kind-derivable-value="<%= goal.months_target_derivable? %>">

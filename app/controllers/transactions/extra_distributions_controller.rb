@@ -8,6 +8,7 @@ class Transactions::ExtraDistributionsController < ApplicationController
 
   def new
     @distribution = Goal::ExtraDistribution.new(@entry)
+    @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), transactions_path ], [ t(".title"), nil ] ]
   end
 
   def create

@@ -28,6 +28,11 @@ export default class extends Controller {
     currency: { type: String, default: "USD" },
     suggestedWithDate: { type: String, default: "Save {monthly}/mo across {accounts} to hit it on time." },
     suggestedNoDate: { type: String, default: "Set a target date to project a finish line." },
+    // The page's locale and the "{count} accounts" phrase, so the sentence
+    // reads in the user's language rather than the browser's.
+    locale: String,
+    accountsOne: { type: String, default: "1 account" },
+    accountsOther: { type: String, default: "{count} accounts" },
     // Only the create form must pick an account. On edit the checkboxes are
     // populated from visible accounts only, so a goal backed by a now-hidden
     // account renders none — and the controller preserves existing links when
@@ -171,7 +176,10 @@ export default class extends Controller {
         return;
       }
       const perMonth = Math.ceil(amount / months);
-      const accountLabel = `${checkedCount} ${checkedCount === 1 ? "account" : "accounts"}`;
+      const accountLabel =
+        checkedCount === 1
+          ? this.accountsOneValue
+          : this.accountsOtherValue.replace("{count}", checkedCount);
       text = this.suggestedWithDateValue
         .replace("{monthly}", this.#money(perMonth))
         .replace("{accounts}", accountLabel);
@@ -221,7 +229,7 @@ export default class extends Controller {
 
   #money(value) {
     try {
-      return new Intl.NumberFormat(undefined, {
+      return new Intl.NumberFormat(this.localeValue || undefined, {
         style: "currency",
         currency: this.currencyValue || "USD",
         maximumFractionDigits: 0,
