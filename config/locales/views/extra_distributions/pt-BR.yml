@@ -8,7 +8,7 @@ pt-BR:
         no_rule: Nenhuma meta tem reposição ou porcentagem. Defina a regra do dinheiro extra primeiro.
         refill: Repor ao alvo
         share: "%{percent}% do resto"
-        full: meta já completa
+        full: já no alvo
         blocked:
           whole_account: Já conta esta conta inteira
           missing_exchange_rate: Sem taxa de câmbio

@@ -19,11 +19,9 @@
                 <p class="text-xs text-secondary">
                   <% if line.blocked %>
                     <%= t(".blocked.#{line.blocked}") %>
-                  <% elsif line.kind == :refill %>
-                    <%= t(".refill") %>
                   <% else %>
-                    <%= t(".share", percent: number_with_precision(line.goal.extra_share_percent, precision: 2, strip_insignificant_zeros: true)) %>
-                    <% if line.amount.zero? %>· <%= t(".full") %><% end %>
+                    <%= line.kind == :refill ? t(".refill") : t(".share", percent: number_with_precision(line.goal.extra_share_percent, precision: 2, strip_insignificant_zeros: true)) %>
+                    <% if line.full %>· <%= t(".full") %><% end %>
                   <% end %>
                 </p>
               </div>

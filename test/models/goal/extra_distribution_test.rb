@@ -55,6 +55,25 @@ class Goal::ExtraDistributionTest < ActiveSupport::TestCase
     assert_equal :whole_account, line.blocked
   end
 
+  test "a goal already at its target shows as full and takes nothing" do
+    emergency = goal("Emergency", target: 10_000, on: @brokerage, earmark: 10_000, refill: 1)
+    retirement = goal("Retirement", target: 1_000_000, on: @brokerage, earmark: 0, share: 50)
+
+    lines = Goal::ExtraDistribution.new(income(1_000)).lines
+
+    refill = lines.find { |l| l.goal == emergency }
+    assert_equal [ :refill, 0, true ], [ refill.kind, refill.amount, refill.full ]
+    share = lines.find { |l| l.goal == retirement }
+    assert_equal [ 500, false ], [ share.amount, share.full ]
+  end
+
+  test "pending income is not distributable" do
+    entry = income(1_000)
+    entry.entryable.update!(extra: { "plaid" => { "pending" => true } })
+
+    assert_not Goal::ExtraDistribution.distributable?(entry.reload)
+  end
+
   test "paused goals are left out" do
     goal("Paused", target: 10_000, on: @cash, earmark: 0, share: 50).pause!
 
