@@ -89,6 +89,9 @@
             <%= t("budget_categories.bills_reserved_unconvertible", count: unconvertible) %>
           </div>
         <% end %>
+        <% if preview_features_enabled? && (target_progress = budget_category.target_progress) %>
+          <%= render "budget_categories/target_summary", progress: target_progress %>
+        <% end %>
         <% end %>
         <div class="whitespace-nowrap w-full sm:w-auto lg:ml-auto">
           <% if budget_category.available_to_spend >= 0 %>

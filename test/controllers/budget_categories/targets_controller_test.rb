@@ -113,6 +113,27 @@ class BudgetCategories::TargetsControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action^='#{fund_budget_budget_category_target_path(@budget, @budget_category)}']"
   end
 
+  test "the budget overview card shows the target" do
+    @budget_category.update!(budgeted_spending: 100)
+    @category.create_target!(amount: 600, currency: "USD", target_date: @budget.start_date >> 2)
+
+    get budget_path(@budget)
+
+    assert_response :success
+    assert_select "##{dom_id(@budget_category)}", text: /\$200\.00 needed this month/
+  end
+
+  test "the budget overview card leaves the target out without preview access" do
+    @budget_category.update!(budgeted_spending: 100)
+    @category.create_target!(amount: 600, currency: "USD", target_date: @budget.start_date >> 2)
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+
+    get budget_path(@budget)
+
+    assert_response :success
+    assert_select "##{dom_id(@budget_category)}", text: /needed this month/, count: 0
+  end
+
   test "fund sets this month's allocation to what the target needs" do
     @category.create_target!(amount: 600, currency: "USD", target_date: @budget.start_date >> 2)
 
