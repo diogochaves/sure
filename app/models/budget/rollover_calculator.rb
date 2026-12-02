@@ -173,7 +173,7 @@ class Budget::RolloverCalculator
       initialized_budgets
         .where("start_date >= ?", seed || from)
         .order(:start_date)
-        .includes(budget_categories: :category)
+        .includes(budget_categories: { category: :target })
     end
 
     # Only initialized budgets take part: a month the user never set up is a

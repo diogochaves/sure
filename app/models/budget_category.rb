@@ -283,8 +283,16 @@ class BudgetCategory < ApplicationRecord
   end
 
   # Returns true if this subcategory has no individual budget limit and should use parent's budget
+  # A subcategory with no allocation of its own shares its parent's. One
+  # with a dated target is the exception: it is a sinking fund, its own
+  # envelope even in a month that gives it nothing, so what it saved in
+  # earlier months still rolls in (YNAB keeps such a category's balance).
   def inherits_parent_budget?
-    subcategory? && (self[:budgeted_spending].nil? || self[:budgeted_spending] == 0)
+    subcategory? && (self[:budgeted_spending].nil? || self[:budgeted_spending] == 0) && !sinking_fund?
+  end
+
+  def sinking_fund?
+    self[:category_id].present? && category&.target.present?
   end
 
   # Returns the budgeted spending to display in UI
