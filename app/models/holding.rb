@@ -17,6 +17,8 @@ class Holding < ApplicationRecord
   belongs_to :security
   belongs_to :account_provider, optional: true
   belongs_to :provider_security, class_name: "Security", optional: true
+  # The position's redemption terms, shared by every dated row of it.
+  has_one :holding_term, primary_key: %i[account_id security_id], foreign_key: %i[account_id security_id], inverse_of: false
 
   validates :qty, :currency, :date, :price, :amount, presence: true
   validates :qty, :price, :amount, numericality: { greater_than_or_equal_to: 0 }

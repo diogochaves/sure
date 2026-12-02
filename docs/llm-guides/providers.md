@@ -101,6 +101,21 @@ Pending inclusion is provider- and layer-specific:
   budgeting, and keep the pending lookback wide enough that live holds stay in the
   payload instead of being pruned as stale.
 
+## Holding terms (liquidity)
+
+A provider that reports a position's redemption terms (maturity, lock-up end,
+what a redemption today would pay, rate, tax exemption) passes them to
+[`import_holding_terms`](../../app/models/account/provider_import_adapter.rb)
+with the holding `import_holding` returned. They land in
+[`HoldingTerm`](../../app/models/holding_term.rb), one row per account and
+security rather than per dated holding, since the materializer rebuilds
+holdings. Each call is a snapshot: omitted fields are cleared, and the user's
+`liquidity_override` is never written by a sync. Liquidity is derived as
+redeemable today unless `locked_until` lies ahead; `daily` and `at_maturity`
+overrides replace that rule. Pluggy maps `dueDate`, `gracePeriodDate`,
+`amountWithdrawal` (falling back to `balance`), `rateType`, `rate`,
+`fixedAnnualRate` and `taxExempt`.
+
 ## Exchange rate providers
 
 Exchange rate providers include

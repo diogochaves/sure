@@ -1230,6 +1230,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.check_constraint "qty >= 0::numeric", name: "holding_lots_qty_non_negative"
   end
 
+  create_table "holding_terms", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.uuid "security_id", null: false
+    t.date "maturity_date"
+    t.date "locked_until"
+    t.decimal "net_redeemable_amount", precision: 19, scale: 4
+    t.date "net_redeemable_on"
+    t.string "currency"
+    t.string "rate_index"
+    t.decimal "rate_index_percent", precision: 10, scale: 4
+    t.decimal "fixed_annual_rate", precision: 10, scale: 4
+    t.boolean "tax_exempt"
+    t.string "liquidity_override"
+    t.string "source"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "security_id"], name: "index_holding_terms_on_account_id_and_security_id", unique: true
+    t.index ["security_id"], name: "index_holding_terms_on_security_id"
+    t.check_constraint "liquidity_override::text = ANY (ARRAY['daily'::character varying, 'at_maturity'::character varying]::text[])", name: "holding_terms_liquidity_override_valid"
+  end
+
   create_table "holdings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
     t.uuid "account_provider_id"
@@ -3383,6 +3404,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "holding_lots", "entries", column: "source_entry_id", on_delete: :cascade
   add_foreign_key "holding_lots", "securities", column: "origin_security_id", on_delete: :nullify
   add_foreign_key "holding_lots", "securities", on_delete: :cascade
+  add_foreign_key "holding_terms", "accounts", on_delete: :cascade
+  add_foreign_key "holding_terms", "securities", on_delete: :cascade
   add_foreign_key "holdings", "account_providers"
   add_foreign_key "holdings", "accounts", on_delete: :cascade
   add_foreign_key "holdings", "securities"
