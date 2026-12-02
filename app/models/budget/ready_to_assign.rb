@@ -10,9 +10,10 @@
 #
 # Negative means the budget has promised more than the cash there is.
 #
-# The goal earmarks on depository accounts are also reported on their own as
-# "to invest": money saved for a goal that still sits in checking rather than
-# in an investment.
+# The goal earmarks on depository accounts that earn no interest are also
+# reported on their own as "to invest": money saved for a goal that sits idle
+# in checking rather than in an investment. An earmark on a yield-bearing
+# account is still cash and still earmarked, so only this figure leaves it out.
 #
 # Cash and earmarks come from Budget (same account scope, conversion and
 # missing-currency warning); everything is in the budget's currency.
@@ -37,10 +38,8 @@ class Budget::ReadyToAssign
     budget.earmarked_for_goals
   end
 
-  # Only depository earmarks reach `earmarked_for_goals`, so the goal money
-  # still waiting in checking is that same figure.
   def to_invest
-    earmarked_for_goals
+    budget.idle_goal_earmarks
   end
 
   # The money still left in the month's envelopes: allocation plus rollover

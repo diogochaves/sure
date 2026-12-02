@@ -16,4 +16,4 @@ en:
       overassigned: Overassigned
       overassigned_hint: The budget has promised more than the cash in your accounts.
       to_invest: To invest
-      to_invest_hint: Saved for goals, but still sitting in checking.
+      to_invest_hint: Saved for goals, but sitting in accounts that earn no interest.

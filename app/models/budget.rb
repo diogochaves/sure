@@ -262,21 +262,17 @@ class Budget < ApplicationRecord
   # whole-account link reserves no fixed slice and would otherwise count as
   # zero while actually claiming the remainder.
   def earmarked_for_goals
-    @earmarked_for_goals ||= begin
-      ids = cash_accounts.map(&:id)
+    @earmarked_for_goals ||= earmarked_within(cash_accounts)
+  end
 
-      if ids.empty?
-        0.to_d
-      else
-        # Converted per goal. `available_cash` converts each account balance
-        # into the budget currency, so summing backings in their own would
-        # subtract euros from dollars: a fully earmarked EUR 1,000 account in
-        # a USD budget would read 1,200 available, 1,000 earmarked and 200
-        # free, when none of it is free.
-        Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
-            .sum { |goal| goal.backing_within(ids, currency: currency) }
-      end
-    end
+  # The part of those earmarks held where the balance earns nothing: goal
+  # money that is still waiting to be invested. An earmark on a yield-bearing
+  # account (a checking account paying a share of the CDI, say) is still cash
+  # and still earmarked, but it is not idle.
+  def idle_goal_earmarks
+    @idle_goal_earmarks ||= earmarked_within(
+      cash_accounts.where(accountable_id: Depository.where(yield_bearing: false).select(:id))
+    )
   end
 
   # Currencies whose balances available_cash left out for want of a rate.
@@ -609,6 +605,22 @@ class Budget < ApplicationRecord
   end
 
   private
+    def earmarked_within(accounts)
+      ids = accounts.map(&:id)
+      return 0.to_d if ids.empty?
+
+      # Converted per goal. `available_cash` converts each account balance
+      # into the budget currency, so summing backings in their own would
+      # subtract euros from dollars: a fully earmarked EUR 1,000 account in
+      # a USD budget would read 1,200 available, 1,000 earmarked and 200
+      # free, when none of it is free.
+      active_goals.sum { |goal| goal.backing_within(ids, currency: currency) }
+    end
+
+    def active_goals
+      @active_goals ||= Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
+    end
+
     # Use the same known-subtotal policy as goal backing. A foreign balance
     # without a rate is unavailable, never newly "free" cash at a 1:1 rate.
     def convert_to_budget_currency(amount, from_currency)
