@@ -308,6 +308,19 @@ class Budget < ApplicationRecord
     funded
   end
 
+  # The cash left once goals and this month's categories have taken theirs;
+  # see Budget::ReadyToAssign.
+  def ready_to_assign
+    @ready_to_assign ||= Budget::ReadyToAssign.new(self)
+  end
+
+  # Live cash only describes months still to be spent. A past month's
+  # envelopes are closed, so subtracting them from today's balances means
+  # nothing.
+  def current_or_future?
+    end_date >= Date.current
+  end
+
   def name
     if family.uses_custom_month_start?
       I18n.t(

@@ -162,6 +162,18 @@ and pledge matches wait for a rate. Goal history charts opt into strict currency
 conversion and omit the saved line when it cannot be converted. Existing stored
 balances and transactions are unchanged; no migration is required.
 
+## Budget: ready to assign
+
+`Budget::ReadyToAssign` (`Budget#ready_to_assign`) gives the budget page its
+cash figure for the current and future months: depository cash minus goal
+earmarks on those accounts (`Budget#earmarked_for_goals`) minus what the
+month's categories still hold. That last part is allocation plus rollover
+minus spending per envelope, floored at zero, so an overspent category never
+frees money; a ring-fenced subcategory is its own envelope and its parent's
+remaining pool another. A negative result shows as overassigned. The same
+depository earmarks are shown as "to invest": goal money still in checking.
+Past months keep the plain cash panel (`Budget#free_cash`).
+
 ## Status semantics
 
 `Goal#status` is computed at render time:

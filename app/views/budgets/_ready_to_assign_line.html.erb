@@ -1,0 +1,11 @@
+<%# locals: (label:, hint:, value:, label_class: "text-secondary", value_class: "text-sm text-primary", row_class: nil) %>
+
+<%# One line of the ready-to-assign sum: what it is, a short note on where it
+    comes from, and the figure. %>
+<%= tag.div class: class_names("flex items-baseline justify-between gap-3", row_class) do %>
+  <dt class="min-w-0">
+    <%= tag.span label, class: class_names("block text-sm", label_class) %>
+    <%= tag.span hint, class: "block text-xs text-secondary" %>
+  </dt>
+  <%= tag.dd value, class: class_names("shrink-0 tabular-nums privacy-sensitive", value_class) %>
+<% end %>
