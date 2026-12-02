@@ -3,17 +3,25 @@ en:
   budgets:
     ready_to_assign:
       heading: Ready to assign
-      subtitle: Every dollar gets a job. This is what the cash in your accounts has left once goals and this month's categories have taken theirs.
+      subtitle: Every real has a job. It is what is left of the cash once goals, this month's categories and the months already budgeted take their share.
       goals_link: View goals
       cash: Cash in accounts
       cash_hint: Checking and savings balances, today.
       earmarked: Set aside for goals
       earmarked_hint: The part of these accounts your goals have earmarked.
       held: Still in categories
-      held_hint: What this month's categories have left to spend, rollover included.
+      held_hint: What the current month's categories still have to spend, with what they carried in.
       ready: Ready to assign
       ready_hint: Cash with no job yet. Give it to a category or a goal.
       overassigned: Overassigned
       overassigned_hint: The budget has promised more than the cash in your accounts.
       to_invest: To invest
       to_invest_hint: Saved for goals, but sitting in accounts that earn no interest.
+      later: Already assigned to later months
+      later_hint: What the following months' budgets have already given their categories.
+      next_month:
+        label: "Next month (%{month})"
+        budgeted_hint: Budgeted. Covered when the cash in hand also pays for this month.
+        estimate_hint: "Not budgeted yet. At this month's plan it will need %{amount}."
+        covered: Covered
+        short: "%{amount} short"

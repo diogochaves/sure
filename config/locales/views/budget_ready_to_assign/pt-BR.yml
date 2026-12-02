@@ -3,17 +3,25 @@ pt-BR:
   budgets:
     ready_to_assign:
       heading: Pronto para destinar
-      subtitle: Cada real com uma tarefa. É o que sobra do dinheiro em conta depois que as metas e as categorias deste mês ficam com a parte delas.
+      subtitle: Cada real com uma tarefa. É o que sobra do dinheiro em conta depois que as metas, as categorias do mês e os meses já orçados ficam com a parte deles.
       goals_link: Ver metas
       cash: Dinheiro em conta
       cash_hint: Saldos de conta corrente e poupança, hoje.
       earmarked: Reservado para metas
       earmarked_hint: A parte destas contas que as metas separaram.
       held: Ainda nas categorias
-      held_hint: O que as categorias deste mês ainda têm para gastar, com o saldo acumulado.
+      held_hint: O que as categorias do mês corrente ainda têm para gastar, com o saldo acumulado.
       ready: Pronto para destinar
       ready_hint: Dinheiro ainda sem tarefa. Destine a uma categoria ou a uma meta.
       overassigned: Destinado a mais
       overassigned_hint: O orçamento prometeu mais do que há em conta.
       to_invest: A aplicar
       to_invest_hint: Guardado para metas, mas parado em contas que não rendem.
+      later: Já destinado aos próximos meses
+      later_hint: O que os orçamentos dos meses seguintes já deram às categorias.
+      next_month:
+        label: "Mês seguinte (%{month})"
+        budgeted_hint: Orçado. Coberto quando o dinheiro em conta paga também este mês.
+        estimate_hint: "Ainda não orçado. Pelo plano deste mês, vai precisar de %{amount}."
+        covered: Coberto
+        short: "Faltam %{amount}"

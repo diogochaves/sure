@@ -68,6 +68,9 @@ class Assistant::Function::PlanningToolsTest < ActiveSupport::TestCase
     ready = @budget.ready_to_assign
     assert_equal ready.amount.round(2).to_f, result[:ready_to_assign]
     assert_equal ready.to_invest.round(2).to_f, result[:to_invest]
+    assert_equal ready.assigned_to_later_months.round(2).to_f, result[:assigned_to_later_months]
+    assert_equal Date.current.next_month.strftime("%Y-%m"), result[:next_month][:month]
+    assert_includes [ true, false ], result[:next_month][:covered]
 
     assert_equal "past_month", tool(:GetReadyToAssign).call("month" => (Date.current << 2).strftime("%Y-%m"))[:error]
   end

@@ -203,6 +203,65 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
     assert_not Budget.find_or_bootstrap(@family, start_date: 1.month.ago).current_or_future?
   end
 
+  test "a later month's allocations come out of the same pool, viewed from either month" do
+    depository(10_000)
+    december = bootstrap
+    allocate(december, @food, 1_000)
+    january = Budget.find_or_bootstrap(@family, start_date: Date.current.next_month.beginning_of_month).tap { |b| b.update!(budgeted_spending: 5_000) }
+    allocate(january, @food, 3_000)
+
+    from_december = reloaded(december).ready_to_assign
+    from_january = reloaded(january).ready_to_assign
+
+    assert_equal 1_000, from_december.held_by_categories
+    assert_equal 3_000, from_december.assigned_to_later_months
+    assert_equal 6_000, from_december.amount
+    assert_equal from_december.amount, from_january.amount, "one pool, the same figure from every open month"
+    assert_equal 1_000, from_january.held_by_categories, "the current month's envelopes, not January's"
+  end
+
+  test "a later month's rollover is not counted twice" do
+    depository(10_000)
+    december = bootstrap
+    allocate(december, @food, 1_000)
+    january = Budget.find_or_bootstrap(@family, start_date: Date.current.next_month.beginning_of_month).tap { |b| b.update!(budgeted_spending: 5_000) }
+    allocate(january, @food, 500, rolled_over: 1_000)
+
+    assert_equal 8_500, reloaded(december).ready_to_assign.amount
+  end
+
+  test "next month is covered once it is budgeted and nothing is overassigned" do
+    depository(10_000)
+    december = bootstrap
+    allocate(december, @food, 1_000)
+    january = Budget.find_or_bootstrap(@family, start_date: Date.current.next_month.beginning_of_month).tap { |b| b.update!(budgeted_spending: 5_000) }
+    allocate(january, @food, 4_000)
+
+    next_month = reloaded(december).ready_to_assign.next_month
+
+    assert next_month.budgeted
+    assert_equal january.start_date, next_month.start_date
+    assert next_month.covered?
+
+    allocate(january, @food, 12_000)
+    short = reloaded(december).ready_to_assign.next_month
+    assert_not short.covered?
+    assert_equal 3_000, short.gap
+  end
+
+  test "before next month is budgeted, this month's plan stands in for it" do
+    depository(12_000)
+    december = bootstrap
+    december.update!(budgeted_spending: 8_000)
+    allocate(december, @food, 5_000)
+
+    next_month = reloaded(december).ready_to_assign.next_month
+
+    assert_not next_month.budgeted
+    assert_equal 8_000, next_month.needed
+    assert_equal 1_000, next_month.gap, "12,000 − 5,000 held leaves 7,000; 8,000 needed"
+  end
+
   private
     def bootstrap(user: nil)
       Budget.find_or_bootstrap(@family, start_date: Date.current, user: user).tap do |budget|
