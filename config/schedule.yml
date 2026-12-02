@@ -53,6 +53,13 @@ sync_property_valuations:
   queue: "scheduled"
   description: "Refreshes AVM property valuations once a month (providers enforce tight monthly request caps)"
 
+sync_vehicle_fipe_valuations:
+  cron: "30 2 6 * *" # monthly on the 6th at 2:30 AM, after FIPE publishes the month's table
+  class: "SyncVehicleFipeValuationsJob"
+  active_job: true
+  queue: "scheduled"
+  description: "Moves vehicles linked to the FIPE table to the month's price"
+
 clean_data:
   cron: "0 3 * * *" # daily at 3:00 AM
   class: "DataCleanerJob"
