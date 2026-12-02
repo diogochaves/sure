@@ -34,6 +34,45 @@ class HoldingLiquiditiesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#holdings_liquidity span", text: "Redeemable today"
   end
 
+  test "the holdings list shows what redeeming costs and when income tax drops" do
+    enable_preview(true)
+    @term.update!(tax_exempt: false, investment_type: "FIXED_INCOME", amount_profit: 200,
+                  purchase_date: Date.current - 100.days)
+
+    get holdings_url(account_id: @account.id)
+
+    assert_select "#holdings_liquidity" do
+      assert_select "td", text: "$50.00 (25% of the profit)"
+      assert_select "td", text: /22.5%/
+      assert_select "p", text: "Drops to 20% on #{I18n.l(Date.current + 81.days)}"
+    end
+  end
+
+  test "the holdings list says a tax-exempt position is exempt" do
+    enable_preview(true)
+    @term.update!(investment_type: "FIXED_INCOME", purchase_date: Date.current - 10.days)
+
+    get holdings_url(account_id: @account.id)
+
+    assert_select "#holdings_liquidity td", text: /Exempt/
+    assert_select "#holdings_liquidity p", text: /IOF/, count: 0
+  end
+
+  test "the holding drawer shows the IOF window and the market-price note" do
+    enable_preview(true)
+    @term.update!(tax_exempt: false, investment_type: "FIXED_INCOME", investment_subtype: "TREASURY",
+                  purchase_date: Date.current - 10.days)
+
+    get holding_url(@holding)
+
+    assert_select "##{ActionView::RecordIdentifier.dom_id(@holding, :liquidity)}" do
+      assert_select "dd", text: /22.5%/
+      assert_select "span", text: "IOF 66% until #{I18n.l(Date.current + 20.days)}"
+      assert_select "dd", text: "$50.00"
+      assert_select "div", text: I18n.t("holding_terms.redemption.marked_to_market")
+    end
+  end
+
   test "the holdings list hides liquidity without preview access" do
     enable_preview(false)
 

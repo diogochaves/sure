@@ -112,7 +112,15 @@ holdings. Each call is a snapshot: omitted fields are cleared, and the user's
 redeemable today unless `locked_until` lies ahead; `daily` and `at_maturity`
 overrides replace that rule. Pluggy maps `dueDate`, `gracePeriodDate`,
 `amountWithdrawal` (falling back to `balance`), `rateType`, `rate`,
-`fixedAnnualRate` and `taxExempt`.
+`fixedAnnualRate` and `taxExempt`, plus `purchaseDate`, `issueDate`,
+`amountOriginal`, `amountProfit`, `taxes` (income tax), `taxes2` (IOF), `type`
+and `subtype`. From these the holdings "Liquidity" table and drawer show the
+cost of redeeming today (gross less net, and its share of the profit) and,
+for `FIXED_INCOME` positions, the regressive income-tax and IOF rates from
+[`FixedIncomeTax`](../../app/models/fixed_income_tax.rb), counted from the
+purchase date (the issue date when it is missing). Tax-exempt positions show
+as exempt; Treasury, prefixed and inflation-linked bonds carry a note that an
+early sale goes at the market price.
 
 ## Exchange rate providers
 

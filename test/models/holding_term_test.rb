@@ -81,6 +81,58 @@ class HoldingTermTest < ActiveSupport::TestCase
     assert_equal term, holdings(:two).holding_term
   end
 
+  test "redeeming today costs the gross value less the net payout" do
+    term = build_term(net_redeemable_amount: 1_040.5, currency: "BRL", amount_profit: 52.3)
+    gross = Money.new(1_052.3, "BRL")
+
+    assert_equal Money.new(11.8, "BRL"), term.redemption_cost_money(gross)
+    assert_in_delta 22.56, term.redemption_cost_percent_of_profit(gross), 0.01
+  end
+
+  test "the profit falls back to the gross value less what was invested" do
+    term = build_term(net_redeemable_amount: 1_040, currency: "BRL", amount_original: 1_000)
+
+    assert_equal Money.new(52, "BRL"), term.profit_money(Money.new(1_052, "BRL"))
+  end
+
+  test "no redemption cost without a net figure, across currencies, or above the gross" do
+    gross = Money.new(1_000, "BRL")
+
+    assert_nil build_term(currency: "BRL").redemption_cost_money(gross)
+    assert_nil build_term(net_redeemable_amount: 900, currency: "USD").redemption_cost_money(gross)
+    assert_nil build_term(net_redeemable_amount: 1_010, currency: "BRL").redemption_cost_money(gross)
+  end
+
+  test "no share of the profit when the profit is unknown or not positive" do
+    gross = Money.new(1_000, "BRL")
+
+    assert_nil build_term(net_redeemable_amount: 990, currency: "BRL").redemption_cost_percent_of_profit(gross)
+    assert_nil build_term(net_redeemable_amount: 990, currency: "BRL", amount_profit: -5).redemption_cost_percent_of_profit(gross)
+  end
+
+  test "taxes count from the purchase, or the issue date when the purchase is unknown" do
+    bought = build_term(investment_type: "FIXED_INCOME", purchase_date: @today - 200, issue_date: @today - 400)
+    issued = build_term(investment_type: "FIXED_INCOME", issue_date: @today - 400)
+
+    assert_equal 20.0, bought.fixed_income_tax.income_tax_rate
+    assert_not bought.tax_start_estimated?
+    assert_equal 17.5, issued.fixed_income_tax.income_tax_rate
+    assert issued.tax_start_estimated?
+  end
+
+  test "only fixed income gets the fixed-income tax tables" do
+    assert_nil build_term(investment_type: "EQUITY", purchase_date: @today - 10).fixed_income_tax
+    assert_nil build_term(purchase_date: @today - 10).fixed_income_tax
+    assert build_term(investment_type: "FIXED_INCOME", tax_exempt: true).fixed_income_tax.exempt?
+  end
+
+  test "treasury, prefixed and inflation-linked bonds are marked to market" do
+    assert build_term(investment_subtype: "TREASURY", rate_index: "SELIC").marked_to_market?
+    assert build_term(rate_index: "PRE").marked_to_market?
+    assert build_term(rate_index: "IPCA").marked_to_market?
+    assert_not build_term(investment_subtype: "CDB", rate_index: "CDI").marked_to_market?
+  end
+
   private
     def build_term(**attributes)
       HoldingTerm.new(account: @account, security: securities(:aapl), **attributes)

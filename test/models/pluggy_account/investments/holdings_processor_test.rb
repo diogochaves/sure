@@ -105,6 +105,14 @@ class PluggyAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCas
     assert_equal false, term.tax_exempt
     assert_equal "pluggy", term.source
     assert_not term.redeemable_today?
+    assert_equal Date.new(2025, 1, 10), term.issue_date
+    assert_equal Date.new(2025, 2, 3), term.purchase_date
+    assert_in_delta 1000, term.amount_original, 0.001
+    assert_in_delta 52.3, term.amount_profit, 0.001
+    assert_in_delta 9.1, term.income_tax_amount, 0.001
+    assert_in_delta 0, term.iof_amount, 0.001
+    assert_equal "FIXED_INCOME", term.investment_type
+    assert_equal "CDB", term.investment_subtype
   end
 
   test "a re-sync refreshes the terms and keeps the user's liquidity override" do
@@ -136,6 +144,7 @@ class PluggyAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCas
         "amountProfit" => 52.3, "amountWithdrawal" => 1040.5, "balance" => 1040.5,
         "currencyCode" => "BRL", "dueDate" => "2028-01-10T00:00:00.000Z",
         "gracePeriodDate" => (Date.current + 40.days).iso8601, "issueDate" => "2025-01-10T00:00:00.000Z",
+        "purchaseDate" => "2025-02-03T00:00:00.000Z",
         "rate" => 110, "rateType" => "CDI", "fixedAnnualRate" => nil, "taxExempt" => false,
         "taxes" => 9.1, "taxes2" => 0
       }.merge(overrides)
