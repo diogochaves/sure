@@ -121,6 +121,12 @@ en:
       title: "Edit your category budgets"
       description: "Adjust category budgets to set spending limits. Unallocated funds will be automatically assigned as uncategorized."
     show:
+      cover:
+        title: "This category is %{amount} over. Cover it from what another has left:"
+        source: "%{category} (%{amount} left)"
+        from: Take from
+        amount: Amount
+        submit: Cover
       category: "Category"
       overview: "Overview"
       spending: "%{date} spending"
