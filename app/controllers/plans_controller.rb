@@ -24,6 +24,8 @@ class PlansController < ApplicationController
                                      .visible
                                      .count
 
+    @installments = UpcomingInstallments.new(accounts: Current.user.accessible_accounts, currency: Current.family.primary_currency_code)
+
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.plan"), nil ] ]
   end
 

@@ -512,6 +512,7 @@ Rails.application.routes.draw do
 
   # Hub page fronting budgets + goals under a single "Plan" nav entry.
   resource :plan, only: :show
+  resources :installments, only: :index
 
   # Family-wide investment hub, built on the Reports section framework.
   resource :portfolio, only: :show do
