@@ -42,11 +42,15 @@
                             href: edit_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
                             frame: :modal) %>
   <% else %>
-    <%= render DS::Link.new(text: t(".set_target"),
-                            variant: :ghost,
-                            size: :sm,
-                            icon: "target",
-                            href: new_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
-                            frame: :modal) %>
+    <%# Offered on every row, so on wide screens it waits for the row to be
+        hovered or focused; touch screens have no hover and keep it visible. %>
+    <div class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity">
+      <%= render DS::Link.new(text: t(".set_target"),
+                              variant: :ghost,
+                              size: :sm,
+                              icon: "target",
+                              href: new_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                              frame: :modal) %>
+    </div>
   <% end %>
 </div>
