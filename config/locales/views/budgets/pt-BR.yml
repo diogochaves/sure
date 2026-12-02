@@ -121,6 +121,12 @@ pt-BR:
       title: Edite os orçamentos por categoria
       description: Ajuste os orçamentos das categorias para definir limites de gastos. Valores não distribuídos serão atribuídos automaticamente como sem categoria.
     show:
+      cover:
+        title: "Esta categoria passou %{amount} do orçado. Cubra com o que sobra em outra:"
+        source: "%{category} (sobram %{amount})"
+        from: Tirar de
+        amount: Valor
+        submit: Cobrir
       category: Categoria
       overview: Visão geral
       spending: Gastos de %{date}

@@ -75,7 +75,9 @@ class BudgetCategoriesController < ApplicationController
     flash.now[:notice] = t(".success")
     respond_to do |format|
       format.turbo_stream
-      format.html { redirect_to budget_budget_categories_path(@budget, **budget_owner_query), notice: t(".success") }
+      # The editor moves by turbo stream; the drawer's "cover" form posts HTML
+      # and goes back to the page it came from.
+      format.html { redirect_back_or_to budget_budget_categories_path(@budget, **budget_owner_query), notice: t(".success") }
     end
   rescue BudgetCategory::InvalidMove => e
     flash.now[:alert] = e.message
