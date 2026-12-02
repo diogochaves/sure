@@ -46,4 +46,11 @@ class Vehicles::FipeControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "a[href=?]", new_vehicle_fipe_path(@account)
   end
+
+  test "the account menu offers the link from any tab" do
+    get account_path(@account, tab: "activity")
+
+    assert_select "[data-testid=account-menu] a[href=?]", new_vehicle_fipe_path(@account)
+  end
+
 end

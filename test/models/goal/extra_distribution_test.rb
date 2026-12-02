@@ -35,13 +35,14 @@ class Goal::ExtraDistributionTest < ActiveSupport::TestCase
     assert_equal 0, distribution.unassigned_amount
   end
 
-  test "a share never takes a goal past its target" do
+  test "a share goes in full even past the goal's target" do
     small = goal("Small", target: 1_000, on: @cash, earmark: 900, share: 50)
 
     distribution = Goal::ExtraDistribution.new(income(1_000))
 
-    assert_equal 100, distribution.lines.find { |l| l.goal == small }.amount
-    assert_equal 900, distribution.unassigned_amount
+    line = distribution.lines.find { |l| l.goal == small }
+    assert_equal [ 500, false ], [ line.amount, line.full ]
+    assert_equal 500, distribution.unassigned_amount
   end
 
   test "a goal holding the whole account gets nothing and says why" do

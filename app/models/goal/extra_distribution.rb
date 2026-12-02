@@ -4,9 +4,10 @@
 #
 # The rule lives on the goals: goals with an `extra_refill_position` are first
 # topped up to their target, in that order; what is left is split by each
-# goal's `extra_share_percent`. A share never takes a goal past its target, and
-# whatever no goal takes (the unassigned percent, a goal that is full or
-# cannot take an earmark here) stays in the account as ready to assign.
+# goal's `extra_share_percent`, in full, whether or not the goal has reached
+# its target: a share is a standing order, not a top-up. Whatever no goal
+# takes (the unassigned percent, a goal that cannot take an earmark here)
+# stays in the account as ready to assign.
 #
 # The earmark is the whole effect: no money moves. Goal money that lands in
 # checking shows in the budget as "to invest" until it is moved and the earmark
@@ -27,8 +28,8 @@ class Goal::ExtraDistribution
   end
 
   # kind: :refill or :share. blocked: why the goal got nothing it would have
-  # (:whole_account, :missing_exchange_rate), nil otherwise. full: the goal was
-  # already at its target, so it had no room.
+  # (:whole_account, :missing_exchange_rate), nil otherwise. full: a refill goal
+  # was already at its target, so it had no room.
   Line = Data.define(:goal, :kind, :amount, :blocked, :full)
 
   def self.distributable?(entry)
@@ -165,23 +166,28 @@ class Goal::ExtraDistribution
       base = pool
       goals.select { |g| g.extra_share_percent.present? }.sort_by { |g| [ -g.extra_share_percent, g.name.downcase ] }.each do |goal|
         share = (base * goal.extra_share_percent / 100).floor(2)
-        room, blocked = room_for(goal, given[goal.id])
-        take = blocked ? 0.to_d : [ share, room ].min
-        given[goal.id] += take
-        result << Line.new(goal: goal, kind: :share, amount: take, blocked: blocked, full: !blocked && room.zero?)
+        blocked = blocked_for(goal)
+        take = blocked ? 0.to_d : share
+        result << Line.new(goal: goal, kind: :share, amount: take, blocked: blocked, full: false)
       end
 
       result
     end
 
-    # What the goal can still take, in the account's currency, after `already`
-    # from this distribution.
+    # What a refill goal still needs to reach its target, in the account's
+    # currency.
     def room_for(goal, already)
-      return [ 0.to_d, :whole_account ] if goal.goal_accounts.any? { |ga| ga.account_id == account.id && ga.whole_account? }
+      blocked = blocked_for(goal)
+      return [ 0.to_d, blocked ] if blocked
 
       remaining = goal.convert_money!(goal.remaining_amount_money, to: currency).amount.to_d
       [ [ remaining - already, 0 ].max.floor(2), nil ]
     rescue Money::ConversionError
       [ 0.to_d, :missing_exchange_rate ]
+    end
+
+    # A goal that already holds the whole account counts this money already.
+    def blocked_for(goal)
+      :whole_account if goal.goal_accounts.any? { |ga| ga.account_id == account.id && ga.whole_account? }
     end
 end
