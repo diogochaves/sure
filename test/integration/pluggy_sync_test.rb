@@ -7,8 +7,10 @@ require "test_helper"
 # PluggyItem::Importer → PluggyAccount::Processor → Account::ProviderImportAdapter,
 # stubbed ONLY at the PluggyItem#pluggy_provider boundary (the live Pluggy SDK).
 # Proves the chain lands a real Transaction entry (banking) and a real Holding
-# (investment) on linked Account fixtures, with Pluggy's sign convention negated
-# to Sure's (positive = money-out) by PluggyAccount::Transactions::Processor.
+# (investment) on linked Account fixtures. PluggyAccount::Transactions::Processor
+# negates bank amounts (Pluggy signs them from the holder's side) and keeps card
+# amounts (signed from the card ledger's side, which already matches Sure's
+# positive = money-out).
 class PluggySyncTest < ActionDispatch::IntegrationTest
   setup do
     @user = users(:family_admin)
@@ -46,6 +48,15 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     )
     AccountProvider.create!(account: @investment, provider: @inv_pa)
 
+    @card = accounts(:credit_card)
+    @card_pa = PluggyAccount.create!(
+      pluggy_item: @pluggy_item,
+      pluggy_account_id: "card-1",
+      name: "Card",
+      currency: "BRL"
+    )
+    AccountProvider.create!(account: @card, provider: @card_pa)
+
     # Provider boundary stub (the live Pluggy SDK). The investment payload is
     # holding-shaped per the Importer: investments_data is iterated for
     # get_investment_transactions(investment_id:) AND snapshotted as the
@@ -57,6 +68,7 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     @provider.stubs(:get_accounts).returns(accounts_payload)
     @provider.stubs(:get_account_transactions).with(account_id: "bank-1").returns(banking_txns_payload)
     @provider.stubs(:get_account_transactions).with(account_id: "inv-1").returns([])
+    @provider.stubs(:get_account_transactions).with(account_id: "card-1").returns(card_txns_payload)
     PluggyItem.any_instance.stubs(:pluggy_provider).returns(@provider)
 
     # Finalization + phase-4 balance recompute are covered by unit tests; keep this
@@ -77,7 +89,7 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
 
     @pluggy_item.reload
 
-    # Clean run → item recovered; the two snapshot accounts persist (finds in place).
+    # Clean run → item recovered; the snapshot accounts persist (finds in place).
     assert_equal "good", @pluggy_item.status
     assert_equal linked_before, PluggyAccount.where(pluggy_item: @pluggy_item).count
 
@@ -88,6 +100,11 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     assert_kind_of Transaction, entry.entryable
     assert_in_delta 42.0, entry.amount.to_f, 0.001
     assert_equal "BRL", entry.currency
+
+    # Card → a purchase Pluggy reports as +30.0 stays +30.0 (spending), not income.
+    purchase = @card.entries.find_by(external_id: "tx-card-1", source: "pluggy")
+    assert_not_nil purchase, "card purchase tx-card-1 should land on the credit card"
+    assert_in_delta 30.0, purchase.amount.to_f, 0.001
 
     # Investment → real Holding landed on investment account for PETR4 (resolve_security
     # creates the Security row since PETR4 isn't a fixture).
@@ -116,8 +133,22 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
 
     def accounts_payload
       [
-        { "id" => "bank-1", "type" => "credit", "name" => "Checking", "balance" => 1000.0, "currencyCode" => "BRL" },
+        { "id" => "bank-1", "type" => "BANK", "subtype" => "CHECKING_ACCOUNT", "name" => "Checking", "balance" => 1000.0, "currencyCode" => "BRL" },
+        { "id" => "card-1", "type" => "CREDIT", "subtype" => "CREDIT_CARD", "name" => "Card", "balance" => 300.0, "currencyCode" => "BRL" },
         { "id" => "inv-1", "type" => "investment", "name" => "Brokerage", "balance" => 5000.0, "currencyCode" => "BRL" }
+      ]
+    end
+
+    def card_txns_payload
+      [
+        {
+          "id" => "tx-card-1",
+          "amount" => 30.0,
+          "status" => "POSTED",
+          "date" => "2026-07-02",
+          "currencyCode" => "BRL",
+          "description" => "Bookstore"
+        }
       ]
     end
 
