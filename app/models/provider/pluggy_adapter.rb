@@ -5,6 +5,14 @@ class Provider::PluggyAdapter < Provider::Base
   # Register this adapter with the factory
   Provider::Factory.register("PluggyAccount", self)
 
+  declares_connection key: "pluggy", name: "Pluggy", panel: true,
+                      metadata: { region: "BR", kinds: %w[Bank Investment], maturity: :alpha, logo_text: "Py", logo_color: "#16a34a", domain: "pluggy.ai" },
+                      lists: {
+                        settings_page: ->(items) { items.where.not(client_id: [ nil, "" ]).ordered.select(:id, :pluggy_item_id, :client_id, :client_secret, :family_id) },
+                        settings_panel: ->(items) { items.ordered.includes(:syncs, :pluggy_accounts) },
+                        accounts_index: ->(items) { items.ordered.with_attached_logo.includes(:syncs, :pluggy_accounts) }
+                      }
+
   # Define which account types this provider supports
   def self.supported_account_types
     # Banking providers typically support these account types
