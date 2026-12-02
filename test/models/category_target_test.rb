@@ -170,5 +170,4 @@ class CategoryTargetTest < ActiveSupport::TestCase
 
       target.progress_for(budget_category)
     end
-
 end
