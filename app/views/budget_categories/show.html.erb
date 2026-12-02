@@ -96,6 +96,12 @@
       </div>
     <% end %>
 
+    <% if preview_features_enabled? && @budget_category[:category_id].present? %>
+      <% dialog.with_section(title: t(".target"), open: true) do %>
+        <%= render "budget_categories/target_section", budget_category: @budget_category %>
+      <% end %>
+    <% end %>
+
     <% dialog.with_section(title: t(".recent_transactions"), open: true) do %>
       <div class="space-y-2">
         <div class="px-3 py-4 space-y-2">

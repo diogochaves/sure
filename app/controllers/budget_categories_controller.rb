@@ -5,7 +5,7 @@ class BudgetCategoriesController < ApplicationController
   before_action :ensure_budget_editable!, only: %i[index update move]
 
   def index
-    @budget_categories = @budget.budget_categories.includes(:category)
+    @budget_categories = @budget.budget_categories.includes(category: :target)
     render layout: "wizard"
   end
 

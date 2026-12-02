@@ -134,3 +134,57 @@ pt-BR:
       recent_transactions: Transações recentes
       view_all_transactions: Ver todas as transações da categoria
       no_transactions: Nenhuma transação encontrada neste período do orçamento.
+      target: Meta
+    target_row:
+      needed: "%{amount} necessários este mês"
+      fund: Orçar %{amount}
+      edit: Editar meta
+      set_target: Definir meta
+      rollover_hint: Ative o acúmulo de saldo para que o valor reservado passe para o mês seguinte.
+      unconvertible: Ainda não há taxa de câmbio da moeda desta meta para a moeda do orçamento.
+    target_section:
+      target: Meta
+      due: Prazo
+      available: Reservado até agora
+      needed: Necessário este mês
+      status: Status
+      shortfall: Faltam %{amount}
+      edit: Editar meta
+      empty: Defina uma meta para juntar dinheiro para uma despesa ocasional, como seguro ou manutenção do carro.
+    targets:
+      summary: "%{amount} até %{date}"
+      status:
+        funded: Atingida
+        covered: Em dia
+        underfunded: Abaixo do necessário
+        overdue: Atrasada
+      repeat:
+        none: Não se repete
+        every_n_months:
+          one: Todo mês
+          other: A cada %{count} meses
+        every_n_years:
+          one: Todo ano
+          other: A cada %{count} anos
+      form:
+        amount_label: Valor necessário
+        target_date_label: Necessário até
+        repeat_label: Repetir
+        repeat_none: Não se repete
+        repeat_help: Uma meta que se repete recomeça depois do seu mês, para despesas que voltam.
+        explanation: Cada mês pede o que ainda falta, dividido pelos meses restantes. O valor reservado conta quando é acumulado, então mantenha o acúmulo de saldo ativo nesta categoria.
+        cancel: Cancelar
+        save: Salvar meta
+      new:
+        title: Definir meta
+      edit:
+        title: Editar meta
+        remove: Remover meta
+      create:
+        success: Meta salva.
+      update:
+        success: Meta atualizada.
+      destroy:
+        success: Meta removida.
+      fund:
+        success: Orçado o que a meta precisa neste mês.

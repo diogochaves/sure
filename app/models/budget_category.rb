@@ -234,6 +234,14 @@ class BudgetCategory < ApplicationRecord
     category.parent_id.present?
   end
 
+  # The category's target as this month sees it, or nil when it has none.
+  # "Uncategorized" is synthesized and can never carry one.
+  def target_progress
+    return nil if self[:category_id].nil?
+
+    category.target&.progress_for(self)
+  end
+
   # Materialized by Budget::RolloverCalculator, never derived on read. Going
   # through the toggle here (and skipping subcategories that share their
   # parent's budget) keeps every consumer consistent even if a stale amount
