@@ -8,6 +8,11 @@
 #                   - goal earmarks held on those accounts
 #                   - what the current month's categories still hold
 #                   - what later months' budgets have already assigned
+#                   - what the credit cards owe for spending already counted
+#
+# The last line is YNAB's credit card payment category: a purchase on a card
+# leaves its envelope at once, but the cash that will pay the bill is still in
+# checking, so without it that cash would read as free.
 #
 # It is one pool, as in YNAB: every open month (the one containing today and
 # any later one already budgeted) draws on the same cash, so the figure is the
@@ -31,7 +36,7 @@
 class Budget::ReadyToAssign
   include Monetizable
 
-  monetize :cash, :earmarked_for_goals, :held_by_categories, :assigned_to_later_months, :amount, :to_invest
+  monetize :cash, :earmarked_for_goals, :held_by_categories, :assigned_to_later_months, :card_payments, :amount, :to_invest
 
   NextMonth = Data.define(:start_date, :budgeted, :needed, :gap) do
     def covered? = gap.zero?
@@ -74,8 +79,12 @@ class Budget::ReadyToAssign
     @assigned_to_later_months ||= later_budgets.sum { |later| later.allocated_spending.to_d }
   end
 
+  def card_payments
+    budget.unpaid_card_spending
+  end
+
   def amount
-    cash - earmarked_for_goals - held_by_categories - assigned_to_later_months
+    cash - earmarked_for_goals - held_by_categories - assigned_to_later_months - card_payments
   end
 
   def overassigned?

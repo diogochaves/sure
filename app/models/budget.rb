@@ -237,7 +237,29 @@ class Budget < ApplicationRecord
   # accounts, the household one what the viewer can see — because a figure
   # labelled "available" must mean available to the person reading it.
   def cash_accounts
-    scope = family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    readable_accounts("Depository")
+  end
+
+  # Credit cards in the same scope as the cash accounts.
+  def card_accounts
+    readable_accounts("CreditCard")
+  end
+
+  # What the cards owe for spending the budget has already counted, in the
+  # budget's currency: each card's balance less its installments still to
+  # come. Those future installments are dated in the months they fall due and
+  # count as spending there, so they are left for those months' envelopes.
+  # A card in credit owes nothing.
+  def unpaid_card_spending
+    @unpaid_card_spending ||= card_accounts.sum do |account|
+      upcoming = account.entries.where(entryable_type: "Transaction", excluded: false)
+                        .where("entries.date > ? AND entries.amount > 0", Date.current).sum(:amount)
+      convert_to_budget_currency([ account.balance.to_d - upcoming.to_d, 0 ].max, account.currency)
+    end
+  end
+
+  def readable_accounts(accountable_type)
+    scope = family.accounts.visible.included_in_reports.where(accountable_type: accountable_type)
 
     if user_id.present?
       scope.where(owner_id: user_id)

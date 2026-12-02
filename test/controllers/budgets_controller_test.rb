@@ -179,6 +179,8 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
 
   test "the current month shows what is ready to assign as its one hero figure" do
     enable_preview
+    # The fixture card's debt would overassign the month; this test is about the positive case.
+    Budget.any_instance.stubs(:unpaid_card_spending).returns(0.to_d)
     start_date = Date.current.beginning_of_month
     budget = Budget.find_or_bootstrap(@user.family, start_date: start_date, user: @user)
 
