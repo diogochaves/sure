@@ -4,4 +4,14 @@
   <%= form.select :subtype,
                  Depository.subtype_options_for_select,
                  { label: Depository.human_attribute_name(:subtype), prompt: t("depositories.form.subtype_prompt"), include_blank: t("depositories.form.none") } %>
+
+  <%= form.fields_for :accountable do |depository_form| %>
+    <div class="flex items-center justify-between gap-3 py-2">
+      <div class="space-y-1">
+        <p class="text-sm text-primary" id="depository_yield_bearing_label"><%= t("depositories.form.yield_bearing_label") %></p>
+        <p class="text-secondary text-sm"><%= t("depositories.form.yield_bearing_hint") %></p>
+      </div>
+      <%= depository_form.toggle :yield_bearing, "aria-labelledby": "depository_yield_bearing_label" %>
+    </div>
+  <% end %>
 <% end %>

@@ -212,6 +212,17 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.to_invest_hint"))}/
   end
 
+  test "to invest is hidden when no goal money sits idle" do
+    enable_preview
+    Budget::ReadyToAssign.any_instance.stubs(:to_invest).returns(0.to_d)
+
+    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
+
+    assert_response :success
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.held"))}/
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.to_invest_hint"))}/, count: 0
+  end
+
   test "a past month keeps the plain cash panel" do
     enable_preview
     start_date = 1.month.ago.beginning_of_month.to_date

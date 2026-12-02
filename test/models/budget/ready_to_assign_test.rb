@@ -39,6 +39,50 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
     assert_equal 2_300, ready.amount
   end
 
+  test "an earmark on a yield-bearing account is not money to invest" do
+    cash = depository(5_000, yield_bearing: true)
+    goal_on(cash, earmark: 2_000)
+    budget = bootstrap
+
+    ready = reloaded(budget).ready_to_assign
+
+    assert_equal 5_000, ready.cash
+    assert_equal 2_000, ready.earmarked_for_goals, "the money is still earmarked"
+    assert_equal 3_000, ready.amount
+    assert_equal 0, ready.to_invest
+  end
+
+  test "only earmarks on accounts that earn nothing count toward to invest" do
+    plain = depository(3_000)
+    yielding = depository(4_000, yield_bearing: true)
+    @family.goals.create!(name: "Trip", target_amount: 10_000, currency: @family.currency) do |goal|
+      goal.goal_accounts.build(account: plain, allocated_amount: 1_000)
+      goal.goal_accounts.build(account: yielding, allocated_amount: 1_500)
+    end
+    goal_on(yielding, earmark: 500)
+    budget = bootstrap
+
+    ready = reloaded(budget).ready_to_assign
+
+    assert_equal 7_000, ready.cash
+    assert_equal 3_000, ready.earmarked_for_goals
+    assert_equal 4_000, ready.amount
+    assert_equal 1_000, ready.to_invest
+    assert_equal Money.new(1_000, budget.currency), ready.to_invest_money
+  end
+
+  test "idle earmarks on a foreign plain account are converted into the budget currency" do
+    goal_on(depository(1_000, currency: "EUR"), earmark: 500, currency: "EUR")
+    goal_on(depository(1_000, currency: "EUR", yield_bearing: true), earmark: 400, currency: "EUR")
+    budget = bootstrap
+    ExchangeRate.stubs(:find_or_fetch_rate).returns(OpenStruct.new(rate: 1.2))
+
+    ready = reloaded(budget).ready_to_assign
+
+    assert_equal 1_080, ready.earmarked_for_goals
+    assert_equal 600, ready.to_invest
+  end
+
   test "an overspent category holds nothing and does not free up another's money" do
     cash = depository(5_000)
     budget = bootstrap
@@ -186,9 +230,9 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
       create_transaction(account: account, category: category, amount: amount, currency: account.currency)
     end
 
-    def depository(balance, currency: @family.currency, owner: nil)
+    def depository(balance, currency: @family.currency, owner: nil, yield_bearing: false)
       Account.create!(
-        family: @family, accountable: Depository.new, owner: owner,
+        family: @family, accountable: Depository.new(yield_bearing: yield_bearing), owner: owner,
         name: "Cash #{SecureRandom.hex(4)}", currency: currency, balance: balance
       )
     end
@@ -200,9 +244,9 @@ class Budget::ReadyToAssignTest < ActiveSupport::TestCase
       )
     end
 
-    def goal_on(account, earmark:)
+    def goal_on(account, earmark:, currency: @family.currency)
       @family.goals.create!(
-        name: "Goal #{SecureRandom.hex(4)}", target_amount: 10_000, currency: @family.currency
+        name: "Goal #{SecureRandom.hex(4)}", target_amount: 10_000, currency: currency
       ) { |goal| goal.goal_accounts.build(account: account, allocated_amount: earmark) }
     end
 end

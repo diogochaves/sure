@@ -15,6 +15,9 @@
             <% if account.tax_treatment.present? %>
               <%= render partial: "accounts/tax_treatment_badge", locals: { account: account } %>
             <% end %>
+            <% if account.accountable.try(:yield_bearing?) %>
+              <%= render DS::Pill.new(label: t(".yield_bearing"), tone: :success, marker: false, title: t(".yield_bearing_title")) %>
+            <% end %>
             <% if account.draft? %>
               <%= render DS::Link.new(
                   text: t(".complete_setup"),

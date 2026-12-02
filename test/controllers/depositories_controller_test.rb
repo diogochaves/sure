@@ -363,4 +363,49 @@ class DepositoriesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "button[form=?]", dom_id(@account, :logo_options)
   end
+
+  test "the form offers the yield-bearing toggle" do
+    get edit_depository_url(@account)
+
+    assert_response :success
+    assert_select "input[type=checkbox][name='account[accountable_attributes][yield_bearing]']"
+    assert_select "p", text: I18n.t("depositories.form.yield_bearing_label")
+  end
+
+  test "update persists the yield-bearing flag" do
+    patch depository_path(@account), params: {
+      account: { accountable_attributes: { id: @account.accountable_id, yield_bearing: "1" } }
+    }
+
+    assert_redirected_to @account
+    assert @account.reload.accountable.yield_bearing?
+
+    patch depository_path(@account), params: {
+      account: { accountable_attributes: { id: @account.accountable_id, yield_bearing: "0" } }
+    }
+
+    assert_not @account.reload.accountable.yield_bearing?
+  end
+
+  test "create can mark a new account as yield-bearing" do
+    assert_difference -> { Depository.count } => 1 do
+      post depositories_path, params: {
+        account: {
+          name: "Yielding Checking", currency: "BRL", balance: 100, accountable_type: "Depository",
+          accountable_attributes: { yield_bearing: "1" }
+        }
+      }
+    end
+
+    assert Account.find_by!(name: "Yielding Checking").accountable.yield_bearing?
+  end
+
+  test "the account page marks a yield-bearing account" do
+    get account_url(@account)
+    assert_select "span", text: I18n.t("accounts.show.header.yield_bearing"), count: 0
+
+    @account.accountable.update!(yield_bearing: true)
+    get account_url(@account)
+    assert_select "span", text: I18n.t("accounts.show.header.yield_bearing")
+  end
 end
