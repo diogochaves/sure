@@ -459,3 +459,15 @@ pipeline; it is not a separate job. Any provider sync (Plaid,
 SimpleFIN, Lunchflow, Enable Banking, Brex, IBKR, Kraken, SnapTrade) and
 any manual balance reconciliation feeds through `Account::ProviderImportAdapter`
 or `Account::ReconciliationManager` and trips the reconciler hook.
+
+## Assistant and MCP tools
+
+Preview users get planning tools in chat and on `/mcp`, registered in
+`Assistant::PREVIEW_FUNCTION_CLASSES`: `get_goals` (goals, earmarks and the
+extra income rule), `get_category_targets` and `set_category_target`,
+`get_ready_to_assign`, `get_upcoming_installments`,
+`update_extra_income_rule`, and `distribute_extra_income` (a preview unless
+called with `apply: true`; `undo: true` takes it back). The two that change
+family-wide planning are in `PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES`, so
+guests do not get them. Shared helpers live in
+`Assistant::Function::PlanningSupport`.

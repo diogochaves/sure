@@ -1,0 +1,59 @@
+class Assistant::Function::GetReadyToAssign < Assistant::Function
+  include Assistant::Function::MonthResolvable
+  include Assistant::Function::PlanningSupport
+
+  class << self
+    def name
+      "get_ready_to_assign"
+    end
+
+    def description
+      <<~INSTRUCTIONS
+        Says how much of the money in cash accounts still has no job, for the
+        current or a future budget month: cash in checking and savings, minus
+        goal earmarks on those accounts, minus what the month's categories
+        still hold (allocation plus rollover minus spending, per envelope),
+        equals ready to assign. Negative means the budget promised more than
+        there is (overassigned).
+
+        `to_invest` is goal money still sitting in non-interest-bearing cash
+        accounts, waiting to be moved to where the goal is invested.
+
+        Parameters:
+        - `month` (optional): "YYYY-MM" or "MMM-YYYY". Defaults to the current month; past months are refused.
+      INSTRUCTIONS
+    end
+  end
+
+  def strict_mode?
+    false
+  end
+
+  def params_schema
+    build_schema(properties: {
+      month: { type: "string", description: "Budget month in YYYY-MM or MMM-YYYY format. Defaults to the current month." }
+    })
+  end
+
+  def call(params = {})
+    start_date = resolve_month_start(params["month"])
+    return error("invalid_month", "No budget exists (or can be created) for that month.") unless Budget.budget_date_valid?(start_date, family: family)
+
+    budget = Budget.find_or_bootstrap(family, start_date: start_date, user: user)
+    return error("past_month", "Ready to assign is only meaningful for the current and future months.") unless budget.current_or_future?
+
+    ready = budget.ready_to_assign
+    {
+      month: budget.to_param,
+      currency: budget.currency,
+      cash: amount(ready.cash, budget.currency),
+      earmarked_for_goals: amount(ready.earmarked_for_goals, budget.currency),
+      held_by_categories: amount(ready.held_by_categories, budget.currency),
+      ready_to_assign: amount(ready.amount, budget.currency),
+      overassigned: ready.overassigned?,
+      to_invest: amount(ready.to_invest, budget.currency)
+    }
+  rescue Assistant::Error => e
+    error("invalid_params", e.message)
+  end
+end
