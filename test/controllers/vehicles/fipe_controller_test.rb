@@ -52,5 +52,4 @@ class Vehicles::FipeControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "[data-testid=account-menu] a[href=?]", new_vehicle_fipe_path(@account)
   end
-
 end
