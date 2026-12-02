@@ -27,7 +27,8 @@ class PluggyItemsController < ApplicationController
   end
 
   def create
-    @pluggy_item = Current.family.pluggy_items.build(pluggy_item_params)
+    @pluggy_item = credentials_only_item_to_fill || Current.family.pluggy_items.build
+    @pluggy_item.assign_attributes(pluggy_item_params.compact_blank)
     @pluggy_item.name ||= "Pluggy Connection"
 
     # Widget path POSTs only `pluggy_item_id` (no client_id/secret); the
@@ -424,6 +425,16 @@ class PluggyItemsController < ApplicationController
       Current.family.pluggy_items.where.not(pluggy_item_id: [ nil, "" ]).ordered.first ||
         preferred_credentialed_pluggy_item ||
         Current.family.pluggy_items.ordered.first
+    end
+
+    # An Item ID posted without credentials goes into the record the panel's
+    # credential form saved, when it is still waiting for its first
+    # connection, instead of leaving that record behind with nothing to sync.
+    def credentials_only_item_to_fill
+      attrs = pluggy_item_params
+      return if attrs[:pluggy_item_id].blank? || attrs[:client_id].present? || attrs[:client_secret].present?
+
+      Current.family.pluggy_items.where(pluggy_item_id: [ nil, "" ]).where.not(client_id: [ nil, "" ]).ordered.first
     end
 
     def preferred_credentialed_pluggy_item

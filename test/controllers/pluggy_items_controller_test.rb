@@ -126,7 +126,7 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
 
   test "Meu Pluggy item id is accepted and reuses the family's saved credentials" do
     family = users(:family_admin).family
-    source = family.pluggy_items.create!(name: "Credentials", client_id: "saved_client", client_secret: "saved_secret")
+    source = family.pluggy_items.create!(name: "Nubank", client_id: "saved_client", client_secret: "saved_secret", pluggy_item_id: "first-item")
     Provider::Pluggy.stubs(:get_item).with(
       item_id: "meu-pluggy-item",
       client_id: source.client_id,
@@ -147,6 +147,26 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Itaú", item.name
     assert_equal "saved_client", item.client_id
     assert_equal "saved_secret", item.client_secret
+  end
+
+  test "Meu Pluggy item id fills the credentials-only item saved by the panel's credential form" do
+    family = users(:family_admin).family
+    family.pluggy_items.where.not(id: nil).update_all(pluggy_item_id: "already-connected")
+    holder = family.pluggy_items.create!(name: "Pluggy Connection", client_id: "saved_client", client_secret: "saved_secret")
+    Provider::Pluggy.stubs(:get_item).returns({ clientUserId: nil, connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID } }.with_indifferent_access)
+
+    assert_no_difference -> { PluggyItem.count } do
+      assert_enqueued_with(job: SyncJob) do
+        post pluggy_items_url, params: {
+          pluggy_item: { name: "Itaú", pluggy_item_id: "meu-pluggy-item", client_id: "", client_secret: "" }
+        }
+      end
+    end
+
+    assert_redirected_to settings_providers_path
+    holder.reload
+    assert_equal "Itaú", holder.name
+    assert_equal "meu-pluggy-item", holder.pluggy_item_id
   end
 
   test "item without clientUserId from another connector is rejected" do

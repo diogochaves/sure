@@ -56,7 +56,7 @@ en:
         message: "Configure Active Record Encryption before saving Pluggy credentials."
       meu_pluggy:
         title: "Add a Meu Pluggy connection"
-        description: "Free personal use: in the Pluggy dashboard, enable the MeuPluggy connector, connect it from your application's Demo and copy the Item ID of each connection. Add one connection per Item ID."
+        description: "Free personal use: save your client id and secret above. In the Pluggy dashboard, enable the MeuPluggy connector, connect it from your application's Demo and add the Item ID of each connection here. Fill in the credentials below only for a different Pluggy account."
         submit: "Add connection"
         fields:
           name:

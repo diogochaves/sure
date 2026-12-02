@@ -56,7 +56,7 @@ pt-BR:
         message: "Configure a criptografia do Active Record antes de salvar as credenciais do Pluggy."
       meu_pluggy:
         title: "Adicionar conexão Meu Pluggy"
-        description: "Uso pessoal gratuito: no dashboard da Pluggy, ative o conector MeuPluggy, conecte-o pela Demo da sua aplicação e copie o Item ID de cada conexão. Adicione uma conexão por Item ID."
+        description: "Uso pessoal gratuito: salve o client id e o secret acima. No dashboard da Pluggy, ative o conector MeuPluggy, conecte-o pela Demo da sua aplicação e adicione aqui o Item ID de cada conexão. Preencha as credenciais abaixo só para outra conta da Pluggy."
         submit: "Adicionar conexão"
         fields:
           name:
