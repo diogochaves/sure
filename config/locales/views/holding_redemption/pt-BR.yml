@@ -1,0 +1,21 @@
+---
+pt-BR:
+  holding_terms:
+    redemption:
+      cost_with_share: "%{amount} (%{percent} do lucro)"
+      exempt: Isento
+      no_start_date: Sem data de compra
+      drops_to: Cai para %{rate} em %{date}
+      iof_until: IOF de %{rate} até %{date}
+      reported_taxes: IR %{income_tax} · IOF %{iof}
+      counted_from_issue: A instituição não informou a data de compra, então a faixa do IR é contada a partir da data de emissão.
+      marked_to_market: Títulos do Tesouro e títulos prefixados ou atrelados à inflação vendidos antes do vencimento saem pelo preço de mercado, que pode ser maior ou menor que o mostrado.
+  holdings:
+    liquidity:
+      redemption_cost: Custo de resgatar hoje
+      income_tax: IR
+    liquidity_details:
+      redemption_cost: Custo de resgatar hoje
+      profit: Lucro até agora
+      reported_taxes: Impostos retidos no resgate
+      income_tax: IR hoje

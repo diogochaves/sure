@@ -51,7 +51,59 @@ module HoldingTermsHelper
     ]
   end
 
+  # "R$ 12.30 (23% of the profit)", or the amount alone when the profit is
+  # unknown; nil without a net redemption figure.
+  def holding_redemption_cost_label(holding, term)
+    gross = holding.amount_money
+    cost = term.redemption_cost_money(gross)
+    return nil unless cost
+
+    percent = term.redemption_cost_percent_of_profit(gross)
+    return format_money(cost) unless percent
+
+    t("holding_terms.redemption.cost_with_share", amount: format_money(cost), percent: holding_tax_percentage(percent))
+  end
+
+  # "Exempt", "22.5%" or "No purchase date", or nil for a position the
+  # fixed-income tables do not cover.
+  def holding_income_tax_label(term)
+    tax = term.fixed_income_tax
+    return nil unless tax
+    return t("holding_terms.redemption.exempt") if tax.exempt?
+    return t("holding_terms.redemption.no_start_date") unless tax.applies?
+
+    holding_tax_percentage(tax.income_tax_rate)
+  end
+
+  # "Drops to 20% on 10/07/2027" while a lower bracket lies ahead.
+  def holding_income_tax_change_label(term)
+    change = term.fixed_income_tax&.next_income_tax_change
+    t("holding_terms.redemption.drops_to", rate: holding_tax_percentage(change.rate), date: l(change.on)) if change
+  end
+
+  # "IOF 66% until 09/02/2027" in the first 29 days.
+  def holding_iof_label(term)
+    tax = term.fixed_income_tax
+    return nil unless tax&.iof_free_on
+
+    t("holding_terms.redemption.iof_until", rate: holding_tax_percentage(tax.iof_rate), date: l(tax.iof_free_on))
+  end
+
+  # The taxes the provider says a redemption today would withhold.
+  def holding_reported_taxes_label(term)
+    return nil if term.income_tax_amount.nil? && term.iof_amount.nil?
+
+    currency = term.currency.presence || term.account.currency
+    t("holding_terms.redemption.reported_taxes",
+      income_tax: format_money(Money.new(term.income_tax_amount || 0, currency)),
+      iof: format_money(Money.new(term.iof_amount || 0, currency)))
+  end
+
   private
+    def holding_tax_percentage(value)
+      number_to_percentage(value, precision: 1, strip_insignificant_zeros: true)
+    end
+
     def holding_rate_percentage(value)
       number_to_percentage(value, precision: 2, strip_insignificant_zeros: true)
     end

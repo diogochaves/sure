@@ -1246,9 +1246,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "source"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "purchase_date"
+    t.date "issue_date"
+    t.decimal "amount_original", precision: 19, scale: 4
+    t.decimal "amount_profit", precision: 19, scale: 4
+    t.decimal "income_tax_amount", precision: 19, scale: 4
+    t.decimal "iof_amount", precision: 19, scale: 4
+    t.string "investment_type"
+    t.string "investment_subtype"
     t.index ["account_id", "security_id"], name: "index_holding_terms_on_account_id_and_security_id", unique: true
     t.index ["security_id"], name: "index_holding_terms_on_security_id"
-    t.check_constraint "liquidity_override::text = ANY (ARRAY['daily'::character varying, 'at_maturity'::character varying]::text[])", name: "holding_terms_liquidity_override_valid"
+    t.check_constraint "liquidity_override::text = ANY (ARRAY['daily'::character varying::text, 'at_maturity'::character varying::text])", name: "holding_terms_liquidity_override_valid"
   end
 
   create_table "holdings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

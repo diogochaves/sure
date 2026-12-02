@@ -15,7 +15,33 @@
     <% end %>
     <%= render DS::DetailRow.new(label: t(".net_if_redeemed"), value: (net = term.net_redeemable_money) ? format_money(net) : t(".none"), value_class: "privacy-sensitive") %>
     <%= render DS::DetailRow.new(label: t(".gross"), value: format_money(holding.amount_money), value_class: "privacy-sensitive") %>
+    <%= render DS::DetailRow.new(label: t(".redemption_cost"), value: holding_redemption_cost_label(holding, term) || t(".none"), value_class: "privacy-sensitive") %>
+    <% if (profit = term.profit_money(holding.amount_money)) %>
+      <%= render DS::DetailRow.new(label: t(".profit"), value: format_money(profit), value_class: "privacy-sensitive") %>
+    <% end %>
+    <% if (taxes = holding_reported_taxes_label(term)) %>
+      <%= render DS::DetailRow.new(label: t(".reported_taxes"), value: taxes, value_class: "privacy-sensitive") %>
+    <% end %>
+    <% if (income_tax = holding_income_tax_label(term)) %>
+      <%= render DS::DetailRow.new(label: t(".income_tax")) do |row| %>
+        <% row.with_value do %>
+          <%= income_tax %>
+          <% [ holding_income_tax_change_label(term), holding_iof_label(term) ].compact.each do |line| %>
+            <%= tag.span line, class: "block text-xs text-secondary" %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
   </dl>
+
+  <% if term.fixed_income_tax&.applies? && term.tax_start_estimated? %>
+    <%= tag.p t("holding_terms.redemption.counted_from_issue"), class: "text-xs text-secondary" %>
+  <% end %>
+  <% if term.marked_to_market? %>
+    <%= render DS::Note.new do %>
+      <%= t("holding_terms.redemption.marked_to_market") %>
+    <% end %>
+  <% end %>
 
   <%= styled_form_with model: term, url: holding_liquidity_path(holding), method: :patch, class: "space-y-3", data: { turbo_frame: "_top" } do |f| %>
     <%= f.select :liquidity_override, holding_liquidity_override_options, { label: t(".override_label"), help_text: t(".override_hint") } %>

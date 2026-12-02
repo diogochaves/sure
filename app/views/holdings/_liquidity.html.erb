@@ -26,5 +26,19 @@
     <% table.with_column(t(".gross"), numeric: true, class: "privacy-sensitive") do |holding| %>
       <%= holding.amount_money ? format_money(holding.amount_money) : t(".none") %>
     <% end %>
+    <% table.with_column(t(".redemption_cost"), numeric: true, class: "privacy-sensitive") do |holding| %>
+      <%= holding_redemption_cost_label(holding, holding.holding_term) || t(".none") %>
+    <% end %>
+    <% table.with_column(t(".income_tax")) do |holding| %>
+      <% term = holding.holding_term %>
+      <%= holding_income_tax_label(term) || t(".none") %>
+      <% [ holding_income_tax_change_label(term), holding_iof_label(term) ].compact.each do |line| %>
+        <%= tag.p line, class: "text-xs text-secondary" %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if holdings.any? { |holding| holding.holding_term.marked_to_market? } %>
+    <%= tag.p t("holding_terms.redemption.marked_to_market"), class: "text-xs text-secondary" %>
   <% end %>
 </section>
