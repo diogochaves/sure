@@ -51,16 +51,44 @@ class PluggyAccount::Investments::HoldingsProcessor
       # Prefer the provider's reported total; fall back to quantity * price.
       amount = parse_decimal(data[:amount]) || (quantity * price)
 
-      import_adapter.import_holding(
+      currency = (data[:currencyCode] || account.currency).to_s.upcase
+
+      holding = import_adapter.import_holding(
         security: security,
         quantity: quantity,
         amount: amount,
-        currency: (data[:currencyCode] || account.currency).to_s.upcase,
+        currency: currency,
         date: Date.current,
         price: price,
         account_provider_id: @pluggy_account.account_provider&.id,
         source: "pluggy",
         delete_future_holdings: false
+      )
+
+      import_terms(holding, data, currency) if holding.is_a?(Holding)
+    end
+
+    # Pluggy's fixed-income terms. `gracePeriodDate` ends the lock-up;
+    # `amountWithdrawal` is what a redemption today would pay, net of income
+    # tax (`taxes`) and IOF (`taxes2`), and `balance` the net balance when it
+    # is missing. `rate` is a percentage of the `rateType` index (110 for
+    # 110% of CDI) and `fixedAnnualRate` the fixed part (5.5 in IPCA + 5.5%,
+    # or the whole rate of a prefixed bond).
+    def import_terms(holding, data, currency)
+      net = parse_decimal(data[:amountWithdrawal]) || parse_decimal(data[:balance])
+
+      import_adapter.import_holding_terms(
+        holding: holding,
+        source: "pluggy",
+        maturity_date: parse_date(data[:dueDate]),
+        locked_until: parse_date(data[:gracePeriodDate]),
+        net_redeemable_amount: net,
+        net_redeemable_on: (Date.current if net),
+        currency: currency,
+        rate_index: data[:rateType].presence&.to_s&.upcase,
+        rate_index_percent: parse_decimal(data[:rate]),
+        fixed_annual_rate: parse_decimal(data[:fixedAnnualRate]),
+        tax_exempt: ActiveModel::Type::Boolean.new.cast(data[:taxExempt])
       )
     end
 end

@@ -81,4 +81,63 @@ class PluggyAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCas
     PluggyAccount::Investments::HoldingsProcessor.any_instance.stubs(:resolve_security).returns(securities(:aapl))
     assert_nothing_raised { PluggyAccount::Investments::HoldingsProcessor.new(acct).process }
   end
+
+  test "records a fixed-income position's liquidity terms from the payload" do
+    account = accounts(:investment)
+    acct = pluggy_accounts(:one)
+    acct.stubs(:current_account).returns(account)
+    acct.stubs(:account_provider).returns(nil)
+    acct.stubs(:raw_holdings_payload).returns([ cdb_payload ])
+
+    PluggyAccount::Investments::HoldingsProcessor.new(acct).process
+
+    holding = account.holdings.joins(:security).find_by!(securities: { ticker: "CDB-LIQ-1" })
+    term = holding.holding_term
+
+    assert_equal Date.new(2028, 1, 10), term.maturity_date
+    assert_equal Date.current + 40.days, term.locked_until
+    assert_in_delta 1040.5, term.net_redeemable_amount, 0.001
+    assert_equal Date.current, term.net_redeemable_on
+    assert_equal "BRL", term.currency
+    assert_equal "CDI", term.rate_index
+    assert_in_delta 110, term.rate_index_percent, 0.001
+    assert_nil term.fixed_annual_rate
+    assert_equal false, term.tax_exempt
+    assert_equal "pluggy", term.source
+    assert_not term.redeemable_today?
+  end
+
+  test "a re-sync refreshes the terms and keeps the user's liquidity override" do
+    account = accounts(:investment)
+    acct = pluggy_accounts(:one)
+    acct.stubs(:current_account).returns(account)
+    acct.stubs(:account_provider).returns(nil)
+    acct.stubs(:raw_holdings_payload).returns([ cdb_payload ])
+    PluggyAccount::Investments::HoldingsProcessor.new(acct).process
+
+    term = HoldingTerm.joins(:security).find_by!(account: account, securities: { ticker: "CDB-LIQ-1" })
+    term.update!(liquidity_override: "daily")
+
+    acct.stubs(:raw_holdings_payload).returns([ cdb_payload("amountWithdrawal" => 1050, "gracePeriodDate" => nil) ])
+    PluggyAccount::Investments::HoldingsProcessor.new(acct).process
+
+    term.reload
+    assert_equal "daily", term.liquidity_override
+    assert_nil term.locked_until
+    assert_in_delta 1050, term.net_redeemable_amount, 0.001
+  end
+
+  private
+    def cdb_payload(overrides = {})
+      {
+        "id" => "cdb-liq-1", "code" => nil, "isin" => nil, "name" => "CDB BANCO X",
+        "type" => "FIXED_INCOME", "subtype" => "CDB", "status" => "ACTIVE",
+        "quantity" => 1, "value" => 1052.3, "amount" => 1052.3, "amountOriginal" => 1000,
+        "amountProfit" => 52.3, "amountWithdrawal" => 1040.5, "balance" => 1040.5,
+        "currencyCode" => "BRL", "dueDate" => "2028-01-10T00:00:00.000Z",
+        "gracePeriodDate" => (Date.current + 40.days).iso8601, "issueDate" => "2025-01-10T00:00:00.000Z",
+        "rate" => 110, "rateType" => "CDI", "fixedAnnualRate" => nil, "taxExempt" => false,
+        "taxes" => 9.1, "taxes2" => 0
+      }.merge(overrides)
+    end
 end

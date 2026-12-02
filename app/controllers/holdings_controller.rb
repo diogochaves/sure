@@ -7,12 +7,13 @@ class HoldingsController < ApplicationController
   def index
     @account = accessible_accounts.find(params[:account_id])
     # Every row shows its average cost; load them together, not per row.
-    @current_holdings = @account.current_holdings.includes(:security).to_a
+    @current_holdings = @account.current_holdings.includes(:security, :holding_term).to_a
     Holding.preload_avg_costs(@current_holdings)
     @trade_republic_categories = trade_republic_categories_for(@account)
   end
 
   def show
+    @holding_term = @holding.holding_term if preview_features_enabled?
     @last_price_updated = @holding.security.prices.maximum(:updated_at)
     @lots = @holding.open_lots.to_a
     # The lots partial gates its edit affordances on these, as

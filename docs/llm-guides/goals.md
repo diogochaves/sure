@@ -69,6 +69,7 @@ View components:
 - `app/components/goals/account_stack_component.{rb,html.erb}` — overlapping account avatars on the card.
 - `app/components/goals/progress_ring_component.{rb,html.erb}` — show-page ring.
 - `app/components/goals/status_pill_component.{rb,html.erb}` — status chip.
+- `app/components/goals/liquidity_breakdown_component.{rb,html.erb}` — available today vs later, on show.
 
 Stimulus controllers:
 
@@ -161,6 +162,22 @@ render above them); writes that require conversion are refused,
 and pledge matches wait for a rate. Goal history charts opt into strict currency
 conversion and omit the saved line when it cannot be converted. Existing stored
 balances and transactions are unchanged; no migration is required.
+
+## Liquidity
+
+`Goal#liquidity` (`Goal::Liquidity`) splits the live backing into what could
+be redeemed today and what only from a later date, from the linked investment
+accounts' `HoldingTerm`s (see [providers](providers.md#holding-terms-liquidity)).
+Each account's native backing is laid over its money most liquid first: cash,
+holdings redeemable today, then locked holdings by unlock date, and a holding
+locked to an unreported maturity last, with no date. Cash accounts and holdings
+with no terms count as available today. A fixed earmark names an amount, not
+holdings, so this is an estimate; `Goals::LiquidityBreakdownComponent` on the
+show page says so and names the accounts the goal backs only part of. The
+component renders only when a linked account has holding terms and the goal has
+no completion snapshot. Each tranche converts to goal currency through
+`Goal#convert_money`, so a missing rate reads as zero and joins the
+missing-rate warning.
 
 ## Status semantics
 

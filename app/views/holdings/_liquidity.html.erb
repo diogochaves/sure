@@ -1,0 +1,30 @@
+<%# locals: (holdings:) %>
+
+<section id="holdings_liquidity" class="space-y-3">
+  <div class="flex items-center gap-2">
+    <%= tag.h3 t(".title"), class: "font-medium text-primary" %>
+    <%= render DS::Pill.new(label: t("shared.preview")) %>
+  </div>
+  <%= tag.p t(".description"), class: "text-sm text-secondary" %>
+
+  <%= render DS::Table.new(rows: holdings, inset: true, label: t(".title")) do |table| %>
+    <% table.with_column(t(".name")) do |holding| %>
+      <%= link_to holding.name, holding_path(holding), data: { turbo_frame: :drawer }, class: "hover:underline" %>
+      <% if (rate = holding_rate_label(holding.holding_term)) %>
+        <%= tag.p rate, class: "text-xs text-secondary" %>
+      <% end %>
+    <% end %>
+    <% table.with_column(t(".maturity")) do |holding| %>
+      <%= holding.holding_term.maturity_date ? l(holding.holding_term.maturity_date) : t(".none") %>
+    <% end %>
+    <% table.with_column(t(".liquidity")) do |holding| %>
+      <%= holding_liquidity_pill(holding.holding_term) %>
+    <% end %>
+    <% table.with_column(t(".net_if_redeemed"), numeric: true, class: "privacy-sensitive") do |holding| %>
+      <%= (net = holding.holding_term.net_redeemable_money) ? format_money(net) : t(".none") %>
+    <% end %>
+    <% table.with_column(t(".gross"), numeric: true, class: "privacy-sensitive") do |holding| %>
+      <%= holding.amount_money ? format_money(holding.amount_money) : t(".none") %>
+    <% end %>
+  <% end %>
+</section>

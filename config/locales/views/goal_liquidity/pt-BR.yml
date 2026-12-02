@@ -1,0 +1,10 @@
+---
+pt-BR:
+  goals:
+    liquidity_breakdown:
+      heading: Liquidez
+      available_today: Disponível hoje
+      available_from: A partir de %{date}
+      at_maturity: No vencimento, sem data informada
+      rule: Uma estimativa do que as contas desta meta poderiam resgatar sem perder dinheiro. Saldo em conta conta como disponível hoje; um investimento em carência ou com liquidez no vencimento conta a partir da data em que pode ser resgatado.
+      partial: Esta meta usa só parte de %{accounts}, então o valor reservado é contado primeiro contra o dinheiro mais líquido (saldo em conta, depois o que é resgatável hoje, depois o que destrava antes).

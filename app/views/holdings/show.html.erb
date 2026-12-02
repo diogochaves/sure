@@ -154,6 +154,11 @@
         </dl>
       </div>
     <% end %>
+    <% if @holding_term %>
+      <% dialog.with_section(title: t(".liquidity"), open: true) do %>
+        <%= render "holdings/liquidity_details", holding: @holding, term: @holding_term %>
+      <% end %>
+    <% end %>
     <% dialog.with_section(title: t(".history"), open: true) do %>
       <div class="space-y-2">
         <div class="px-3 py-4">

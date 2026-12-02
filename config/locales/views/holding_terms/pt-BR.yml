@@ -1,0 +1,44 @@
+---
+pt-BR:
+  holding_terms:
+    liquidity:
+      redeemable_today: Resgatável hoje
+      locked_until: Travado até %{date}
+      locked_until_maturity: Travado até o vencimento
+    rate:
+      percent_of_index: "%{percent} do %{index}"
+      annual: "%{rate} a.a."
+    override:
+      derived: Automática (pela carência informada pelo provedor)
+      daily: Liquidez diária
+      at_maturity: Liquidez no vencimento
+  holding_liquidities:
+    update:
+      success: Liquidez salva.
+      error: Não foi possível salvar a liquidez desta posição.
+  holdings:
+    show:
+      liquidity: Liquidez
+    liquidity:
+      title: Liquidez
+      description: Se cada posição pode ser resgatada hoje sem perder dinheiro, ou se está travada até uma data, segundo o provedor.
+      name: Nome
+      maturity: Vencimento
+      liquidity: Liquidez
+      net_if_redeemed: Líquido se resgatar hoje
+      gross: Bruto
+      none: "--"
+    liquidity_details:
+      status: Liquidez
+      maturity: Vencimento
+      locked_until: Carência até
+      rate: Taxa
+      tax_exempt: Isento de IR
+      "yes": Sim
+      "no": Não
+      net_if_redeemed: Líquido se resgatar hoje
+      gross: Valor bruto
+      none: "--"
+      override_label: Liquidez
+      override_hint: Resgatável, a não ser que haja uma carência pela frente. Escolha outra opção quando o provedor errar; as sincronizações mantêm a sua escolha.
+      save: Salvar liquidez

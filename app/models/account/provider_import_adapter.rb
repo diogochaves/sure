@@ -704,6 +704,17 @@ class Account::ProviderImportAdapter
     end
   end
 
+  # Records a position's redemption terms (maturity, lock-up, net amount if
+  # redeemed today, rate, tax exemption) as the provider currently reports
+  # them. They are kept against the security the imported holding ends up
+  # on, so a holding the user remapped carries its terms with it. The user's
+  # liquidity override is never touched. See HoldingTerm.record!.
+  def import_holding_terms(holding:, **attributes)
+    raise ArgumentError, "holding is required" if holding.nil?
+
+    HoldingTerm.record!(account: account, security: holding.security, **attributes)
+  end
+
   # Imports a trade (investment transaction) from a provider
   #
   # @param security [Security] The security object
