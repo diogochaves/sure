@@ -279,6 +279,25 @@ class Budget < ApplicationRecord
     @ready_to_assign ||= Budget::ReadyToAssign.new(self)
   end
 
+  # Categories whose dated target wants more this month than they are given.
+  def underfunded_target_categories
+    budget_categories.includes(category: :target).select { |bc| bc.target_progress&.shortfall&.positive? }
+  end
+
+  # Gives every underfunded target's category what it needs this month, as
+  # the per-row button does, and recomputes the rollover chain once. Returns
+  # the categories it changed.
+  def fund_category_targets!
+    funded = underfunded_target_categories
+    return [] if funded.empty?
+
+    transaction do
+      funded.each { |bc| bc.update_budgeted_spending!(bc.target_progress.needed.amount) }
+    end
+    Budget::RolloverCalculator.new(family: family, user: user).recompute!
+    funded
+  end
+
   # YNAB's age of money, in days; see Budget::AgeOfMoney.
   def age_of_money
     @age_of_money ||= Budget::AgeOfMoney.new(self).days

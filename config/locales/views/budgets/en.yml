@@ -135,6 +135,16 @@ en:
       view_all_transactions: "View all category transactions"
       no_transactions: "No transactions found for this budget period."
       target: "Target"
+    target_fundings:
+      prompt:
+        one: "1 category target wants more than this month gives it."
+        other: "%{count} category targets want more than this month gives them."
+      button: Budget what targets need
+      create:
+        success:
+          one: "1 category budgeted to what its target needs."
+          other: "%{count} categories budgeted to what their targets need."
+        nothing: No target wanted more.
     target_row:
       needed: "%{amount} needed this month"
       fund: "Budget %{amount}"
