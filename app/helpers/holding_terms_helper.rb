@@ -38,7 +38,8 @@ module HoldingTermsHelper
     elsif index
       parts << index
     end
-    parts << t("holding_terms.rate.annual", rate: holding_rate_percentage(fixed)) if fixed
+    # Pluggy reports a zero spread on plain CDI positions; "110% of CDI + 0% p.a." says nothing more.
+    parts << t("holding_terms.rate.annual", rate: holding_rate_percentage(fixed)) if fixed && (fixed.to_d.nonzero? || parts.empty?)
 
     parts.join(" + ").presence
   end
