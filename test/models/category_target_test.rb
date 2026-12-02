@@ -141,6 +141,17 @@ class CategoryTargetTest < ActiveSupport::TestCase
     assert_nil budgets(:one).uncategorized_budget_category.target_progress
   end
 
+  test "adding a target changes what the rollover calculator fingerprints" do
+    family = families(:dylan_family)
+    calculator = Budget::RolloverCalculator.new(family: family, user: nil)
+    before = calculator.send(:inputs_fingerprint)
+
+    family.categories.create!(name: "Car tax", color: "#4da568")
+          .create_target!(amount: 600, currency: "USD", target_date: Date.current.next_month)
+
+    assert_not_equal before, calculator.send(:inputs_fingerprint)
+  end
+
   private
     def target(target_date:, repeat_every_months: nil, amount: 700)
       CategoryTarget.new(category: @category, amount: amount, currency: "USD", target_date: target_date, repeat_every_months: repeat_every_months)
@@ -160,14 +171,4 @@ class CategoryTargetTest < ActiveSupport::TestCase
       target.progress_for(budget_category)
     end
 
-    test "adding a target changes what the rollover calculator fingerprints" do
-      family = families(:dylan_family)
-      calculator = Budget::RolloverCalculator.new(family: family, user: nil)
-      before = calculator.send(:inputs_fingerprint)
-
-      family.categories.create!(name: "Car tax", color: "#4da568")
-            .create_target!(amount: 600, currency: "USD", target_date: Date.current.next_month)
-
-      assert_not_equal before, calculator.send(:inputs_fingerprint)
-    end
 end
