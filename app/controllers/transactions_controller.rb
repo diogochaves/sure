@@ -113,6 +113,7 @@ class TransactionsController < ApplicationController
     if helpers.preview_features_enabled?
       @awaiting_review_count = awaiting_review_count
       @scheduled_entries = scheduled_entries if hide_scheduled?
+      @category_origins = Transaction::CategoryOrigin.for_transactions(@transactions.to_a + @scheduled_entries.to_a.map(&:entryable))
     end
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]

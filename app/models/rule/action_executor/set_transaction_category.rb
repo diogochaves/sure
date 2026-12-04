@@ -31,6 +31,7 @@ class Rule::ActionExecutor::SetTransactionCategory < Rule::ActionExecutor
         :category_id,
         category.id,
         source: "rule",
+        metadata: rule&.id ? { "rule_id" => rule.id } : {},
         ignore_locks: ignore_attribute_locks
       )
     end
