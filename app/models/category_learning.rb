@@ -30,6 +30,15 @@ class CategoryLearning < ApplicationRecord
     end
   end
 
+  # The analysis the family hasn't finished: still asking the AI, or with
+  # proposals nobody decided yet. Starting another would pay for the same
+  # corrections again.
+  def self.unfinished_for(family)
+    family.category_learnings.order(created_at: :desc).limit(5).find { |l| l.pending? || (l.complete? && l.open_proposals?) }
+  end
+
+  def open_proposals_count = proposals.count { |p| p["state"] == "open" }
+
   def self.from_ai_job(window:, family_id:, id:, **)
     window.take_matching { |ids| where(id: ids, family_id:).pending.pluck(:id) }
     find_by!(id:, family_id:)

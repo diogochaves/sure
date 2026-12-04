@@ -44,8 +44,8 @@
         <% end %>
         <% if @pending_learning %>
           <%= render DS::Link.new(
-            text: t(".learning_in_progress"),
-            icon: "loader-circle",
+            text: @pending_learning.pending? ? t(".learning_in_progress") : t(".learning_open", count: @pending_learning.open_proposals_count),
+            icon: @pending_learning.pending? ? "loader-circle" : "graduation-cap",
             variant: :outline,
             size: :sm,
             href: transactions_category_learning_path(@pending_learning),
