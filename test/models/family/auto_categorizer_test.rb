@@ -58,6 +58,21 @@ class Family::AutoCategorizerTest < ActiveSupport::TestCase
     Ai::GenerationJob.perform_now(:categorize, ai_run_args(:categorize, ids: [ txn.id ], family: @family, rule_run_id: rule_run.id))
   end
 
+  test "remembers the transactions it left blank" do
+    blank = create_transaction(account: @account, name: "PIX FULANO").transaction
+    known = create_transaction(account: @account, name: "McDonalds").transaction
+    category = @family.categories.create!(name: "Fast food")
+    stub_ai(:categorize, returns: { categorizations: [
+      { transaction_id: blank.id, category_name: nil },
+      { transaction_id: known.id, category_name: category.name }
+    ] })
+
+    categorize([ blank.id, known.id ])
+
+    assert_not_nil blank.reload.ai_category_declined_at
+    assert_nil known.reload.ai_category_declined_at
+  end
+
   test "leaves plain transfer legs uncategorized" do
     transfer_leg = create_transaction(account: @account, name: "To brokerage").transaction
     transfer_leg.update!(kind: "funds_movement")

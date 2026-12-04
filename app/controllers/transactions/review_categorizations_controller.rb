@@ -11,7 +11,9 @@ class Transactions::ReviewCategorizationsController < ApplicationController
       return
     end
 
-    transaction_ids = Current.annotatable_entries.awaiting_review_uncategorized.pluck(:entryable_id)
+    # "Try again" (after the household notes changed, say) sends the ones the AI left blank too.
+    scope = params[:retry].present? ? Current.annotatable_entries.awaiting_review_uncategorized : Current.annotatable_entries.awaiting_review_ai_untried
+    transaction_ids = scope.pluck(:entryable_id)
     if transaction_ids.empty?
       redirect_back_or_to transactions_path, notice: t(".nothing")
       return
