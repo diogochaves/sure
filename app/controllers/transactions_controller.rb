@@ -121,7 +121,7 @@ class TransactionsController < ApplicationController
         @ai_categorizing = Ai::GenerationRun.exists?(family_id: Current.family.id, feature: "categorize")
       end
       if Current.user.admin? && Ai.availability(:learn_categories, family: Current.family, user: Current.user).available?
-        @pending_learning = Current.family.category_learnings.pending.order(:created_at).last
+        @pending_learning = CategoryLearning.unfinished_for(Current.family)
         @corrections_count = Transaction::CategoryCorrections.new(Current.family, since: Current.family.ai_corrections_analyzed_at).to_a.size
       end
       @scheduled_entries = scheduled_entries if hide_scheduled?

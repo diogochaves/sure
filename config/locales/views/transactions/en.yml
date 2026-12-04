@@ -328,6 +328,9 @@ en:
       edit_tags: Edit tags
       import: Import
     index:
+      learning_open:
+        one: Continue the analysis (1 proposal)
+        other: "Continue the analysis (%{count} proposals)"
       ai_declined:
         one: AI couldn't tell 1
         other: "AI couldn't tell %{count}"

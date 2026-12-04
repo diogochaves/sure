@@ -11,11 +11,13 @@ class Transactions::CategoryLearningsControllerTest < ActionDispatch::Integratio
 
   test "create starts an analysis and shows it" do
     Ai.stubs(:availability).returns(Ai::Availability.available(:learn_categories))
-    CategoryLearning.expects(:start!).returns(learning)
+    started = @family.category_learnings.create!(user: @user, status: :pending, corrections_until: Time.current)
+    CategoryLearning.stubs(:unfinished_for).returns(nil)
+    CategoryLearning.expects(:start!).returns(started)
 
     post transactions_category_learnings_url
 
-    assert_redirected_to transactions_category_learning_url(learning)
+    assert_redirected_to transactions_category_learning_url(started)
   end
 
   test "create explains why when AI is not available" do
@@ -47,6 +49,25 @@ class Transactions::CategoryLearningsControllerTest < ActionDispatch::Integratio
     get transactions_category_learning_url(learning)
 
     assert_redirected_to root_path
+  end
+
+  test "create reopens an analysis with open proposals instead of paying again" do
+    Ai.stubs(:availability).returns(Ai::Availability.available(:learn_categories))
+    CategoryLearning.expects(:start!).never
+    learning
+
+    post transactions_category_learnings_url
+
+    assert_redirected_to transactions_category_learning_url(learning)
+  end
+
+  test "transactions offers to continue an analysis with open proposals" do
+    Ai.stubs(:availability).returns(Ai::Availability.available(:learn_categories))
+    learning
+
+    get transactions_url
+
+    assert_select "a[href=?]", transactions_category_learning_path(learning), text: /#{Regexp.escape(I18n.t("transactions.index.learning_open", count: 1))}/
   end
 
   private

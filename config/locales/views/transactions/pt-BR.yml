@@ -326,6 +326,9 @@ pt-BR:
       inflow: Entradas
       outflow: Saídas
     index:
+      learning_open:
+        one: Continuar análise (1 proposta)
+        other: "Continuar análise (%{count} propostas)"
       ai_declined:
         one: IA não soube 1
         other: "IA não soube %{count}"

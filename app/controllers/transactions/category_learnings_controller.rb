@@ -13,9 +13,8 @@ class Transactions::CategoryLearningsController < ApplicationController
   end
 
   def create
-    pending = Current.family.category_learnings.pending.order(:created_at).last
-    if pending
-      redirect_to transactions_category_learning_path(pending)
+    if (unfinished = CategoryLearning.unfinished_for(Current.family))
+      redirect_to transactions_category_learning_path(unfinished)
       return
     end
 
