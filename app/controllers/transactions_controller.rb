@@ -113,6 +113,9 @@ class TransactionsController < ApplicationController
       if Ai.availability(:categorize, family: Current.family, user: Current.user).available?
         @ai_categorizable_count = Current.annotatable_entries.awaiting_review_uncategorized.count
       end
+      if Current.user.admin? && Ai.availability(:learn_categories, family: Current.family, user: Current.user).available?
+        @corrections_count = Transaction::CategoryCorrections.new(Current.family, since: Current.family.ai_corrections_analyzed_at).to_a.size
+      end
       @scheduled_entries = scheduled_entries if hide_scheduled?
       @category_origins = Transaction::CategoryOrigin.for_transactions(@transactions.to_a + @scheduled_entries.to_a.map(&:entryable))
     end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -443,6 +443,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
     t.datetime "updated_at", null: false
     t.index ["family_id", "last_used_at"], name: "index_categories_on_family_id_and_last_used_at"
     t.index ["family_id", "name"], name: "index_categories_on_family_id_and_name", unique: true
+  end
+
+  create_table "category_learnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "user_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "corrections_since"
+    t.datetime "corrections_until", null: false
+    t.integer "corrections_count", default: 0, null: false
+    t.jsonb "proposals", default: [], null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "created_at"], name: "index_category_learnings_on_family_id_and_created_at"
+    t.index ["user_id"], name: "index_category_learnings_on_user_id"
   end
 
   create_table "category_targets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3383,6 +3398,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_200000) do
   add_foreign_key "budgets", "families"
   add_foreign_key "budgets", "users", on_delete: :cascade
   add_foreign_key "categories", "families"
+  add_foreign_key "category_learnings", "families", on_delete: :cascade
+  add_foreign_key "category_learnings", "users", on_delete: :cascade
   add_foreign_key "category_targets", "categories", on_delete: :cascade
   add_foreign_key "chats", "users"
   add_foreign_key "coinbase_accounts", "coinbase_items"

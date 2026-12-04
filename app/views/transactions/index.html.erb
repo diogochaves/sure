@@ -4,6 +4,17 @@
       <h1 class="text-xl"><%= t(".title") %></h1>
       <% unless @awaiting_review_count.nil? %>
         <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
+        <% if @corrections_count.to_i.positive? %>
+          <%= render DS::Button.new(
+            text: t(".learn_from_corrections", count: @corrections_count),
+            icon: "graduation-cap",
+            variant: :outline,
+            size: :sm,
+            href: transactions_category_learnings_path,
+            method: :post,
+            data: { turbo_frame: "_top" }
+          ) %>
+        <% end %>
         <% if @ai_categorizable_count.to_i.positive? %>
           <%= render DS::Button.new(
             text: t(".categorize_with_ai", count: @ai_categorizable_count),

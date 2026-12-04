@@ -33,3 +33,5 @@ pt-BR:
       transaction_dates: Datas das transações
       transaction_names: Nomes das transações
       uploaded_document: O documento que você envia
+      household_instructions: As suas instruções da família
+      rule_definitions: As suas regras (nome, o que pegam e a categoria que põem)

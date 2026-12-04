@@ -33,3 +33,5 @@ en:
       transaction_dates: Transaction dates
       transaction_names: Transaction names
       uploaded_document: The document you upload
+      household_instructions: Your household instructions
+      rule_definitions: Your rules (names, what they match, the category they set)

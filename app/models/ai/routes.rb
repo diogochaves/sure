@@ -26,7 +26,10 @@ module Ai::Routes
     detect_merchants:  { lane: :background,  needs: %i[structured_output],      consent: :family,
                          sends: %i[transaction_names merchant_names] },
     enhance_merchants: { lane: :background,  needs: %i[structured_output], consent_as: :detect_merchants, consent: :family,
-                         sends: %i[merchant_names] }
+                         sends: %i[merchant_names] },
+    # Turns the categories a user chose by hand into proposed rules and household notes.
+    learn_categories:  { lane: :prompt,      needs: %i[structured_output], consent_as: :categorize, consent: :family,
+                         sends: %i[transaction_names transaction_amounts category_names rule_definitions household_instructions] }
   }.freeze
 
   # Each lane's queue. Interactive work runs in the worker's `ai_chat` capsule, the

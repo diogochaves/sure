@@ -1,0 +1,17 @@
+Language: pt-BR
+
+Categories:
+- Alimentação
+- Diarista
+- Restaurante
+
+Existing rules:
+- Restaurantes: transaction_name like "PADARIA" -> Restaurante
+
+Household instructions:
+- A Enfoque é a empresa do Diogo.
+
+Transactions categorized by hand:
+- "PADARIA PAO QUENTE 12/3" (R$ 23,50) -> Alimentação (corrected from Restaurante, set by rule "Restaurantes")
+- "PIX MARIA SILVA" (R$ 180,00) -> Diarista (was uncategorized)
+

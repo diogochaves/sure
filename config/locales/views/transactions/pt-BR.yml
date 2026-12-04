@@ -253,6 +253,33 @@ pt-BR:
     dismiss_duplicate:
       success: Mantidas como transações separadas
       failure: Não foi possível descartar a sugestão de duplicata
+    category_learnings:
+      apply:
+        applied: Aplicado.
+        failed: "Não deu para aplicar: %{error}"
+      show:
+        title: Aprender com as minhas correções
+        window:
+          one: Propostas a partir de 1 categoria que você escolheu à mão. Nada muda até você aplicar.
+          other: "Propostas a partir de %{count} categorias que você escolheu à mão. Nada muda até você aplicar."
+        pending: A IA está lendo as suas correções. Esta página se atualiza sozinha.
+        failed: A análise falhou. Tente de novo mais tarde.
+        nothing: Nada a aprender desta vez. As suas correções foram vistas.
+        apply: Aplicar
+        dismiss: Dispensar
+        seen: Entendi
+        edit_rules: Editar regras
+        new_rule: "Nome contém “%{match}” → %{category}"
+        reach:
+          one: "Regra “%{name}”: também poria a categoria em 1 lançamento existente (não nos que você travou)."
+          other: "Regra “%{name}”: também poria a categoria em até %{count} lançamentos existentes (não nos que você travou)."
+        kinds:
+          new_rule: Regra nova
+          instruction: Instrução da família
+          rule_warning: Regra a conferir
+        states:
+          applied: Aplicada
+          dismissed: Dispensada
     review_categorizations:
       create:
         nothing: Nenhum lançamento a revisar está sem categoria.
@@ -306,6 +333,9 @@ pt-BR:
       inflow: Entradas
       outflow: Saídas
     index:
+      learn_from_corrections:
+        one: Aprender com 1 correção
+        other: "Aprender com %{count} correções"
       categorize_with_ai:
         one: Categorizar 1 com IA
         other: "Categorizar %{count} com IA"
