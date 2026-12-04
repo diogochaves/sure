@@ -3,7 +3,9 @@
     <div class="flex items-center gap-3">
       <h1 class="text-xl"><%= t(".title") %></h1>
       <% unless @awaiting_review_count.nil? %>
-        <%# In the order they're used: let the AI fill the blanks, review, then learn from what you changed. %>
+        <%# The queue first, as the summary; then what to do with it, in order: let the AI fill the
+            blanks it hasn't seen, then learn from what you changed. %>
+        <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
         <% if @ai_categorizing %>
           <%= render DS::Pill.new(label: t(".categorizing_with_ai"), tone: :violet, marker: false, icon: "loader-circle", size: :md,
                                   title: t(".categorizing_with_ai_hint")) %>
@@ -17,8 +19,29 @@
             method: :post,
             data: { turbo_frame: "_top" }
           ) %>
+        <% elsif @ai_declined_count.to_i.positive? %>
+          <div class="flex items-center gap-1">
+            <%= render DS::Link.new(
+              text: t(".ai_declined", count: @ai_declined_count),
+              icon: "sparkles",
+              variant: :ghost,
+              size: :sm,
+              href: transactions_path(q: { review_status: [ "awaiting" ], categories: [ Category::UNCATEGORIZED_FILTER_VALUE ] }),
+              frame: :_top,
+              title: t(".ai_declined_hint")
+            ) %>
+            <%= render DS::Button.new(
+              icon: "refresh-cw",
+              variant: :ghost,
+              size: :sm,
+              href: transactions_review_categorization_path(retry: 1),
+              method: :post,
+              title: t(".ai_retry"),
+              aria: { label: t(".ai_retry") },
+              data: { turbo_frame: "_top" }
+            ) %>
+          </div>
         <% end %>
-        <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
         <% if @pending_learning %>
           <%= render DS::Link.new(
             text: t(".learning_in_progress"),

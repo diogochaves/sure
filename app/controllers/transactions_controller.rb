@@ -111,7 +111,8 @@ class TransactionsController < ApplicationController
     if helpers.preview_features_enabled?
       @awaiting_review_count = awaiting_review_count
       if Ai.availability(:categorize, family: Current.family, user: Current.user).available?
-        @ai_categorizable_count = Current.annotatable_entries.awaiting_review_uncategorized.count
+        @ai_categorizable_count = Current.annotatable_entries.awaiting_review_ai_untried.count
+        @ai_declined_count = Current.annotatable_entries.awaiting_review_ai_declined.count
         # The run row lives until its last step ends; Family::AutoCategorizer refreshes the page then.
         @ai_categorizing = Ai::GenerationRun.exists?(family_id: Current.family.id, feature: "categorize")
       end

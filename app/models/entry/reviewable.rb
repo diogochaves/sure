@@ -34,6 +34,10 @@ module Entry::Reviewable
                      .where.not(transactions: { kind: Transaction::UNCATEGORIZED_EXCLUDED_KINDS })
     }
 
+    # Of those, the ones the AI hasn't looked at yet, and the ones it left blank.
+    scope :awaiting_review_ai_untried, -> { awaiting_review_uncategorized.where(transactions: { ai_category_declined_at: nil }) }
+    scope :awaiting_review_ai_declined, -> { awaiting_review_uncategorized.where.not(transactions: { ai_category_declined_at: nil }) }
+
     before_create :inherit_review_from_installments, if: -> { reviewed_at.nil? && transaction? }
   end
 

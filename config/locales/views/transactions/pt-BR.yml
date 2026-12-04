@@ -333,6 +333,11 @@ pt-BR:
       inflow: Entradas
       outflow: Saídas
     index:
+      ai_declined:
+        one: IA não soube 1
+        other: "IA não soube %{count}"
+      ai_declined_hint: A IA olhou estes e deixou em branco em vez de chutar. A decisão é sua.
+      ai_retry: Pedir à IA de novo (depois de mudar as instruções da família, por exemplo)
       categorizing_with_ai: IA categorizando…
       categorizing_with_ai_hint: Esta página se atualiza sozinha quando a IA terminar.
       learning_in_progress: Ver análise em andamento
