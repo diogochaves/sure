@@ -112,8 +112,11 @@ class TransactionsController < ApplicationController
       @awaiting_review_count = awaiting_review_count
       if Ai.availability(:categorize, family: Current.family, user: Current.user).available?
         @ai_categorizable_count = Current.annotatable_entries.awaiting_review_uncategorized.count
+        # The run row lives until its last step ends; Family::AutoCategorizer refreshes the page then.
+        @ai_categorizing = Ai::GenerationRun.exists?(family_id: Current.family.id, feature: "categorize")
       end
       if Current.user.admin? && Ai.availability(:learn_categories, family: Current.family, user: Current.user).available?
+        @pending_learning = Current.family.category_learnings.pending.order(:created_at).last
         @corrections_count = Transaction::CategoryCorrections.new(Current.family, since: Current.family.ai_corrections_analyzed_at).to_a.size
       end
       @scheduled_entries = scheduled_entries if hide_scheduled?
