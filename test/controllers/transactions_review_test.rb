@@ -1,0 +1,119 @@
+require "test_helper"
+
+# The review queue (Entry::Reviewable) as the web shows and changes it.
+class TransactionsReviewTest < ActionDispatch::IntegrationTest
+  include EntriesTestHelper
+  include ActionView::RecordIdentifier
+
+  setup do
+    sign_in @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    @entry = entries(:transaction)
+    @entry.update_columns(reviewed_at: nil)
+  end
+
+  test "index shows the queue count and a review button per row" do
+    get transactions_url
+
+    assert_response :success
+    assert_select "#review_queue_link", text: /a revisar|to review/
+    assert_select "##{dom_id(@entry, :review)} form[action=?]", review_transaction_path(@entry.transaction, reviewed: true)
+  end
+
+  test "index hides the queue and the buttons without preview access" do
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+
+    get transactions_url
+
+    assert_response :success
+    assert_select "#review_queue_link", count: 0
+    assert_select "##{dom_id(@entry, :review)} form", count: 0
+  end
+
+  test "future-dated rows leave the list for the folded scheduled block" do
+    future = create_transaction(name: "Parcela futura 2/3", date: 1.month.from_now.to_date)
+
+    get transactions_url
+
+    assert_select "details", text: /agendada|scheduled transaction/i do
+      assert_select "##{dom_id(future)}"
+    end
+    assert_select "##{dom_id(future)}", count: 1
+  end
+
+  test "an explicit end date brings future rows back into the list" do
+    future = create_transaction(name: "Parcela futura 2/3", date: 1.month.from_now.to_date)
+
+    get transactions_url(q: { end_date: 2.months.from_now.to_date.to_s })
+
+    assert_select "details", text: /agendada|scheduled transaction/i, count: 0
+    assert_select "##{dom_id(future)}", count: 1
+  end
+
+  test "the awaiting filter lists only the queue" do
+    reviewed = create_transaction(name: "Já revisada")
+    reviewed.mark_reviewed!
+
+    get transactions_url(q: { review_status: [ "awaiting" ] })
+
+    assert_select "##{dom_id(@entry)}", count: 1
+    assert_select "##{dom_id(reviewed)}", count: 0
+  end
+
+  test "review toggles the mark" do
+    patch review_transaction_url(@entry.transaction, reviewed: true)
+    assert @entry.reload.reviewed?
+
+    patch review_transaction_url(@entry.transaction, reviewed: false), as: :turbo_stream
+    assert_not @entry.reload.reviewed?
+    assert_match dom_id(@entry, :review), response.body
+  end
+
+  test "creating a transaction by hand marks it reviewed" do
+    assert_difference "Entry.count" do
+      post transactions_url, params: {
+        entry: {
+          account_id: accounts(:depository).id, name: "À mão", date: Date.current, currency: "USD",
+          amount: 10, nature: "outflow", entryable_type: "Transaction", entryable_attributes: { category_id: categories(:food_and_drink).id }
+        }
+      }
+    end
+
+    assert Entry.order(:created_at).last.reviewed?
+  end
+
+  test "editing a transaction marks it reviewed" do
+    patch transaction_url(@entry), params: { entry: { notes: "visto" } }
+
+    assert @entry.reload.reviewed?
+  end
+
+  test "changing the category from the list marks it reviewed" do
+    patch transaction_category_url(@entry), params: {
+      entry: { entryable_type: "Transaction", entryable_attributes: { id: @entry.transaction.id, category_id: categories(:food_and_drink).id } }
+    }, as: :turbo_stream
+
+    assert @entry.reload.reviewed?
+  end
+
+  test "bulk mark as reviewed" do
+    other = create_transaction(name: "Outra")
+
+    post transactions_bulk_update_url, params: { bulk_update: { reviewed: "true", entry_ids: [ @entry.id, other.id ] } }
+
+    assert_redirected_to transactions_url
+    assert @entry.reload.reviewed?
+    assert other.reload.reviewed?
+  end
+
+  test "bulk mark leaves read-only shares alone" do
+    shared = accounts(:depository)
+    shared.update_columns(owner_id: users(:family_member).id)
+    AccountShare.where(account: shared).delete_all
+    AccountShare.create!(account: shared, user: @user, permission: "read_only")
+
+    post transactions_bulk_update_url, params: { bulk_update: { reviewed: "true", entry_ids: [ @entry.id ] } }
+
+    assert_not @entry.reload.reviewed?
+  end
+end

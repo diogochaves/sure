@@ -20,6 +20,10 @@ module TransactionsHelper
       { key: "attachment_filter", label: t("transactions.search.filters.attachment"), icon: "paperclip" }
     ]
 
+    if review_marks_enabled?
+      filters.insert(4, { key: "review_status_filter", label: t("transactions.search.filters.review_status"), icon: "circle-check" })
+    end
+
     if manual_reconciliation_filter_available?
       filters.insert(4, { key: "reconcile_status_filter", label: t("transactions.search.filters.reconcile_status"), icon: "check-circle" })
     end
@@ -29,6 +33,13 @@ module TransactionsHelper
     end
 
     filters.reject { |filter| exclude.include?(filter[:key]) }
+  end
+
+  # The review queue (Entry::Reviewable) is a preview feature. Same answer as
+  # PreviewGateable#preview_features_enabled?, read from Current so the row
+  # partials also render outside a controller (view tests, cached renders).
+  def review_marks_enabled?
+    Current.user&.preview_features_enabled? == true
   end
 
   # Whether the reconciliation filter is worth offering. The setting alone is
@@ -111,6 +122,7 @@ module TransactionsHelper
     app/views/transactions/_transaction.html.erb
     app/views/transactions/_transaction_category.html.erb
     app/views/transactions/_transfer_match.html.erb
+    app/views/transactions/_review_button.html.erb
     app/views/categories/_*.html.erb
     app/views/tags/_*.html.erb
     app/views/investment_activity/_*.html.erb
@@ -172,6 +184,8 @@ module TransactionsHelper
       can_annotate_account?(entry.account),
       Current.family&.manual_reconciliation?,
       can_reconcile_account?(entry.account),
+      review_marks_enabled?,
+      entry.reviewed_at,
       (manual_account?(entry.account) if transfer.present?),
       counterpart.present? && @accessible_account_ids&.include?(counterpart.id),
       Setting.brand_fetch_logo_size,

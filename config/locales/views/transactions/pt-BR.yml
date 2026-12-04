@@ -30,6 +30,7 @@ pt-BR:
         transactions_section: Transações
     unknown_name: Transação desconhecida
     selection_bar:
+      mark_reviewed: Marcar como revisado
       duplicate: Duplicar
       edit: Editar
       reconcile: Conciliar
@@ -237,6 +238,23 @@ pt-BR:
     dismiss_duplicate:
       success: Mantidas como transações separadas
       failure: Não foi possível descartar a sugestão de duplicata
+    review:
+      mark: Marcar como revisado
+      unmark: Voltar para a revisão
+      queue:
+        one: 1 a revisar
+        other: "%{count} a revisar"
+      all_done: Tudo revisado
+      bulk_marked:
+        one: 1 transação marcada como revisada
+        other: "%{count} transações marcadas como revisadas"
+      statuses:
+        awaiting: A revisar
+        reviewed: Revisado
+    scheduled_block:
+      title:
+        one: 1 agendada
+        other: "%{count} agendadas"
     reconcile:
       success: Marcada como %{status}
       failure: Não foi possível atualizar o status de conciliação
@@ -329,6 +347,8 @@ pt-BR:
         status: Status
         reconcile_status: Conciliação
         reconcile_status_hint: Apenas contas manuais são incluídas.
+        review_status: Revisão
+        review_status_hint: A revisar não inclui os agendados nem os excluídos dos relatórios.
         amount: Valor
         category: Categoria
         tag: Tag
@@ -439,6 +459,7 @@ pt-BR:
         loading: Carregando filtros...
         merchant_filter: Estabelecimento
         reconcile_status_filter: Conciliação
+        review_status_filter: Revisão
         status_filter: Status
         tag_filter: Tag
         type_filter: Tipo
