@@ -242,6 +242,33 @@ en:
     dismiss_duplicate:
       success: Kept as separate transactions
       failure: Could not dismiss duplicate suggestion
+    category_learnings:
+      apply:
+        applied: Applied.
+        failed: "Couldn't apply it: %{error}"
+      show:
+        title: Learn from my corrections
+        window:
+          one: Proposals from 1 category you chose by hand. Nothing changes until you apply one.
+          other: "Proposals from %{count} categories you chose by hand. Nothing changes until you apply one."
+        pending: The AI is reading your corrections. This page updates by itself.
+        failed: The analysis failed. Try again later.
+        nothing: Nothing to learn this time. Your corrections were looked at.
+        apply: Apply
+        dismiss: Dismiss
+        seen: Got it
+        edit_rules: Edit rules
+        new_rule: "Name contains “%{match}” → %{category}"
+        reach:
+          one: "Rule “%{name}”: would also set 1 existing transaction (not the ones you locked)."
+          other: "Rule “%{name}”: would also set up to %{count} existing transactions (not the ones you locked)."
+        kinds:
+          new_rule: New rule
+          instruction: Household note
+          rule_warning: Rule to check
+        states:
+          applied: Applied
+          dismissed: Dismissed
     review_categorizations:
       create:
         nothing: Nothing waiting for review is uncategorized.
@@ -301,6 +328,9 @@ en:
       edit_tags: Edit tags
       import: Import
     index:
+      learn_from_corrections:
+        one: Learn from 1 correction
+        other: "Learn from %{count} corrections"
       categorize_with_ai:
         one: Categorize 1 with AI
         other: "Categorize %{count} with AI"
