@@ -446,6 +446,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["family_id", "name"], name: "index_categories_on_family_id_and_name", unique: true
   end
 
+  create_table "category_learnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "family_id", null: false
+    t.uuid "user_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "corrections_since"
+    t.datetime "corrections_until", null: false
+    t.integer "corrections_count", default: 0, null: false
+    t.jsonb "proposals", default: [], null: false
+    t.string "error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "created_at"], name: "index_category_learnings_on_family_id_and_created_at"
+    t.index ["user_id"], name: "index_category_learnings_on_user_id"
+  end
+
   create_table "chats", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.jsonb "error"
@@ -3326,6 +3341,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "budgets", "families"
   add_foreign_key "budgets", "users", on_delete: :cascade
   add_foreign_key "categories", "families"
+  add_foreign_key "category_learnings", "families", on_delete: :cascade
+  add_foreign_key "category_learnings", "users", on_delete: :cascade
   add_foreign_key "chats", "users"
   add_foreign_key "coinbase_accounts", "coinbase_items"
   add_foreign_key "coinbase_items", "families"
