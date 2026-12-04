@@ -193,6 +193,21 @@ pt-BR:
       payment_confirmed: O pagamento está confirmado
       reject_match: Rejeitar vínculo
       transfer_confirmed: A transferência está confirmada
+    category_origin:
+      title: Categoria definida por
+      rule: Categoria definida por uma regra
+      rule_named: "Categoria definida pela regra %{rule}"
+      ai: Categoria definida pela IA
+      bayes: Categoria definida pelo classificador Bayes local
+      similar: Categoria copiada de um lançamento parecido
+      agent: Categoria definida pelo agente (Claude)
+      time_ago: "há %{time_ago}"
+      labels:
+        rule: Regra
+        ai: IA
+        bayes: Bayes
+        similar: Parecido
+        agent: Agente
     category_provenance:
       title: Categorização automática
       assigned: Categoria “%{category}” atribuída %{source} há %{time_ago}.

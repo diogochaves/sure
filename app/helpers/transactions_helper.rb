@@ -42,6 +42,15 @@ module TransactionsHelper
     Current.user&.preview_features_enabled? == true
   end
 
+  # "Category set by the rule Groceries", "...by the agent (Claude)"...
+  def category_origin_text(origin)
+    if origin.source == "rule" && origin.rule_name
+      t("transactions.category_origin.rule_named", rule: origin.rule_name)
+    else
+      t("transactions.category_origin.#{origin.source}")
+    end
+  end
+
   # Whether the reconciliation filter is worth offering. The setting alone is
   # not enough: the filter only matches manual accounts, so it would return an
   # empty list for a user with no accessible manual account.
@@ -123,6 +132,7 @@ module TransactionsHelper
     app/views/transactions/_transaction_category.html.erb
     app/views/transactions/_transfer_match.html.erb
     app/views/transactions/_review_button.html.erb
+    app/views/transactions/_category_origin.html.erb
     app/views/categories/_*.html.erb
     app/views/tags/_*.html.erb
     app/views/investment_activity/_*.html.erb
@@ -186,6 +196,7 @@ module TransactionsHelper
       can_reconcile_account?(entry.account),
       review_marks_enabled?,
       entry.reviewed_at,
+      @category_origins&.[](transaction.id)&.cache_key,
       (manual_account?(entry.account) if transfer.present?),
       counterpart.present? && @accessible_account_ids&.include?(counterpart.id),
       Setting.brand_fetch_logo_size,

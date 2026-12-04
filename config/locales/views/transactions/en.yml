@@ -195,6 +195,21 @@ en:
       payment_confirmed: Payment is confirmed
       reject_match: Reject match
       transfer_confirmed: Transfer is confirmed
+    category_origin:
+      title: Category set by
+      rule: Category set by a rule
+      rule_named: "Category set by the rule %{rule}"
+      ai: Category set by AI
+      bayes: Category set by the local Bayes classifier
+      similar: Category copied from a similar transaction
+      agent: Category set by the agent (Claude)
+      time_ago: "%{time_ago} ago"
+      labels:
+        rule: Rule
+        ai: AI
+        bayes: Bayes
+        similar: Similar
+        agent: Agent
     category_provenance:
       title: Auto-categorization
       assigned: 'Assigned "%{category}" by %{source} %{time_ago} ago.'

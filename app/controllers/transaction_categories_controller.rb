@@ -54,6 +54,11 @@ class TransactionCategoriesController < ApplicationController
             partial: "transactions/review_button",
             locals: { entry: @entry }
           ),
+          turbo_stream.replace(
+            dom_id(@entry, :category_origin),
+            partial: "transactions/category_origin",
+            locals: { entry: @entry, origin: nil }
+          ),
           *flash_notification_stream_items
         ]
       end

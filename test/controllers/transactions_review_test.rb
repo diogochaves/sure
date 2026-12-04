@@ -116,4 +116,27 @@ class TransactionsReviewTest < ActionDispatch::IntegrationTest
 
     assert_not @entry.reload.reviewed?
   end
+
+  test "a row waiting for review says who set its category" do
+    @entry.transaction.enrich_attribute(:category_id, categories(:one).id, source: "agent")
+
+    get transactions_url
+
+    assert_select "##{dom_id(@entry, :category_origin)} [aria-label=?]", I18n.t("transactions.category_origin.agent")
+
+    @entry.mark_reviewed!
+    get transactions_url
+
+    assert_select "##{dom_id(@entry, :category_origin)} [aria-label]", count: 0
+  end
+
+  test "the drawer names the rule that set the category" do
+    rule = @user.family.rules.create!(name: "Cafés", resource_type: "transaction",
+      actions: [ Rule::Action.new(action_type: "set_transaction_category", value: categories(:one).id) ])
+    @entry.transaction.enrich_attribute(:category_id, categories(:one).id, source: "rule", metadata: { "rule_id" => rule.id })
+
+    get transaction_url(@entry)
+
+    assert_select "[data-testid=category-origin]", text: /Cafés/
+  end
 end
