@@ -191,4 +191,22 @@ class TransactionsReviewTest < ActionDispatch::IntegrationTest
     get transactions_url
     assert_select "form[action=?]", transactions_review_categorization_path
   end
+
+  test "the AI buttons come in the order they're used and show a run in progress" do
+    Ai.stubs(:availability).returns(Ai::Availability.available(:categorize))
+    @entry.transaction.update_columns(category_id: nil)
+    @entry.transaction.update_columns(locked_attributes: { "category_id" => Time.current.iso8601 })
+    other = create_transaction(name: "Escolhida à mão", category: categories(:food_and_drink))
+    other.transaction.lock_attr!(:category_id)
+
+    get transactions_url
+    header = css_select("header").first.to_html
+    assert_operator header.index(transactions_review_categorization_path), :<, header.index("review_queue_link")
+    assert_operator header.index("review_queue_link"), :<, header.index(transactions_category_learnings_path)
+
+    Ai::GenerationRun.create!(family: @user.family, feature: "categorize", item_count: 1)
+    get transactions_url
+    assert_select "form[action=?]", transactions_review_categorization_path, count: 0
+    assert_match I18n.t("transactions.index.categorizing_with_ai"), response.body
+  end
 end
