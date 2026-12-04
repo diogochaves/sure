@@ -4,6 +4,17 @@
       <h1 class="text-xl"><%= t(".title") %></h1>
       <% unless @awaiting_review_count.nil? %>
         <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
+        <% if @ai_categorizable_count.to_i.positive? %>
+          <%= render DS::Button.new(
+            text: t(".categorize_with_ai", count: @ai_categorizable_count),
+            icon: "sparkles",
+            variant: :outline,
+            size: :sm,
+            href: transactions_review_categorization_path,
+            method: :post,
+            data: { turbo_frame: "_top" }
+          ) %>
+        <% end %>
       <% end %>
     </div>
     <div class="flex items-center gap-5">

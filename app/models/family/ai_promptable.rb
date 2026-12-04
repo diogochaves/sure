@@ -42,8 +42,12 @@ module Family::AiPromptable
   # controller's permitted params.
   FIELDS = KEYS.map { |key| :"ai_prompt_#{key}" }.freeze
 
+  # The family's own notes for the AI, kept short because they ride on every call.
+  FAMILY_INSTRUCTIONS_MAX_LENGTH = 6_000
+
   included do
     store_accessor :ai_prompt_overrides, *KEYS, prefix: :ai_prompt
+    validates :ai_family_instructions, length: { maximum: FAMILY_INSTRUCTIONS_MAX_LENGTH }, allow_nil: true
 
     # Assigned rather than mutated in place so the jsonb attribute is
     # unambiguously dirty when only blanks were submitted (a reset).
@@ -102,6 +106,17 @@ module Family::AiPromptable
     self.class.where(id:).update_all([ "ai_prompt_overrides = ai_prompt_overrides - ?", DROPPED_KEY ])
     self.ai_prompt_overrides = ai_prompt_overrides.except(DROPPED_KEY)
     clear_attribute_changes([ :ai_prompt_overrides ])
+  end
+
+
+  # The family's notes as a section to append to a prompt's instructions, or
+  # "" when there are none. Appended, never substituted: the stock prompt (or
+  # the family's override of it) still sets the output format.
+  def ai_family_instructions_section
+    text = ai_family_instructions.to_s.strip
+    return "" if text.empty?
+
+    "\n\n## About this household (written by the family; follow it when it applies)\n\n#{text}\n"
   end
 
   private

@@ -114,6 +114,9 @@ class TransactionsController < ApplicationController
 
     if helpers.preview_features_enabled?
       @awaiting_review_count = awaiting_review_count
+      if Ai.availability(:categorize, family: Current.family, user: Current.user).available?
+        @ai_categorizable_count = Current.annotatable_entries.awaiting_review_uncategorized.count
+      end
       @scheduled_entries = scheduled_entries if hide_scheduled?
       @category_origins = Transaction::CategoryOrigin.for_transactions(@transactions.to_a + @scheduled_entries.to_a.map(&:entryable))
     end
