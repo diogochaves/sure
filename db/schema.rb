@@ -3056,6 +3056,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "provider_entry_reference"
     t.uuid "transfer_id"
     t.datetime "updated_at", null: false
+    t.datetime "ai_category_declined_at"
     t.index "(((extra -> 'goal'::text) ->> 'pledge_id'::text))", name: "ix_transactions_extra_goal_pledge_id", unique: true, where: "(((extra -> 'goal'::text) ->> 'pledge_id'::text) IS NOT NULL)"
     t.index ["category_id"], name: "index_transactions_on_category_id"
     t.index ["external_id"], name: "index_transactions_on_external_id"

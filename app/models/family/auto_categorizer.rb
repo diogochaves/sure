@@ -41,6 +41,7 @@ class Family::AutoCategorizer
     modified_count = 0
     categorized_transaction_ids = []
     withheld = []
+    declined_ids = []
 
     # One transaction with the progress update: a deadlock rolls the batch back, so its retry
     # counts every change it makes.
@@ -50,13 +51,18 @@ class Family::AutoCategorizer
       scope_for(decided(decisions.map { _1[:transaction_id] })).preload(:merchant, :entry).lock.each do |transaction|
         decision = decisions.find { _1[:transaction_id] == transaction.id }
         category_id = categories_input.find { |c| c[:name] == decision&.dig(:category_name) }&.dig(:id)
-        next unless live_category_ids.include?(category_id)
+        # No category, or one deleted meanwhile: the AI looked and left it blank.
+        unless live_category_ids.include?(category_id)
+          declined_ids << transaction.id if decision && decision[:category_name].blank?
+          next
+        end
 
         # Withheld rather than applied: the transaction is left unlocked and still enrichable, so a
         # later run (or a better model) can try again. Applying a coin-flip guess and locking it
         # would be worse than leaving it blank, because the lock stops anything else correcting it.
         if withhold?(decision, result.route_for(transaction.id))
           withheld << { transaction_id: transaction.id, category_name: decision[:category_name], confidence: decision[:confidence] }
+          declined_ids << transaction.id
           next
         end
 
@@ -66,6 +72,7 @@ class Family::AutoCategorizer
         modified_count += 1 if was_modified
       end
 
+      Transaction.where(id: declined_ids).update_all(ai_category_declined_at: Time.current) if declined_ids.any?
       report_batch(result, modified: modified_count)
     end
 

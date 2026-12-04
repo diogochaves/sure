@@ -328,6 +328,11 @@ en:
       edit_tags: Edit tags
       import: Import
     index:
+      ai_declined:
+        one: AI couldn't tell 1
+        other: "AI couldn't tell %{count}"
+      ai_declined_hint: The AI looked at these and left them blank rather than guess. They're yours to decide.
+      ai_retry: Ask the AI again (after changing the household instructions, say)
       categorizing_with_ai: AI categorizing…
       categorizing_with_ai_hint: This page reloads by itself when the AI is done.
       learning_in_progress: See the analysis in progress

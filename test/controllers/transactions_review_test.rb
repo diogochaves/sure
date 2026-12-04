@@ -201,12 +201,37 @@ class TransactionsReviewTest < ActionDispatch::IntegrationTest
 
     get transactions_url
     header = css_select("header").first.to_html
-    assert_operator header.index(transactions_review_categorization_path), :<, header.index("review_queue_link")
-    assert_operator header.index("review_queue_link"), :<, header.index(transactions_category_learnings_path)
+    assert_operator header.index("review_queue_link"), :<, header.index(transactions_review_categorization_path)
+    assert_operator header.index(transactions_review_categorization_path), :<, header.index(transactions_category_learnings_path)
 
     Ai::GenerationRun.create!(family: @user.family, feature: "categorize", item_count: 1)
     get transactions_url
     assert_select "form[action=?]", transactions_review_categorization_path, count: 0
     assert_match I18n.t("transactions.index.categorizing_with_ai"), response.body
+  end
+
+  test "rows the AI left blank leave the button for a quiet note with a retry" do
+    Entry.where.not(id: @entry.id).update_all(reviewed_at: Time.current)
+    Ai.stubs(:availability).returns(Ai::Availability.available(:categorize))
+    @entry.transaction.update_columns(category_id: nil, ai_category_declined_at: Time.current)
+
+    get transactions_url
+
+    assert_select "form[action=?]", transactions_review_categorization_path, count: 0
+    assert_includes response.body, ERB::Util.html_escape(I18n.t("transactions.index.ai_declined", count: 1))
+    assert_select "form[action=?]", transactions_review_categorization_path(retry: 1)
+  end
+
+  test "categorize with AI skips what it already left blank unless asked to retry" do
+    Entry.where.not(id: @entry.id).update_all(reviewed_at: Time.current)
+    Ai.stubs(:availability).returns(Ai::Availability.available(:categorize))
+    @entry.transaction.update_columns(category_id: nil, ai_category_declined_at: Time.current)
+    Family.any_instance.expects(:auto_categorize_transactions_later).never
+
+    post transactions_review_categorization_url
+
+    Family.any_instance.unstub(:auto_categorize_transactions_later)
+    Family.any_instance.expects(:auto_categorize_transactions_later).with { |scope| scope.pluck(:id) == [ @entry.transaction.id ] }
+    post transactions_review_categorization_url(retry: 1)
   end
 end
