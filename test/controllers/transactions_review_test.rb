@@ -152,4 +152,43 @@ class TransactionsReviewTest < ActionDispatch::IntegrationTest
 
     assert_select "[data-testid=category-origin]", text: /Cafés/
   end
+
+  test "categorize with AI sends only the queue's uncategorized rows" do
+    Ai.stubs(:availability).returns(Ai::Availability.available(:categorize))
+    @entry.transaction.update_columns(category_id: nil)
+    reviewed = create_transaction(name: "Revisada")
+    reviewed.mark_reviewed!
+    categorized = create_transaction(name: "Com categoria", category: categories(:food_and_drink))
+
+    Family.any_instance.expects(:auto_categorize_transactions_later).with do |scope|
+      ids = scope.pluck(:id)
+      ids.include?(@entry.transaction.id) && !ids.include?(reviewed.transaction.id) && !ids.include?(categorized.transaction.id)
+    end
+
+    post transactions_review_categorization_url
+
+    assert_redirected_to transactions_url
+    assert_not @entry.reload.reviewed?
+  end
+
+  test "categorize with AI explains why when AI is not available" do
+    Ai.stubs(:availability).returns(Ai::Availability.unavailable(:categorize, :no_family_consent))
+    Family.any_instance.expects(:auto_categorize_transactions_later).never
+
+    post transactions_review_categorization_url
+
+    assert_redirected_to transactions_url
+    assert flash[:alert].present?
+  end
+
+  test "the queue shows the AI button only when AI can run" do
+    @entry.transaction.update_columns(category_id: nil)
+
+    get transactions_url
+    assert_select "form[action=?]", transactions_review_categorization_path, count: 0
+
+    Ai.stubs(:availability).returns(Ai::Availability.available(:categorize))
+    get transactions_url
+    assert_select "form[action=?]", transactions_review_categorization_path
+  end
 end

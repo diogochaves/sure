@@ -242,6 +242,12 @@ en:
     dismiss_duplicate:
       success: Kept as separate transactions
       failure: Could not dismiss duplicate suggestion
+    review_categorizations:
+      create:
+        nothing: Nothing waiting for review is uncategorized.
+        started:
+          one: "The AI is categorizing 1 transaction. It stays in the review queue: check its category when it appears."
+          other: "The AI is categorizing %{count} transactions. They stay in the review queue: check their categories when they appear."
     review:
       mark: Mark as reviewed
       unmark: Back to the review queue
@@ -295,6 +301,9 @@ en:
       edit_tags: Edit tags
       import: Import
     index:
+      categorize_with_ai:
+        one: Categorize 1 with AI
+        other: "Categorize %{count} with AI"
       title: "Transactions"
       transaction: transaction
       transactions: transactions
