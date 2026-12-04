@@ -95,7 +95,13 @@ class Family::AutoCategorizer
     Ai::Generations::CategorizeTransactions.new(transactions: transactions_input(transactions), categories: categories_input, family:)
   end
 
+  def ai_finished(count)
+    super
+    refresh_pages
+  end
+
   def ai_failed(error)
+    refresh_pages
     release_unhandled
     @rule_run&.fail_job!(error:, source: self.class.name, transaction_ids:)
     DebugLogEntry.capture(
@@ -107,6 +113,13 @@ class Family::AutoCategorizer
   end
 
   private
+    # A run someone started from the transactions page ("Categorize with AI") tells open pages to
+    # reload once it ends, so its spinner stops and the categories show. Rule runs report their
+    # own progress instead.
+    def refresh_pages
+      family.broadcast_refresh_later unless @rule_run
+    end
+
     # The instance chose Jev, but the config left it out because RubyLLM can't reach its endpoint.
     # Without this the only symptom is categorization silently running on the LLM. The endpoint is
     # redacted, because a gateway URL can carry a key.

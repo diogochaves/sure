@@ -277,8 +277,8 @@ pt-BR:
       create:
         nothing: Nenhum lançamento a revisar está sem categoria.
         started:
-          one: "A IA está categorizando 1 lançamento. Ele continua a revisar: confira a categoria quando aparecer."
-          other: "A IA está categorizando %{count} lançamentos. Eles continuam a revisar: confira as categorias quando aparecerem."
+          one: "A IA está categorizando 1 lançamento. A página se atualiza sozinha quando ela terminar; ele continua a revisar."
+          other: "A IA está categorizando %{count} lançamentos. A página se atualiza sozinha quando ela terminar; eles continuam a revisar."
     review:
       mark: Marcar como revisado
       unmark: Voltar para a revisão
@@ -326,6 +326,9 @@ pt-BR:
       inflow: Entradas
       outflow: Saídas
     index:
+      categorizing_with_ai: IA categorizando…
+      categorizing_with_ai_hint: Esta página se atualiza sozinha quando a IA terminar.
+      learning_in_progress: Ver análise em andamento
       learn_from_corrections:
         one: Aprender com 1 correção
         other: "Aprender com %{count} correções"
