@@ -278,4 +278,18 @@ class Assistant::Function::GetTransactionsTest < ActiveSupport::TestCase
     assert_equal "FNAC", row[:clean_name]
     assert_not row.key?(:operation_date), "no point repeating the date the row already carries"
   end
+
+  test "review_status lists the review queue and flags its rows" do
+    entry = @transaction.entry
+    entry.update_columns(reviewed_at: nil, date: Date.current)
+    other = Entry.where(entryable_type: "Transaction").where.not(id: entry.id).first
+    other.update_columns(reviewed_at: Time.current)
+
+    result = @function.call("review_status" => "awaiting", "page_size" => 100)
+    ids = result[:transactions].map { |row| row[:id] }
+
+    assert_includes ids, @transaction.id
+    assert_not_includes ids, other.entryable_id
+    assert result[:transactions].find { |row| row[:id] == @transaction.id }[:awaiting_review]
+  end
 end

@@ -34,8 +34,10 @@ class Assistant::Function::GetTransactions < Assistant::Function
           "loan_payment", "investment_contribution") and from a one-off
           ("one_time"). Use it before attributing spend to a category.
         - `transfer_account` names the account on the other side of a transfer.
-        - `pending` and `excluded` appear only when true; an absent key means
-          false. A pending row may still change amount or disappear.
+        - `pending`, `excluded` and `awaiting_review` appear only when true; an
+          absent key means false. A pending row may still change amount or
+          disappear. `awaiting_review` means the user has not reviewed the row
+          yet; filter with review_status to list the review queue.
         - `clean_name` is the raw bank label with its prefixes, embedded dates
           and card numbers removed ("CB 02/09 CARREFOUR MARKET" becomes
           "CARREFOUR MARKET"). It appears only when it differs from `name`.
@@ -131,6 +133,11 @@ class Assistant::Function::GetTransactions < Assistant::Function
           minItems: 1,
           uniqueItems: true
         },
+        review_status: {
+          type: "string",
+          enum: [ "awaiting", "reviewed" ],
+          description: "\"awaiting\" lists the review queue: transactions that happened and the user has not marked reviewed yet, whoever set their category; \"reviewed\" the rest. This is the queue the user means by \"to review\"; the tag \"Revisar\" is something else"
+        },
         account_ids: {
           type: "array",
           description: "Filter by account UUIDs as returned by get_accounts",
@@ -178,6 +185,7 @@ class Assistant::Function::GetTransactions < Assistant::Function
 
     search_params = params.except("order", "page", "page_size", "sort_by")
     search_params["status"] = search_params.delete("statuses") if search_params.key?("statuses")
+    search_params["review_status"] = Array(search_params["review_status"]) if search_params.key?("review_status")
 
     # The categories filter now matches Category::UNCATEGORIZED_FILTER_VALUE, a stable
     # sentinel, rather than the localized display name. params_schema still documents
@@ -241,6 +249,7 @@ class Assistant::Function::GetTransactions < Assistant::Function
       # The tool description tells the caller that an absent key means false.
       row[:pending] = true if txn.pending?
       row[:excluded] = true if entry.excluded?
+      row[:awaiting_review] = true if entry.reviewed_at.nil? && !entry.excluded? && !entry.scheduled?
 
       # A transfer's two legs can sit on either side of a sharing boundary: the
       # visible leg is legitimately in this result, but naming the account on

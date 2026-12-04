@@ -26,6 +26,14 @@ module Entry::Reviewable
         .merge(Entry.excluding_split_parents)
     }
 
+    # The part of the queue still without a category, which "Categorize with
+    # AI" sends out: kinds that never carry a category are left alone.
+    scope :awaiting_review_uncategorized, -> {
+      awaiting_review.joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
+                     .where(transactions: { category_id: nil })
+                     .where.not(transactions: { kind: Transaction::UNCATEGORIZED_EXCLUDED_KINDS })
+    }
+
     before_create :inherit_review_from_installments, if: -> { reviewed_at.nil? && transaction? }
   end
 
