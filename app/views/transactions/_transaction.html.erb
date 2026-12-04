@@ -99,6 +99,8 @@
                       </span>
                     <% end %>
 
+                    <%= render "transactions/review_button", entry: entry %>
+
                     <%# Manual reconciliation status (manual accounts only) %>
                     <%= render "transactions/reconcile_badge", entry: entry, compact: true %>
 

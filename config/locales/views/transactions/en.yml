@@ -30,6 +30,7 @@ en:
         transactions_section: Transactions
     unknown_name: Unknown transaction
     selection_bar:
+      mark_reviewed: Mark as reviewed
       duplicate: Duplicate
       edit: Edit
       reconcile: Reconcile
@@ -226,6 +227,23 @@ en:
     dismiss_duplicate:
       success: Kept as separate transactions
       failure: Could not dismiss duplicate suggestion
+    review:
+      mark: Mark as reviewed
+      unmark: Back to the review queue
+      queue:
+        one: 1 to review
+        other: "%{count} to review"
+      all_done: All reviewed
+      bulk_marked:
+        one: 1 transaction marked as reviewed
+        other: "%{count} transactions marked as reviewed"
+      statuses:
+        awaiting: Waiting for review
+        reviewed: Reviewed
+    scheduled_block:
+      title:
+        one: 1 scheduled transaction
+        other: "%{count} scheduled transactions"
     reconcile:
       success: Marked as %{status}
       failure: Could not update reconciliation status
@@ -324,6 +342,8 @@ en:
         status: Status
         reconcile_status: Reconciliation
         reconcile_status_hint: Only manual accounts are included.
+        review_status: Review
+        review_status_hint: Waiting for review leaves out scheduled rows and the ones excluded from reports.
         amount: Amount
         category: Category
         tag: Tag
@@ -435,6 +455,7 @@ en:
         loading: Loading filters...
         merchant_filter: Merchant
         reconcile_status_filter: Reconciliation
+        review_status_filter: Review
         status_filter: Status
         tag_filter: Tag
         type_filter: Type

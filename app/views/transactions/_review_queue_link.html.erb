@@ -1,0 +1,11 @@
+<%# locals: (count:) %>
+<%# How many transactions wait for the user's review; opens the queue. %>
+<div id="review_queue_link">
+  <% if count.positive? %>
+    <%= link_to transactions_path(q: { review_status: [ "awaiting" ] }), class: "hover:opacity-80", data: { turbo_frame: "_top" } do %>
+      <%= render DS::Pill.new(label: t("transactions.review.queue", count: count), tone: :warning, marker: false, icon: "circle", size: :md) %>
+    <% end %>
+  <% else %>
+    <%= render DS::Pill.new(label: t("transactions.review.all_done"), tone: :success, marker: false, icon: "circle-check", size: :md) %>
+  <% end %>
+</div>

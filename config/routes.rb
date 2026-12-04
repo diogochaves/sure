@@ -637,6 +637,7 @@ Rails.application.routes.draw do
       post :dismiss_duplicate
       post :unlock
       patch :reconcile
+      patch :review
       patch :tags, action: :update_tags
     end
   end

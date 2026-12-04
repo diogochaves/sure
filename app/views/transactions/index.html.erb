@@ -1,6 +1,11 @@
 <div class="space-y-4 pb-6 lg:pb-12 flex flex-col">
   <header class="flex justify-between items-center text-primary font-medium">
-    <h1 class="text-xl"><%= t(".title") %></h1>
+    <div class="flex items-center gap-3">
+      <h1 class="text-xl"><%= t(".title") %></h1>
+      <% unless @awaiting_review_count.nil? %>
+        <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
+      <% end %>
+    </div>
     <div class="flex items-center gap-5">
       <div class="flex items-center gap-2">
         <%= render DS::Menu.new do |menu| %>
@@ -49,7 +54,9 @@
   </header>
 
   <%= render "shared/exchange_rate_notes", family: Current.family %>
-  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count %>
+  <%# The folded scheduled rows are left out of the page but still counted, as
+      the summary's "including N scheduled" line says. %>
+  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count + @scheduled_entries.to_a.size %>
   <% if Current.family.recurring_transactions_disabled? %>
     <%= render "transactions/list", transactions: @transactions, projected_recurring: @projected_recurring, q: params[:q], pagy: @pagy %>
   <% else %>
