@@ -258,6 +258,34 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     end
   end
 
+  test "binds, retunes and unbinds the merchant a bill matches by" do
+    series = create_series(name: "Gas", amount: 130)
+
+    result = call_tool(series.id, "merchant_name" => "Comgás", "amount_strategy" => "last",
+                       "amount_tolerance_pct" => 60, "match_days_late" => 4)
+
+    assert result[:updated], result[:error]
+    assert_equal %w[merchant amount_strategy amount_tolerance_pct match_days_late].sort, result[:changed_fields].sort
+    series.reload
+    assert_equal "Comgás", series.merchant.name
+    assert series.amount_last?
+    assert_equal 60, series.amount_tolerance_pct
+    assert_equal 4, series.match_days_late
+    assert_equal "Comgás", result[:bill][:matching][:merchant]
+
+    assert call_tool(series.id, "merchant_name" => "")[:updated]
+    assert_nil series.reload.merchant
+  end
+
+  test "a bad matching value saves none of the call's other changes" do
+    series = create_series(name: "Gas", amount: 130)
+
+    result = call_tool(series.id, "name" => "Comgás", "match_days_early" => 99)
+
+    assert result[:error].present?
+    assert_equal "Gas", series.reload.name
+  end
+
   private
 
     def call_tool(bill_id, params)
