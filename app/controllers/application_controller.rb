@@ -134,6 +134,14 @@ class ApplicationController < ActionController::Base
     end
     helper_method :accessible_accounts
 
+    # Redraws one nav entry's attention dot in place, for actions that answer
+    # with a turbo stream and so leave the layout as it was.
+    def nav_attention_stream(key)
+      signal = NavAttention.new(family: Current.family, user: Current.user).public_send(key)
+      turbo_stream.replace_all("[data-nav-attention='#{key}']",
+                               partial: "layouts/shared/nav_attention", locals: { key: key, signal: signal })
+    end
+
     def finance_accounts
       Current.finance_accounts
     end

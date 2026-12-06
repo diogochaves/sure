@@ -31,6 +31,25 @@ pt-BR:
       sign_in: Entrar
       sign_up: Criar conta
     shared:
+      nav_attention:
+        unreviewed:
+          one: 1 transação para revisar
+          other: "%{count} transações para revisar"
+        overdue_bills:
+          one: 1 conta atrasada
+          other: "%{count} contas atrasadas"
+        due_bills:
+          one: 1 conta vencendo
+          other: "%{count} contas vencendo"
+        suggested_bills:
+          one: 1 conta detectada para confirmar
+          other: "%{count} contas detectadas para confirmar"
+        over_budget:
+          one: 1 categoria acima do orçamento
+          other: "%{count} categorias acima do orçamento"
+        behind_goals:
+          one: 1 meta atrasada no ritmo
+          other: "%{count} metas atrasadas no ritmo"
       footer:
         privacy_policy: Política de Privacidade
         terms_of_service: Termos de Serviço

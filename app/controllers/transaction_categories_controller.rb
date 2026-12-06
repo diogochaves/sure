@@ -59,6 +59,7 @@ class TransactionCategoriesController < ApplicationController
             partial: "transactions/category_origin",
             locals: { entry: @entry, origin: nil }
           ),
+          nav_attention_stream(:transactions),
           *flash_notification_stream_items
         ]
       end

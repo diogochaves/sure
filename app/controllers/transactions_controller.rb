@@ -267,6 +267,7 @@ class TransactionsController < ApplicationController
               partial: "entries/entry",
               locals: { entry: @entry, in_split_group: in_split_group }
             ),
+            nav_attention_stream(:transactions),
             *flash_notification_stream_items
           ].compact
         end
@@ -538,7 +539,8 @@ class TransactionsController < ApplicationController
       format.turbo_stream do
         render turbo_stream: [
           turbo_stream.replace(dom_id(@entry, :review), partial: "transactions/review_button", locals: { entry: @entry }),
-          turbo_stream.replace("review_queue_link", partial: "transactions/review_queue_link", locals: { count: awaiting_review_count })
+          turbo_stream.replace("review_queue_link", partial: "transactions/review_queue_link", locals: { count: awaiting_review_count }),
+          nav_attention_stream(:transactions)
         ]
       end
     end

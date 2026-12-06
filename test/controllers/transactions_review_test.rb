@@ -69,6 +69,19 @@ class TransactionsReviewTest < ActionDispatch::IntegrationTest
     assert_match dom_id(@entry, :review), response.body
   end
 
+  test "reviewing redraws the transactions nav dot in place" do
+    Entry.where.not(id: @entry.id).update_all(reviewed_at: Time.current)
+
+    get transactions_url
+    assert_select "[data-nav-attention='transactions'] [role='img']"
+
+    patch review_transaction_url(@entry.transaction, reviewed: true), as: :turbo_stream
+
+    stream = response.body[%r{<turbo-stream[^>]*nav-attention[^>]*>.*?</turbo-stream>}m]
+    assert stream, "expected a stream redrawing the nav dot"
+    assert_no_match(/role="img"/, stream)
+  end
+
   test "creating a transaction by hand marks it reviewed" do
     assert_difference "Entry.count" do
       post transactions_url, params: {

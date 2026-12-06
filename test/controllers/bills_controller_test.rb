@@ -1385,16 +1385,19 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
   end
 
   # One eyebrow style per page: the pulse's tracked labels sat over sections
-  # whose headings use the same xs uppercase without the tracking.
+  # whose headings use the same xs uppercase without the tracking. The
+  # Preview pill by the title is a stage marker, not an eyebrow.
   test "the overview and the income plan label things with one eyebrow style" do
     create_bill(name: "Rent", amount: 1200)
     declare_income(name: "Paycheck", amount: -1840, payday: Date.current + 3)
+    preview_labels = I18n.available_locales.map { |locale| I18n.t("shared.preview", locale: locale) }
 
     [ bills_url, bills_url(view: "paycheck") ].each do |url|
       get url
       assert_response :success
       assert_select "main .uppercase", minimum: 1
-      assert_select "main [class~='tracking-wide']", count: 0, message: "#{url} still tracks an eyebrow"
+      tracked = css_select("main [class~='tracking-wide']").reject { |node| preview_labels.include?(node["title"]) }
+      assert_empty tracked, "#{url} still tracks an eyebrow"
     end
   end
 
