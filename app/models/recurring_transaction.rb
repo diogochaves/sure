@@ -36,7 +36,10 @@ class RecurringTransaction < ApplicationRecord
                   inactive: "inactive", ended: "ended" }
   enum :bill_type, { bill: "bill", subscription: "subscription", installment: "installment",
                      income: "income", transfer: "transfer", other: "other" }, prefix: :typed
-  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last" }, prefix: :amount
+  # minimum: the amount is a floor. Anything at or above it is the cycle's
+  # payment (a salary that sometimes carries a bonus); below it the tolerance
+  # band applies as usual.
+  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last", minimum: "minimum" }, prefix: :amount
   enum :end_mode, { never: "never", on_date: "on_date", after_count: "after_count" }, prefix: :ends
   enum :weekend_adjust, { none: "none", skip: "skip", before: "before", after: "after" }, prefix: :weekend
 

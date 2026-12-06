@@ -886,6 +886,7 @@ class RecurringTransaction
       # distance from expected; outside tolerance kills the candidate.
       def amount_score(series, expected, actual)
         return 0.30 if (actual - expected).abs < BigDecimal("0.01")
+        return 0.30 if series.amount_minimum? && actual >= expected
 
         tolerance_pct = series.effective_amount_tolerance_pct
         band = expected.abs * (tolerance_pct / BigDecimal("100"))
