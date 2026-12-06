@@ -1,0 +1,19 @@
+<%# locals: (occurrences:, total:, received:) %>
+<%# The month's certain money in, above the certain money out: what already
+    arrived stays listed under its check, so the month can be planned as a
+    whole and not only from today on. %>
+<% return if occurrences.empty? %>
+
+<%= render DS::Section.new(title: t(".title"), count: occurrences.size, inset: false, divided: false) do |section| %>
+  <% section.with_aside do %>
+    <p class="text-xs text-secondary privacy-sensitive shrink-0">
+      <%= format_money(total) %>
+      <% if received && received.amount.positive? && received != total %>
+        &middot; <%= t(".received", amount: format_money(received)) %>
+      <% end %>
+    </p>
+  <% end %>
+  <% occurrences.each do |occurrence| %>
+    <%= render "bills/occurrence", occurrence: occurrence %>
+  <% end %>
+<% end %>

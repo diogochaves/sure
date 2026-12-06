@@ -78,12 +78,19 @@ en:
       cancelled_chip: "Cancelled %{date}"
       price_changes: Price changes
       price_change_line: "%{from} → %{to}"
+    month_income:
+      title: Income
+      received: "%{amount} received"
     month_pulse:
       bill_count:
         one: 1 bill
         other: "%{count} bills"
       left_to_pay: left to pay
       pulse_paid: paid
+      pulse_income: in
+      pulse_outflow: out
+      pulse_left_over: left over
+      pulse_short: short
       pulse_overdue: overdue
       pulse_next_seven: next 7 days
       pulse_until: until %{date}
@@ -130,6 +137,7 @@ en:
         one: 1 day overdue
         other: "%{count} days overdue"
     paid_label: Paid
+    received_label: Received
     paid_over_short: Paid, over
     installment_progress: "Payment %{done_plus_one} of %{total}"
     partial_progress: "%{paid} of %{expected} paid"

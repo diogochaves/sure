@@ -70,12 +70,19 @@ pt-BR:
       cancelled_chip: Cancelada em %{date}
       price_changes: Mudanças de preço
       price_change_line: "%{from} → %{to}"
+    month_income:
+      title: Entradas
+      received: "%{amount} recebido"
     month_pulse:
       bill_count:
         one: "%{count} conta a pagar"
         other: "%{count} contas a pagar"
       left_to_pay: a pagar
       pulse_paid: pago
+      pulse_income: entradas
+      pulse_outflow: saídas
+      pulse_left_over: sobra no mês
+      pulse_short: falta no mês
       pulse_overdue: vencido
       pulse_next_seven: nos próximos 7 dias
       pulse_until: até %{date}
@@ -120,6 +127,7 @@ pt-BR:
         one: "%{count} dia de atraso"
         other: "%{count} dias de atraso"
     paid_label: Pago
+    received_label: Recebido
     paid_over_short: Pago a mais
     installment_progress: Parcela %{done_plus_one} de %{total}
     partial_progress: "%{paid} de %{expected} pagos"
