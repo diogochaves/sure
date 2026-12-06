@@ -221,6 +221,47 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     assert occurrence.reload.paid?, "the exact tier is what advances the paycheck planner"
   end
 
+  # A salary that sometimes carries a bonus in the same deposit: the amount is
+  # a floor, and however far above it the deposit lands, it is the payday.
+  test "a minimum income links a deposit far above its floor" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 1, bill_type: "income")
+    income.update!(amount_strategy: "minimum")
+    occurrence = first_occurrence(income)
+    create_entry(amount: -26057.31, date: Date.current, name: "ACME PAYROLL")
+
+    assert_equal 1, @matcher.run!
+
+    allocation = occurrence.allocations.sole
+    assert allocation.allocation_confirmed?
+    assert_equal 26057.31, allocation.allocated_amount.to_f, "the whole deposit, bonus included"
+    assert occurrence.reload.paid?
+    assert_nil income.reload.matcher_hints["learned_tolerance_pct"], "a deposit above the floor teaches no band"
+  end
+
+  test "below its floor a minimum income still needs the tolerance band" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 0, bill_type: "income")
+    income.update!(amount_strategy: "minimum", amount_tolerance_pct: 10)
+    occurrence = first_occurrence(income)
+    create_entry(amount: -1442.69, date: Date.current, name: "ACME PAYROLL")
+
+    @matcher.run!
+    assert_equal 0, occurrence.allocations.count, "the smaller deposit of the same payer is not the floor's"
+
+    create_entry(amount: -8200, date: Date.current, name: "ACME PAYROLL")
+    @matcher.run!
+    assert occurrence.reload.paid?, "a little under the floor is still within the band"
+  end
+
+  test "the same deposit far above a fixed income's amount does not link" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 3, bill_type: "income")
+    occurrence = first_occurrence(income)
+    create_entry(amount: -26057.31, date: Date.current, name: "ACME PAYROLL")
+
+    @matcher.run!
+
+    assert_equal 0, occurrence.allocations.count
+  end
+
   test "weekly windows clamp so one payment cannot satisfy two weeks" do
     series = create_series(name: "CLEANER", amount: 100, day_offset: 0, preset: "weekly")
     occurrences = series.recurring_occurrences.order(:due_on).limit(2).to_a

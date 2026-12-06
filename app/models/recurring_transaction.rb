@@ -36,10 +36,13 @@ class RecurringTransaction < ApplicationRecord
                   inactive: "inactive", ended: "ended" }
   enum :bill_type, { bill: "bill", subscription: "subscription", installment: "installment",
                      income: "income", transfer: "transfer", other: "other" }, prefix: :typed
+  # minimum: the amount is a floor. Anything at or above it is the cycle's
+  # payment (a salary that sometimes carries a bonus); below it the tolerance
+  # band applies as usual.
   # variable: the amount follows something outside the bill (a commission, usage),
   # so any single payment confirmed for a cycle settles it. Expected reads as the
   # average paid, and the matcher still only auto-links inside the band.
-  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last", variable: "variable" }, prefix: :amount
+  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last", minimum: "minimum", variable: "variable" }, prefix: :amount
   enum :end_mode, { never: "never", on_date: "on_date", after_count: "after_count" }, prefix: :ends
   enum :weekend_adjust, { none: "none", skip: "skip", before: "before", after: "after" }, prefix: :weekend
 

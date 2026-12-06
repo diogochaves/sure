@@ -258,6 +258,16 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     end
   end
 
+  test "sets the amount as a floor" do
+    series = create_series(name: "Payroll", amount: 8557.31)
+
+    result = call_tool(series.id, "amount_strategy" => "minimum")
+
+    assert result[:updated], result[:error]
+    assert series.reload.amount_minimum?
+    assert_equal "minimum", result[:bill][:matching][:amount_strategy]
+  end
+
   test "binds, retunes and unbinds the merchant a bill matches by" do
     series = create_series(name: "Gas", amount: 130)
 

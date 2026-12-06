@@ -463,6 +463,8 @@ class RecurringTransaction
         expected = occurrence.resolved_expected_amount
         return false unless expected.positive?
 
+        return true if occurrence.recurring_transaction.amount_minimum? && entry_total >= expected
+
         tolerance = expected * (occurrence.recurring_transaction.effective_amount_tolerance_pct / BigDecimal("100"))
         (entry_total - expected).abs <= tolerance
       end
@@ -531,7 +533,8 @@ class RecurringTransaction
         end
 
         expected = occurrence.resolved_expected_amount
-        if expected.positive? && !series.amount_variable? && occurrence.allocations.confirmed.count == 1 && close_worthy?
+        above_floor = series.amount_minimum? && entry.amount.abs >= expected
+        if expected.positive? && !above_floor && !series.amount_variable? && occurrence.allocations.confirmed.count == 1 && close_worthy?
           deviation_pct = (entry.amount.abs - expected).abs / expected * 100
           current = BigDecimal(hints["learned_tolerance_pct"].to_s, exception: false)
           current = BigDecimal("0") unless current&.finite?
