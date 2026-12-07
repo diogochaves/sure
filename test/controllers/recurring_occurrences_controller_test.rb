@@ -436,6 +436,25 @@ class RecurringOccurrencesControllerTest < ActionDispatch::IntegrationTest
     assert_match old.name, response.body, "a search must be able to reach it"
   end
 
+  # A charge that varies (a commission) is searched for because its amount is
+  # off; amount order would put another month's charge of the usual amount
+  # first.
+  test "search results lead with the date nearest the due date, not the amount" do
+    this_cycle = accounts(:depository).entries.create!(
+      date: Date.current, amount: 7.10, currency: "USD",
+      name: "Searchable store this cycle", entryable: Transaction.new
+    )
+    older = accounts(:depository).entries.create!(
+      date: Date.current - 90, amount: 15.99, currency: "USD",
+      name: "Searchable store older cycle", entryable: Transaction.new
+    )
+
+    get recurring_occurrence_url(@occurrence, q: "Searchable store"), headers: { "Turbo-Frame" => "drawer" }
+
+    assert_response :success
+    assert_operator response.body.index(this_cycle.name), :<, response.body.index(older.name)
+  end
+
   test "mark_paid settles the occurrence" do
     post mark_paid_recurring_occurrence_url(@occurrence)
 
