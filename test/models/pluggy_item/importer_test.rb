@@ -193,6 +193,21 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   # snapshot attaches to ONE container only — not every investment-type account
   # (else HoldingsProcessor re-imports the rows under each account_provider_id and
   # the balance over-reports by the count of investment-type accounts).
+  test "a synthesized investment container is refreshed on every sync, not only the first" do
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" }).twice
+    @provider.expects(:get_accounts).returns([]).twice
+    @provider.expects(:get_investments).returns(
+      [ { "id" => "inv-1", "code" => "PETR4", "quantity" => 10, "value" => 30.0, "currencyCode" => "BRL" } ],
+      [ { "id" => "inv-1", "code" => "PETR4", "quantity" => 12, "value" => 31.0, "currencyCode" => "BRL" } ]
+    ).twice
+
+    2.times { PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import }
+
+    containers = @pluggy_item.pluggy_accounts.where(account_type: "investment")
+    assert_equal 1, containers.count
+    assert_equal 12, containers.first.raw_holdings_payload.first["quantity"], "the second sync's holdings replace the first's"
+  end
+
   test "attaches the item holdings snapshot to ONE investment container — not to every investment-type account" do
     @provider.expects(:get_item).returns("connector" => { "name" => "Broker" })
     @provider.expects(:get_accounts).returns([

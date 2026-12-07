@@ -80,9 +80,11 @@ class PluggyItem::Importer
     end
 
     # Investments may exist at item level with no investment-type account in
-    # /accounts; synthesize a linkable container in that case. Skip when the loop
-    # already attached holdings to a real container.
-    if investments_data.any? && container_id.blank?
+    # /accounts; a synthesized, linkable container holds them then. It is
+    # refreshed on every sync, including once it is itself the sticky container,
+    # which the loop above never reaches. Skip when the loop already attached
+    # holdings to a real container.
+    if investments_data.any? && (container_id.blank? || container_id == synthetic_investment_account_id)
       synthetic = synthesize_investment_account!(investments_data)
       result[:imported] << synthetic.id
     end
@@ -160,9 +162,13 @@ class PluggyItem::Importer
 
     # Synthesize a linkable investment container when /accounts has no
     # investment-type row. Stable per-item id so re-imports upsert the same row.
+    def synthetic_investment_account_id
+      "synthetic-investment-#{@pluggy_item.id}"
+    end
+
     def synthesize_investment_account!(investments_data)
       synthetic_hash = {
-        "id" => "synthetic-investment-#{@pluggy_item.id}",
+        "id" => synthetic_investment_account_id,
         "name" => "Investments",
         "type" => "investment",
         "currencyCode" => investments_data.first&.dig("currencyCode").presence || "USD",
