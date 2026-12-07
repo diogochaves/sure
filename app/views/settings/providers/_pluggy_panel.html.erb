@@ -1,6 +1,6 @@
 <%= render ProviderItem::PanelComponent.new(
       items: local_assigns[:pluggy_items] || @pluggy_items || Current.family.pluggy_items.active.ordered,
-      new_item: Current.family.pluggy_items.build(name: t("pluggy_items.provider_panel.default_connection_name")),
+      new_item: local_assigns[:new_item] || Current.family.pluggy_items.build(name: t("pluggy_items.provider_panel.default_connection_name")),
       error_message: local_assigns[:error_message] || @error_message
     ) do |panel| %>
   <% panel.with_setup_steps do %>

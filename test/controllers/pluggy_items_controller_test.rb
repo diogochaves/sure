@@ -57,6 +57,10 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_includes response.body, %(target="pluggy-providers-panel")
     assert_includes response.body, I18n.t("pluggy_items.errors.item_not_owned")
+    # The form keeps what was typed, except the secret.
+    assert_includes response.body, %(value="item-itau")
+    assert_includes response.body, %(value="client")
+    assert_not_includes response.body, %(value="secret")
   end
 
   test "create tells an unknown Item ID apart from an unreachable Pluggy" do

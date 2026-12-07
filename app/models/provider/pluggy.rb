@@ -72,6 +72,10 @@ class Provider::Pluggy
           body: { clientId: client_id, clientSecret: client_secret }.to_json,
           headers: auth_headers(api_key: nil)
         )
+        # Pluggy answers a wrong client id or secret with 400, not 401.
+        if response.code.in?([ 400, 401, 403 ])
+          raise AuthenticationError.new("Pluggy rejected the client id and secret", :invalid_credentials)
+        end
         handle_response(response)
         key = parsed(response)[:apiKey] || parsed(response)["apiKey"]
         raise AuthenticationError.new("Pluggy auth returned no apiKey", :unauthorized) if key.blank?

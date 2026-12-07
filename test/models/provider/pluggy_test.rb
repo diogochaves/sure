@@ -54,6 +54,15 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     end
   end
 
+  test "a 400 from /auth means Pluggy rejected the client id and secret" do
+    Provider::Pluggy.expects(:post).with { |path, _opts| path.end_with?("/auth") }.returns(stub_pluggy_response(code: 400, body: { message: "Invalid credentials" })).once
+
+    error = assert_raises(Provider::Pluggy::AuthenticationError) do
+      Provider::Pluggy.api_key(client_id: "wrong", client_secret: "wrong")
+    end
+    assert_equal :invalid_credentials, error.error_type
+  end
+
   test "send_with_auth retries once after a stale-key 401, force-refreshing the key" do
     Rails.cache.clear
     seq = sequence("stale-key 401 refresh retry")
