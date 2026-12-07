@@ -65,9 +65,9 @@ class PluggyItemTest < ActiveSupport::TestCase
     Provider::Pluggy.expects(:connect_token).with(
       client_id: "test_client", client_secret: "test_secret",
       client_user_id: item.client_user_id,
-      webhook_url: item.webhook_url, redirect_url: item.redirect_url
+      redirect_url: item.redirect_url
     ).returns("tok")
-    assert_equal "tok", item.pluggy_provider.connect_token(client_user_id: item.client_user_id, webhook_url: item.webhook_url, redirect_url: item.redirect_url)
+    assert_equal "tok", item.pluggy_provider.connect_token(client_user_id: item.client_user_id, redirect_url: item.redirect_url)
   end
 
   test "owns_upstream_item? accepts items minted for this family's client user" do

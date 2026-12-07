@@ -92,4 +92,32 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
     assert p.send(:build_extra_metadata, { "id" => "b1", "status" => "PENDING" })["pluggy"]["pending"]
   end
+
+  test "pending transactions follow the instance's setting, which PLUGGY_INCLUDE_PENDING overrides" do
+    imported = ->(setting:, env: nil) do
+      recorded = []
+      fake_adapter = Object.new
+      fake_adapter.define_singleton_method(:import_transaction) { |**opts| recorded << opts[:external_id]; true }
+      acct = pluggy_accounts(:one)
+      acct.stubs(:current_account).returns(OpenStruct.new(currency: "BRL", id: 1))
+      acct.stubs(:raw_transactions_payload).returns([
+        { "id" => "posted", "amount" => 10, "status" => "POSTED", "date" => "2026-01-01" },
+        { "id" => "pending", "amount" => 5, "status" => "PENDING", "date" => "2026-01-02" }
+      ])
+      PluggyAccount::Transactions::Processor.any_instance.stubs(:import_adapter).returns(fake_adapter)
+      Setting.stubs(:syncs_include_pending).returns(setting)
+      ClimateControl.modify(PLUGGY_INCLUDE_PENDING: env) do
+        Rails.configuration.x.pluggy.include_pending = env.nil? || env != "0"
+        PluggyAccount::Transactions::Processor.new(acct).process
+      end
+      recorded
+    ensure
+      Rails.configuration.x.pluggy.include_pending = true
+    end
+
+    assert_equal %w[posted pending], imported.call(setting: true)
+    assert_equal %w[posted], imported.call(setting: false)
+    assert_equal %w[posted pending], imported.call(setting: false, env: "1")
+    assert_equal %w[posted], imported.call(setting: true, env: "0")
+  end
 end

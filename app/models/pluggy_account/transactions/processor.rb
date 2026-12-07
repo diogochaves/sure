@@ -16,7 +16,9 @@ class PluggyAccount::Transactions::Processor
       return { success: true, total: 0, imported: 0, failed: 0, errors: [] }
     end
 
-    total_count = pluggy_account.raw_transactions_payload.count
+    transactions = pluggy_account.raw_transactions_payload
+    transactions = transactions.reject { |transaction| transaction.is_a?(Hash) && pending?(transaction.with_indifferent_access) } unless pending_enabled?
+    total_count = transactions.count
     Rails.logger.info "PluggyAccount::Transactions::Processor - Processing #{total_count} transactions for pluggy_account #{pluggy_account.id}"
 
     imported_count = 0
@@ -25,7 +27,7 @@ class PluggyAccount::Transactions::Processor
 
     # Each entry is processed inside a transaction, but to avoid locking up the DB when
     # there are hundreds or thousands of transactions, we process them individually.
-    pluggy_account.raw_transactions_payload.each_with_index do |transaction_data, index|
+    transactions.each_with_index do |transaction_data, index|
       begin
         result = process_transaction(transaction_data)
 
@@ -137,6 +139,17 @@ class PluggyAccount::Transactions::Processor
       # a new charge, negative = a payment or refund), which already matches
       # Sure. See https://docs.pluggy.ai/docs/transactions.
       credit_card? ? amount : -amount
+    end
+
+    # Whether pending transactions are imported: PLUGGY_INCLUDE_PENDING when
+    # set, else the instance's "include pending transactions" setting, as for
+    # SimpleFIN.
+    def pending_enabled?
+      if ENV["PLUGGY_INCLUDE_PENDING"].present?
+        Rails.configuration.x.pluggy.include_pending
+      else
+        Setting.syncs_include_pending
+      end
     end
 
     # Pluggy keeps a card's open-bill purchases and future installments

@@ -164,7 +164,9 @@ class Provider::Pluggy
     #   an orphaned upstream item — Pluggy does not support that)
     # - UPDATE mode (item_id present): avoidDuplicates = true (prevents duplicate
     #   connections for the same institution)
-    def connect_token(client_id:, client_secret:, client_user_id:, webhook_url:, redirect_url:, avoid_duplicates: nil, item_id: nil)
+    # No webhook URL is sent: Sure has no endpoint for Pluggy's webhooks and
+    # syncs connections on its own schedule.
+    def connect_token(client_id:, client_secret:, client_user_id:, redirect_url:, avoid_duplicates: nil, item_id: nil)
       effective_avd = avoid_duplicates.nil? ? item_id.present? : avoid_duplicates
       body = {
         options: {
@@ -173,7 +175,6 @@ class Provider::Pluggy
           avoidDuplicates: effective_avd
         }
       }
-      body[:options][:webhookUrl] = webhook_url if webhook_url.present?
       body[:itemId] = item_id if item_id
       data = send_with_auth(:post, "/connect_token", client_id:, client_secret:, body: body.to_json)
       token = data[:accessToken] || data["accessToken"] # pipelock:ignore Credential in URL
@@ -182,7 +183,7 @@ class Provider::Pluggy
     end
 
     # Pluggy's docs state listing existing connections "is not provided" due to
-    # security reasons — callers MUST track their own itemId (widget / webhook /
+    # security reasons — callers MUST track their own itemId (widget /
     # dashboard) and retrieve by known id only. Do NOT re-add a list_items /
     # latest_item_id helper here; it wraps an endpoint Pluggy refuses. See
     # https://docs.pluggy.ai/docs/item.

@@ -137,7 +137,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     ).returns({ "accessToken" => "tok-123" }.with_indifferent_access)
     token = Provider::Pluggy.connect_token( # pipelock:ignore Credential in URL
       client_id: "c", client_secret: "s", client_user_id: "u1",
-      webhook_url: "https://w", redirect_url: "https://r"
+      redirect_url: "https://r"
     )
     assert_equal "tok-123", token
   end
@@ -145,7 +145,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
   test "connect_token raises if accessToken blank" do
     Provider::Pluggy.stubs(:send_with_auth).returns({}.with_indifferent_access)
     assert_raises(Provider::Pluggy::Error) do
-      Provider::Pluggy.connect_token(client_id: "c", client_secret: "s", client_user_id: "u", webhook_url: "w", redirect_url: "r")
+      Provider::Pluggy.connect_token(client_id: "c", client_secret: "s", client_user_id: "u", redirect_url: "r")
     end
   end
 
@@ -164,7 +164,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     ).returns({ "accessToken" => "tok-create" }.with_indifferent_access)
     token = Provider::Pluggy.connect_token( # pipelock:ignore Credential in URL
       client_id: "c", client_secret: "s", client_user_id: "u1",
-      webhook_url: "https://w", redirect_url: "https://r"
+      redirect_url: "https://r"
     )
     assert_equal "tok-create", token
   end
@@ -177,7 +177,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     ).returns({ "accessToken" => "tok-update" }.with_indifferent_access)
     token = Provider::Pluggy.connect_token( # pipelock:ignore Credential in URL
       client_id: "c", client_secret: "s", client_user_id: "u1",
-      webhook_url: "https://w", redirect_url: "https://r", item_id: "item-7"
+      redirect_url: "https://r", item_id: "item-7"
     )
     assert_equal "tok-update", token
   end
@@ -190,7 +190,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     ).returns({ "accessToken" => "tok-override" }.with_indifferent_access)
     token = Provider::Pluggy.connect_token( # pipelock:ignore Credential in URL
       client_id: "c", client_secret: "s", client_user_id: "u1",
-      webhook_url: "https://w", redirect_url: "https://r", avoid_duplicates: true
+      redirect_url: "https://r", avoid_duplicates: true
     )
     assert_equal "tok-override", token
   end

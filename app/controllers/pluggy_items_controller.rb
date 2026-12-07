@@ -54,7 +54,6 @@ class PluggyItemsController < ProviderItemsController
 
     token = source.pluggy_provider.connect_token(
       client_user_id: source.client_user_id,
-      webhook_url: source.webhook_url,
       redirect_url: source.redirect_url,
       item_id: reconnecting&.pluggy_item_id
     )

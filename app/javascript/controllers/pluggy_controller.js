@@ -16,6 +16,7 @@ export default class extends Controller {
     reconnectId: String,
     updateItem: String,
     syncUrl: String,
+    includeSandbox: Boolean,
   };
 
   disconnect() {
@@ -112,6 +113,7 @@ export default class extends Controller {
         connectToken: accessToken,
         onSuccess: reconnecting ? this.handleReconnected : this.handleSuccess,
         onError: this.handleError,
+        includeSandbox: this.includeSandboxValue,
       };
       if (reconnecting) options.updateItem = this.updateItemValue;
       this._handler = new PluggyConnect(options);

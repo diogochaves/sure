@@ -252,6 +252,12 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "pluggy-providers-panel"
   end
 
+  test "the Pluggy panel tells the widget whether to list sandbox banks" do
+    get settings_providers_url
+
+    assert_includes response.body, %(data-pluggy-include-sandbox-value="true")
+  end
+
   test "only a connection Pluggy Connect created offers to reconnect" do
     item = pluggy_items(:one)
     reconnect_button = %(data-action="pluggy#reconnect")

@@ -264,10 +264,6 @@ class PluggyItem < ProviderItem
     nil
   end
 
-  def webhook_url
-    ENV["PLUGGY_WEBHOOK_URL"].presence
-  end
-
   def redirect_url
     ENV["PLUGGY_REDIRECT_URL"].presence || "sureapp://oauth/callback"
   end
