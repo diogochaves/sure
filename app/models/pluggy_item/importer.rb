@@ -28,11 +28,10 @@ class PluggyItem::Importer
     @pluggy_item.name_after_institution!
     attention_reason = PluggyItem.attention_reason(item)
 
-    # Item-scoped fetches (Pluggy investments are item-scoped, not account-scoped)
+    # Item-scoped fetch (Pluggy investments are item-scoped, not account-scoped).
+    # Their transactions are not read: nothing imports trades yet, and reading
+    # them costs one paged call per investment on every sync.
     investments_data = @pluggy_provider.get_investments
-    activities_data = investments_data.each_with_object([]) do |inv, memo|
-      memo.concat(@pluggy_provider.get_investment_transactions(investment_id: inv["id"]))
-    end
     result[:investments] = investments_data.size
 
     # Accounts + per-account banking transactions
@@ -56,14 +55,8 @@ class PluggyItem::Importer
         # Investments are item-scoped, so the snapshot attaches to ONE container
         # only — otherwise HoldingsProcessor re-imports the same rows under each
         # account and the balance multi-counts. The sticky container_id keeps the
-        # snapshot from jumping accounts on a /accounts reorder. Trades stay out
-        # of scope (phase 2), so activities_fetch_pending flags the item as still
-        # fetching.
-        if acc["id"] == container_id
-          pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data)
-          pluggy_account.upsert_pluggy_activities_snapshot!(activities_data)
-          pluggy_account.update!(activities_fetch_pending: true)
-        end
+        # snapshot from jumping accounts on a /accounts reorder.
+        pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data) if acc["id"] == container_id
 
         result[:imported] << pluggy_account.id
       rescue Provider::Pluggy::AuthenticationError
@@ -90,7 +83,7 @@ class PluggyItem::Importer
     # /accounts; synthesize a linkable container in that case. Skip when the loop
     # already attached holdings to a real container.
     if investments_data.any? && container_id.blank?
-      synthetic = synthesize_investment_account!(investments_data, activities_data)
+      synthetic = synthesize_investment_account!(investments_data)
       result[:imported] << synthetic.id
     end
 
@@ -167,7 +160,7 @@ class PluggyItem::Importer
 
     # Synthesize a linkable investment container when /accounts has no
     # investment-type row. Stable per-item id so re-imports upsert the same row.
-    def synthesize_investment_account!(investments_data, activities_data)
+    def synthesize_investment_account!(investments_data)
       synthetic_hash = {
         "id" => "synthetic-investment-#{@pluggy_item.id}",
         "name" => "Investments",
@@ -178,8 +171,6 @@ class PluggyItem::Importer
       }
       pluggy_account = PluggyAccount.upsert_from_pluggy!(synthetic_hash, pluggy_item: @pluggy_item)
       pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data)
-      pluggy_account.upsert_pluggy_activities_snapshot!(activities_data)
-      pluggy_account.update!(activities_fetch_pending: true)
       pluggy_account
     end
 

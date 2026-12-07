@@ -19,7 +19,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_investments).returns([
       { "id" => "inv-1", "code" => "PETR4", "quantity" => 10, "price" => 30.0, "currencyCode" => "BRL" }
     ])
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
+    @provider.expects(:get_investment_transactions).never
     @provider.expects(:get_account_transactions).with(account_id: "acc-1", date_from: nil).returns([
       { "id" => "tx-1", "amount" => -50.0, "currencyCode" => "BRL",
         "date" => "2026-01-01", "status" => "POSTED", "name" => "Lanchonete" }
@@ -171,8 +171,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       { "id" => "inv-1", "code" => "PETR4", "quantity" => 100, "price" => 35.0, "currencyCode" => "BRL" },
       { "id" => "inv-2", "code" => "VALE3", "quantity" => 50, "price" => 60.0, "currencyCode" => "BRL" }
     ])
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([])
     @provider.expects(:get_account_transactions).with(account_id: "acc-credit", date_from: nil).returns([])
     @provider.expects(:get_account_transactions).with(account_id: "acc-bank", date_from: nil).returns([])
 
@@ -187,7 +185,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_not_nil synthetic, "expected a synthesized investment container PluggyAccount"
     assert_equal "investment", synthetic.account_type
     assert_equal 2, synthetic.raw_holdings_payload.size
-    assert synthetic.activities_fetch_pending
     # Unlinked → surfaces in the linkage UI list, ready to link as an Investment account.
     assert_includes @pluggy_item.unlinked_pluggy_accounts, synthetic
   end
@@ -210,8 +207,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       { "id" => "inv-1", "code" => "PETR4", "quantity" => 100, "price" => 35.0, "currencyCode" => "BRL" },
       { "id" => "inv-2", "code" => "VALE3", "quantity" => 50, "price" => 60.0, "currencyCode" => "BRL" }
     ])
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([])
     @provider.expects(:get_account_transactions).with(account_id: "inv-a", date_from: nil).returns([])
     @provider.expects(:get_account_transactions).with(account_id: "inv-b", date_from: nil).returns([])
     @provider.expects(:get_account_transactions).with(account_id: "chk-1", date_from: nil).returns([])
@@ -226,18 +221,14 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     inv_a = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-a")
     inv_b = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-b")
 
-    # inv-a is the container: full snapshot + activities-pending flag.
+    # inv-a is the container: the full snapshot.
     assert_equal 2, inv_a.raw_holdings_payload.size,
                  "first investment-type account should carry the full item holdings snapshot"
-    assert inv_a.activities_fetch_pending,
-           "first investment-type account is the container and flags activities pending"
 
     # inv-b must NOT carry the snapshot — else HoldingsProcessor re-imports the rows
     # under a second account_provider_id and double-counts.
     assert_empty inv_b.raw_holdings_payload,
                 "second investment-type account must not duplicate the item holdings snapshot"
-    assert_not inv_b.activities_fetch_pending,
-               "second investment-type account must not be marked the activities container"
 
     # Real container present → synthesis must not have fired.
     assert_nil @pluggy_item.pluggy_accounts.find_by(
@@ -283,8 +274,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     # imports AND sequences run-1 payload → run-2 payload (order matters here).
     @provider.expects(:get_accounts).returns(accounts_run_1, accounts_run_2).twice
     @provider.expects(:get_investments).returns(investments).twice
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([]).twice
-    @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([]).twice
     @provider.expects(:get_account_transactions).with(account_id: "inv-a", date_from: nil).returns([]).twice
     @provider.expects(:get_account_transactions).with(account_id: "inv-b", date_from: nil).returns([]).twice
     @provider.expects(:get_account_transactions).with(account_id: "chk-1", date_from: nil).returns([]).twice
@@ -298,7 +287,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     inv_a = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-a")
     inv_b = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-b")
     assert_equal 2, inv_a.raw_holdings_payload.size, "run 1: inv-a is the container"
-    assert inv_a.activities_fetch_pending, "run 1: inv-a flags activities pending"
     assert_empty inv_b.raw_holdings_payload, "run 1: inv-b carries no snapshot"
 
     # Run 2: SAME accounts, investment order SWAPPED (inv-b first). The sticky
@@ -319,17 +307,14 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_equal "inv-a", carriers.first.account_id,
                  "run 2: inv-a remains the container across the /accounts order swap (sticky pick)"
 
-    # inv-a keeps the snapshot + activities-pending flag (sticky — did not move).
+    # inv-a keeps the snapshot (sticky — did not move).
     assert_equal 2, inv_a.raw_holdings_payload.size,
                  "run 2: inv-a must remain the container despite inv-b now being first in /accounts"
-    assert inv_a.activities_fetch_pending, "run 2: inv-a keeps the activities-pending flag"
 
     # inv-b must NOT have inherited the snapshot from the reorder — otherwise it
     # becomes a SECOND carrier and (once linked) double-counts.
     assert_empty inv_b.raw_holdings_payload,
                  "run 2: inv-b must not become the container just because /accounts reordered it first"
-    assert_not inv_b.activities_fetch_pending,
-               "run 2: inv-b must not be marked the activities container"
 
     # Real container present → synthesis must not have fired.
     assert_nil @pluggy_item.pluggy_accounts.find_by(

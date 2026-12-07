@@ -58,13 +58,11 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     AccountProvider.create!(account: @card, provider: @card_pa)
 
     # Provider boundary stub (the live Pluggy SDK). The investment payload is
-    # holding-shaped per the Importer: investments_data is iterated for
-    # get_investment_transactions(investment_id:) AND snapshotted as the
-    # holdings_payload on the investment-typed account (Trades = phase 2, empty).
+    # holding-shaped per the Importer: it is snapshotted as the holdings_payload
+    # on the investment-typed account.
     @provider = stub("PluggyProvider")
     @provider.stubs(:get_item).returns({ "connector" => { "name" => "Test Bank", "website_url" => "https://test.bank" } })
     @provider.stubs(:get_investments).returns(investments_payload)
-    @provider.stubs(:get_investment_transactions).returns([])
     @provider.stubs(:get_accounts).returns(accounts_payload)
     @provider.stubs(:get_account_transactions).with(account_id: "bank-1", date_from: nil).returns(banking_txns_payload)
     @provider.stubs(:get_account_transactions).with(account_id: "inv-1", date_from: nil).returns([])
@@ -119,7 +117,7 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
   private
 
     def investments_payload
-      # id drives get_investment_transactions lookup; the Importer snapshots this
+      # The Importer snapshots this
       # whole array as the investment account's raw_holdings_payload.
       [ {
         "id" => "inv-1",
