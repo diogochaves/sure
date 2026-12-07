@@ -216,22 +216,9 @@ class Provider::Pluggy
 
     # Task 5: transactions (cursor-based loop following `next` until null).
     def get_account_transactions(account_id:, client_id:, client_secret:, date_from: nil, date_to: nil)
-      results = []
-      after = nil
-      seen_cursors = Set.new
-      MAX_TRANSACTION_PAGES.times do
-        page = page_transactions(account_id:, after:, client_id:, client_secret:, date_from:, date_to:)
-        results += (page[:results] || page["results"] || [])
-        after = normalize_transactions_cursor(page[:next] || page["next"])
-        break if after.blank?
-        # Stops a degenerate "same cursor forever" response spinning unbounded:
-        # Set#add? returns nil when the value was already present.
-        break unless seen_cursors.add?(after)
-        if seen_cursors.size == MAX_TRANSACTION_PAGES
-          Rails.logger.warn("Pluggy transactions for account #{account_id} stopped at #{MAX_TRANSACTION_PAGES} pages; older ones were not read")
-        end
+      follow_cursor("transactions for account #{account_id}") do |after|
+        page_transactions(account_id:, after:, client_id:, client_secret:, date_from:, date_to:)
       end
-      results
     end
 
     def page_transactions(account_id:, after:, client_id:, client_secret:, date_from:, date_to:)
@@ -242,13 +229,42 @@ class Provider::Pluggy
       send_with_auth(:get, "/v2/transactions", client_id:, client_secret:, query:)
     end
 
+    # The movements of one investment (purchases, redemptions, interest, tax),
+    # newest first, from v2's cursor endpoint.
+    def get_investment_transactions(investment_id:, client_id:, client_secret:, date_from: nil)
+      path = "/v2/investments/#{CGI.escape(investment_id.to_s)}/transactions"
+      follow_cursor("transactions for investment #{investment_id}") do |after|
+        query = {}
+        query[:after] = after if after
+        query[:dateFrom] = date_from.iso8601 if date_from
+        send_with_auth(:get, path, client_id:, client_secret:, query: query.presence)
+      end
+    end
+
+    # Reads every page of a cursor-paginated list, following `next` until it
+    # is null. Stops at MAX_TRANSACTION_PAGES, and when a cursor repeats, so a
+    # degenerate response cannot spin unbounded.
+    def follow_cursor(description)
+      results = []
+      after = nil
+      seen_cursors = Set.new
+      MAX_TRANSACTION_PAGES.times do
+        page = yield(after)
+        results += (page[:results] || page["results"] || [])
+        after = normalize_transactions_cursor(page[:next] || page["next"])
+        break if after.blank?
+        # Set#add? returns nil when the value was already present.
+        break unless seen_cursors.add?(after)
+        if seen_cursors.size == MAX_TRANSACTION_PAGES
+          Rails.logger.warn("Pluggy #{description} stopped at #{MAX_TRANSACTION_PAGES} pages; older ones were not read")
+        end
+      end
+      results
+    end
+
     # Task 6: investments + investment transactions (page loop via shared paged).
     def get_investments(item_id:, client_id:, client_secret:)
       paged("/investments", query_extra: { itemId: item_id }, client_id:, client_secret:)
-    end
-
-    def get_investment_transactions(investment_id:, client_id:, client_secret:)
-      paged("/investments/#{investment_id}/transactions", query_extra: {}, client_id:, client_secret:)
     end
 
     def paged(path, query_extra:, client_id:, client_secret:)

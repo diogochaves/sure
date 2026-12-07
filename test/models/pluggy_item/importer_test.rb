@@ -6,6 +6,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.stubs(:pluggy_item_id).returns("item-123")
     @provider = stub("PluggyItem::Provider")
     @pluggy_item.stubs(:pluggy_provider).returns(@provider)
+    @provider.stubs(:get_investment_transactions).returns([])
   end
 
   test "import fetches item, accounts, transactions, investments and upserts accounts" do
@@ -19,7 +20,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_investments).returns([
       { "id" => "inv-1", "code" => "PETR4", "quantity" => 10, "price" => 30.0, "currencyCode" => "BRL" }
     ])
-    @provider.expects(:get_investment_transactions).never
+    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1", date_from: nil).returns([
+      { "id" => "itx-1", "type" => "BUY", "amount" => 300.0, "quantity" => 10, "value" => 30.0, "date" => "2025-12-01" }
+    ])
     @provider.expects(:get_account_transactions).with(account_id: "acc-1", date_from: nil).returns([
       { "id" => "tx-1", "amount" => -50.0, "currencyCode" => "BRL",
         "date" => "2026-01-01", "status" => "POSTED", "name" => "Lanchonete" }
@@ -40,6 +43,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_equal "Example Bank", @pluggy_item.institution_name
     assert_equal "bank.example", @pluggy_item.institution_domain
     assert @pluggy_item.reconnectable?, "the connector is kept to tell widget items from Meu Pluggy ones"
+    container = @pluggy_item.pluggy_accounts.find_by(account_id: "synthetic-investment-#{@pluggy_item.id}")
+    assert_equal [ [ "itx-1", "inv-1" ] ], container.raw_activities_payload.map { |transaction| transaction.values_at("id", "investmentId") },
+                 "each movement is tagged with the investment it belongs to"
   end
 
   test "import flips status to requires_update on AuthenticationError" do
@@ -108,6 +114,38 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "acc-new", date_from: nil).returns([])
 
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+  end
+
+  test "investment movements are read in full until the account holds Pluggy trades, then from shortly before the last sync" do
+    travel_to Time.zone.parse("2026-12-07 12:00")
+    @pluggy_item.stubs(:last_synced_at).returns(Time.zone.parse("2026-12-06 10:00"))
+    container = @pluggy_item.pluggy_accounts.create!(account_id: "synthetic-investment-#{@pluggy_item.id}", name: "Investments", account_type: "investment", currency: "BRL")
+    account = @pluggy_item.family.accounts.create!(name: "Investimentos", balance: 0, currency: "BRL", accountable: Investment.new)
+    AccountProvider.create!(account: account, provider: container)
+    account.entries.create!(name: "Saldo", date: Date.new(2026, 12, 1), amount: 0, currency: "BRL", source: "pluggy", entryable: Valuation.new)
+
+    stub_investment_import
+    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1", date_from: nil).returns([])
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    account.entries.create!(name: "Compra", date: Date.new(2026, 11, 1), amount: 10, currency: "BRL", source: "pluggy", external_id: "itx-old",
+                            entryable: Trade.new(security: securities(:aapl), qty: 1, price: 10, currency: "BRL"))
+    stub_investment_import
+    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1", date_from: Date.new(2026, 10, 7)).returns([])
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+  end
+
+  test "an investment whose movements cannot be read is left out without failing the import" do
+    stub_investment_import
+    @provider.expects(:get_investment_transactions).with(investment_id: "inv-1", date_from: nil).raises(Provider::Pluggy::Error.new("boom", :fetch_failed))
+    DebugLogEntry.expects(:capture).with { |attributes| attributes[:metadata][:investment_id] == "inv-1" }
+
+    result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert result[:success]
+    container = @pluggy_item.pluggy_accounts.find_by(account_id: "synthetic-investment-#{@pluggy_item.id}")
+    assert_equal 1, container.raw_holdings_payload.size
+    assert_empty container.raw_activities_payload
   end
 
   test "a sync with its own window reads every account from the window's start" do
@@ -338,6 +376,12 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   end
 
   private
+    def stub_investment_import
+      @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+      @provider.expects(:get_accounts).returns([])
+      @provider.expects(:get_investments).returns([ { "id" => "inv-1", "type" => "FIXED_INCOME", "subtype" => "CDB", "quantity" => 1, "value" => 100.0, "currencyCode" => "BRL" } ])
+    end
+
     def stub_empty_import(upstream_status)
       @provider.expects(:get_item).returns({ "connector" => { "name" => "Nubank" } }.merge(upstream_status))
       @provider.expects(:get_investments).returns([])

@@ -29,8 +29,6 @@ class PluggyItem::Importer
     attention_reason = PluggyItem.attention_reason(item)
 
     # Item-scoped fetch (Pluggy investments are item-scoped, not account-scoped).
-    # Their transactions are not read: nothing imports trades yet, and reading
-    # them costs one paged call per investment on every sync.
     investments_data = @pluggy_provider.get_investments
     result[:investments] = investments_data.size
 
@@ -56,7 +54,10 @@ class PluggyItem::Importer
         # only — otherwise HoldingsProcessor re-imports the same rows under each
         # account and the balance multi-counts. The sticky container_id keeps the
         # snapshot from jumping accounts on a /accounts reorder.
-        pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data) if acc["id"] == container_id
+        if acc["id"] == container_id
+          pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data)
+          pluggy_account.upsert_pluggy_activities_snapshot!(investment_transactions(investments_data, pluggy_account))
+        end
 
         result[:imported] << pluggy_account.id
       rescue Provider::Pluggy::AuthenticationError
@@ -143,6 +144,44 @@ class PluggyItem::Importer
       last_synced_at.to_date - TRANSACTIONS_LOOKBACK
     end
 
+    # Every investment's movements, each tagged with its investment's id: a
+    # Pluggy investment transaction does not name the investment it belongs to.
+    # An investment whose movements cannot be read is left out of this sync's
+    # snapshot; its holding is still imported.
+    def investment_transactions(investments_data, container)
+      date_from = investment_transactions_date_from(container)
+      investments_data.flat_map do |investment|
+        @pluggy_provider.get_investment_transactions(investment_id: investment["id"], date_from: date_from)
+          .map { |transaction| transaction.to_h.merge("investmentId" => investment["id"]) }
+      rescue Provider::Pluggy::AuthenticationError
+        raise
+      rescue Provider::Pluggy::Error => e
+        DebugLogEntry.capture(
+          category: "provider_sync_error",
+          level: "warn",
+          message: "Pluggy investment transactions could not be read for investment #{investment['id']}",
+          source: self.class.name,
+          provider_key: "pluggy",
+          family: @pluggy_item.family,
+          metadata: { investment_id: investment["id"], error_class: e.class.name, error_type: e.error_type }
+        )
+        []
+      end
+    end
+
+    # As #transactions_date_from, but an investment account's history counts
+    # as imported only once it holds Pluggy trades: its balance valuations are
+    # there from the first sync.
+    def investment_transactions_date_from(container)
+      return @sync_start_date.to_date if @sync_start_date.present?
+
+      last_synced_at = @pluggy_item.last_synced_at
+      account = container.current_account
+      return if last_synced_at.nil? || account.nil? || !account.entries.where(source: "pluggy", entryable_type: "Trade").exists?
+
+      last_synced_at.to_date - TRANSACTIONS_LOOKBACK
+    end
+
     def investment_account?(acc)
       acc["type"].to_s.downcase == "investment"
     end
@@ -177,6 +216,7 @@ class PluggyItem::Importer
       }
       pluggy_account = PluggyAccount.upsert_from_pluggy!(synthetic_hash, pluggy_item: @pluggy_item)
       pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data)
+      pluggy_account.upsert_pluggy_activities_snapshot!(investment_transactions(investments_data, pluggy_account))
       pluggy_account
     end
 

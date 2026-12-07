@@ -290,10 +290,22 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_equal %w[inv1 inv2], inv.map { |i| i[:id] }
   end
 
-  test "get_investment_transactions loops per-investment pages" do
-    page1 = { "page" => 1, "totalPages" => 1, "results" => [ { "id" => "ta", "type" => "BUY" } ] }.with_indifferent_access
-    Provider::Pluggy.stubs(:send_with_auth).with(:get, "/investments/inv1/transactions", client_id: "c", client_secret: "s", query: { page: 1, pageSize: 500 }).returns(page1)
-    txns = Provider::Pluggy.get_investment_transactions(investment_id: "inv1", client_id: "c", client_secret: "s")
-    assert_equal [ "ta" ], txns.map { |t| t[:id] }
+  test "get_investment_transactions follows v2's cursor from a date" do
+    first = { "results" => [ { "id" => "ta", "type" => "BUY" } ], "next" => "?dateFrom=2026-10-01&after=c1" }.with_indifferent_access
+    second = { "results" => [ { "id" => "tb", "type" => "SELL" } ], "next" => nil }.with_indifferent_access
+    path = "/v2/investments/inv1/transactions"
+    Provider::Pluggy.expects(:send_with_auth).with(:get, path, client_id: "c", client_secret: "s", query: { dateFrom: "2026-10-01" }).returns(first)
+    Provider::Pluggy.expects(:send_with_auth).with(:get, path, client_id: "c", client_secret: "s", query: { after: "c1", dateFrom: "2026-10-01" }).returns(second)
+
+    txns = Provider::Pluggy.get_investment_transactions(investment_id: "inv1", client_id: "c", client_secret: "s", date_from: Date.new(2026, 10, 1))
+
+    assert_equal %w[ta tb], txns.map { |t| t[:id] }
+  end
+
+  test "get_investment_transactions reads the whole history without a date" do
+    Provider::Pluggy.expects(:send_with_auth).with(:get, "/v2/investments/inv1/transactions", client_id: "c", client_secret: "s", query: nil)
+      .returns({ "results" => [], "next" => nil }.with_indifferent_access)
+
+    assert_equal [], Provider::Pluggy.get_investment_transactions(investment_id: "inv1", client_id: "c", client_secret: "s")
   end
 end
