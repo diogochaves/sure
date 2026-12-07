@@ -44,7 +44,7 @@ class PluggyAccount::Investments::FixedIncomePricer
       return 0 unless security
 
       quotes = Security::Price.where(security: security, currency: account.currency, carried_forward: false).pluck(:date, :price).to_h
-      rows = known_prices(security, quotes).each_cons(2).flat_map { |from, to| interpolate(security, from, to) }
+      rows = known_prices(security, quotes, investment).each_cons(2).flat_map { |from, to| interpolate(security, from, to) }
       rows.reject! { |row| quotes.key?(row[:date]) }
       Security::Price.upsert_all(rows, unique_by: %i[security_id date currency]) if rows.any?
       rows.size
@@ -52,15 +52,30 @@ class PluggyAccount::Investments::FixedIncomePricer
 
     # The unit prices known for the security, by date: its real quotes, its
     # trades' and the Pluggy holdings', a later source winning a shared day.
-    def known_prices(security, quotes)
+    # A position bought before Pluggy's history has no trade, so its purchase
+    # (Pluggy's purchaseDate, and amountOriginal over its units) starts it.
+    def known_prices(security, quotes, investment)
       by_date = quotes.transform_values(&:to_d).select { |_date, price| price.positive? }
-      account.trades.where(security: security).includes(:entry).each do |trade|
+      trades = account.trades.where(security: security).includes(:entry).to_a
+      trades.each do |trade|
         by_date[trade.entry.date] = trade.price.to_d if trade.price.to_d.positive?
+      end
+      if trades.empty? && (purchase = purchase_price(investment))
+        by_date[purchase.first] ||= purchase.last
       end
       account.holdings.where(security: security).where.not(account_provider_id: nil).each do |holding|
         by_date[holding.date] = holding.price.to_d if holding.price.to_d.positive?
       end
       by_date.sort_by(&:first)
+    end
+
+    def purchase_price(investment)
+      date = Date.iso8601(investment["purchaseDate"].to_s[0, 10]) rescue nil
+      quantity = investment["quantity"].to_d
+      original = investment["amountOriginal"].to_d
+      return if date.nil? || !quantity.positive? || !original.positive?
+
+      [ date, original / quantity ]
     end
 
     def interpolate(security, (from_date, from_price), (to_date, to_price))

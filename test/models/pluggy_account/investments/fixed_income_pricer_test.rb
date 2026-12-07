@@ -42,4 +42,20 @@ class PluggyAccount::Investments::FixedIncomePricerTest < ActiveSupport::TestCas
 
     assert_not Security.where(ticker: "PETR4").joins(:prices).exists?
   end
+
+  test "a position bought before Pluggy's history starts from its purchase" do
+    bond = Security.create!(ticker: "INV-BOND", name: "Tesouro")
+    @container.update!(raw_holdings_payload: [
+      { "id" => "inv-bond", "name" => "Tesouro", "type" => "FIXED_INCOME", "subtype" => "TREASURY",
+        "purchaseDate" => "2026-01-01T00:00:00.000Z", "quantity" => 2, "amountOriginal" => 200 }
+    ])
+    @account.holdings.create!(security: bond, date: Date.new(2026, 1, 5), qty: 2, price: 104, amount: 208, currency: "BRL",
+                              account_provider: @container.account_provider)
+
+    PluggyAccount::Investments::FixedIncomePricer.new(@container).price
+
+    prices = Security::Price.where(security: bond).order(:date)
+    assert_equal (Date.new(2026, 1, 2)..Date.new(2026, 1, 4)).to_a, prices.map(&:date)
+    assert_in_delta 100 * 1.04**(1.0 / 4), prices.first.price, 0.0001
+  end
 end
