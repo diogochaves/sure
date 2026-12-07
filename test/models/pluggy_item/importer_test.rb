@@ -32,7 +32,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     # investment container. Accounts are processed by the syncer, not here.
     PluggyAccount::Processor.any_instance.expects(:process).never
 
-    assert_difference "PluggyAccount.count", 2 do # 1 real /accounts + 1 synthetic
+    assert_difference -> { PluggyAccount.where.not(account_id: "pa-1").count }, 2 do # 1 real /accounts + 1 synthetic
       result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
       assert_equal 1, result[:accounts]
       assert_equal 1, result[:transactions]
@@ -197,6 +197,27 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_equal "BRL", @pluggy_item.pluggy_accounts.find_by!(account_id: "synthetic-investment-#{@pluggy_item.id}").currency
   end
 
+  test "an account Pluggy no longer lists is deleted unless linked, and nothing is pruned on an empty list" do
+    gone = @pluggy_item.pluggy_accounts.create!(account_id: "acc-gone", name: "Fechada", account_type: "BANK", currency: "BRL")
+    linked_gone = @pluggy_item.pluggy_accounts.create!(account_id: "acc-linked-gone", name: "Antiga", account_type: "BANK", currency: "BRL")
+    AccountProvider.create!(account: @pluggy_item.family.accounts.create!(name: "Antiga", balance: 0, currency: "BRL", accountable: Depository.new), provider: linked_gone)
+    current = { "id" => "acc-now", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 }
+
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" }).twice
+    @provider.expects(:get_investments).returns([]).twice
+    @provider.expects(:get_accounts).returns([], [ current ]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "acc-now", date_from: nil).returns([])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+    assert PluggyAccount.exists?(gone.id), "an empty list prunes nothing"
+
+    DebugLogEntry.expects(:capture).with { |attributes| attributes[:message].include?(linked_gone.id.to_s) }
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert_not PluggyAccount.exists?(gone.id)
+    assert PluggyAccount.exists?(linked_gone.id)
+  end
+
   test "a sync with its own window reads every account from the window's start" do
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_investments).returns([])
@@ -231,7 +252,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
         attributes[:message].to_s.include?("acc-bad")
     end
 
-    assert_difference "PluggyAccount.count", 2 do
+    assert_difference -> { PluggyAccount.where.not(account_id: "pa-1").count }, 2 do
       result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
       assert_equal 2, result[:accounts]
       assert_equal 1, result[:imported].size
@@ -262,7 +283,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "acc-bank", date_from: nil).returns([])
 
 
-    assert_difference "PluggyAccount.count", 3 do # 2 real /accounts + 1 synthetic
+    assert_difference -> { PluggyAccount.where.not(account_id: "pa-1").count }, 3 do # 2 real /accounts + 1 synthetic
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
 
@@ -316,7 +337,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
     # 3 real /accounts rows; the first investment-type account (inv-a) is the
     # container, so synthesis is suppressed.
-    assert_difference "PluggyAccount.count", 3 do
+    assert_difference -> { PluggyAccount.where.not(account_id: "pa-1").count }, 3 do
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
 
@@ -383,7 +404,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
     # Run 1: fresh sync, no existing carrier → stable-sort fallback lands on
     # inv-a (lexically smallest investment-type id). inv-a becomes the container.
-    assert_difference "PluggyAccount.count", 3 do
+    assert_difference -> { PluggyAccount.where.not(account_id: "pa-1").count }, 3 do
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
     inv_a = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-a")

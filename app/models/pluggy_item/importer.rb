@@ -76,6 +76,7 @@ class PluggyItem::Importer
     end
 
     result[:imported].concat(import_reserved_balances!(accounts_data))
+    prune_accounts_no_longer_reported(accounts_data) unless attention_reason
 
     # Investments may exist at item level with no investment-type account in
     # /accounts; a synthesized, linkable container holds them then. It is
@@ -194,6 +195,39 @@ class PluggyItem::Importer
         .find { |account| Array(account.raw_holdings_payload).any? }
       return existing.account_id if existing
       investment_account_ids.min
+    end
+
+    # Accounts Pluggy no longer lists (closed at the bank, or the bank's data
+    # re-shared under new ids) are deleted when nothing is linked to them, so
+    # the setup wizard does not offer them, as SimpleFIN and Lunch Flow do. A
+    # linked one is kept with its history and logged. An empty list proves
+    # nothing (an expired consent returns no accounts), and neither does a
+    # login that needs the user, so neither prunes.
+    def prune_accounts_no_longer_reported(accounts_data)
+      return if accounts_data.empty?
+
+      reported_ids = accounts_data.map { |acc| acc["id"].to_s }
+      missing = @pluggy_item.pluggy_accounts.includes(:account_provider)
+        .where.not(account_id: reported_ids)
+        .where.not("pluggy_accounts.account_id LIKE ?", "#{PluggyAccount::RESERVED_ID_PREFIX}%")
+        .where.not(account_id: synthetic_investment_account_id)
+
+      missing.each do |pluggy_account|
+        if pluggy_account.account_provider.nil?
+          pluggy_account.destroy!
+        else
+          DebugLogEntry.capture(
+            category: "provider_sync_error",
+            level: "warn",
+            message: "Pluggy no longer lists linked account #{pluggy_account.id}; keeping it",
+            source: self.class.name,
+            provider_key: "pluggy",
+            family: @pluggy_item.family,
+            account_provider: pluggy_account.account_provider,
+            metadata: { pluggy_account_id: pluggy_account.id }
+          )
+        end
+      end
     end
 
     # Money a bank account sets aside (a Mercado Pago "Cofrinho", a goal box)
