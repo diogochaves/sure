@@ -27,6 +27,7 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal "Buy", buy.trade.investment_activity_label
     assert_equal "CDB Banco", buy.name
     assert_equal "inv-cdb", buy.trade.security.ticker.downcase
+    assert buy.trade.security.offline?, "fixed income has no market quote to fetch"
 
     sell = trade_entry("sell-1")
     assert_equal(-1000, sell.trade.qty)
