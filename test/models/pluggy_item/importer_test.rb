@@ -53,6 +53,42 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_equal "requires_update", @pluggy_item.reload.status
   end
 
+  test "a bank login only the user can fix marks the connection requires_update and still imports" do
+    {
+      { "status" => "LOGIN_ERROR", "executionStatus" => "INVALID_CREDENTIALS" } => "login_error",
+      { "status" => "OUTDATED", "executionStatus" => "USER_AUTHORIZATION_REVOKED" } => "user_action_required",
+      { "status" => "WAITING_USER_INPUT", "executionStatus" => "WAITING_USER_INPUT" } => "waiting_user_input",
+      { "status" => "UPDATED", "executionStatus" => "SUCCESS", "consentExpiresAt" => 1.day.ago.iso8601 } => "consent_expired"
+    }.each do |upstream_status, reason|
+      @pluggy_item.update!(status: :good)
+      stub_empty_import(upstream_status)
+      DebugLogEntry.expects(:capture).with do |attributes|
+        attributes[:level] == "warn" && attributes[:provider_key] == "pluggy" && attributes[:metadata][:reason] == reason.to_sym
+      end
+
+      result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+      assert result[:success], reason
+      assert_equal "requires_update", @pluggy_item.reload.status, reason
+    end
+  end
+
+  test "a bank login Pluggy can keep updating clears requires_update" do
+    {
+      "updated" => { "status" => "UPDATED", "executionStatus" => "SUCCESS", "consentExpiresAt" => 1.year.from_now.iso8601 },
+      "retried by Pluggy" => { "status" => "OUTDATED", "executionStatus" => "SITE_NOT_AVAILABLE" },
+      "partial" => { "status" => "UPDATED", "executionStatus" => "PARTIAL_SUCCESS", "consentExpiresAt" => nil }
+    }.each do |label, upstream_status|
+      @pluggy_item.update!(status: :requires_update)
+      stub_empty_import(upstream_status)
+      DebugLogEntry.expects(:capture).never
+
+      PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+      assert_equal "good", @pluggy_item.reload.status, label
+    end
+  end
+
   test "import isolates a per-account failure and continues importing the rest" do
     # One bad account must not abort the whole import; acc-bad is recorded then
     # the loop continues. Mirrors EnableBanking/Lunchflow.
@@ -270,4 +306,11 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       account_id: "synthetic-investment-#{@pluggy_item.id}"
     ), "real investment container present — synthesis must not have fired"
   end
+
+  private
+    def stub_empty_import(upstream_status)
+      @provider.expects(:get_item).returns({ "connector" => { "name" => "Nubank" } }.merge(upstream_status))
+      @provider.expects(:get_investments).returns([])
+      @provider.expects(:get_accounts).returns([])
+    end
 end

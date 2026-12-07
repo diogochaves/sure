@@ -21,6 +21,7 @@ class PluggyItem::Importer
       institution_domain: normalize_institution_domain(connector["website_url"])
     )
     @pluggy_item.name_after_institution!
+    attention_reason = PluggyItem.attention_reason(item)
 
     # Item-scoped fetches (Pluggy investments are item-scoped, not account-scoped)
     investments_data = @pluggy_provider.get_investments
@@ -88,7 +89,7 @@ class PluggyItem::Importer
       result[:imported] << synthetic.id
     end
 
-    @pluggy_item.update!(status: :good)
+    record_bank_login_status!(item, attention_reason)
     result.merge(success: result[:errors].empty?, accounts_failed: result[:errors].size)
   rescue Provider::Pluggy::AuthenticationError => e
     @pluggy_item.update!(status: :requires_update)
@@ -105,6 +106,28 @@ class PluggyItem::Importer
   end
 
   private
+
+    def record_bank_login_status!(item, attention_reason)
+      @pluggy_item.update!(status: attention_reason ? :requires_update : :good)
+      return unless attention_reason
+
+      DebugLogEntry.capture(
+        category: "provider_sync_error",
+        level: "warn",
+        message: "Pluggy item #{@pluggy_item.id} needs the user (#{attention_reason}); marking requires_update",
+        source: self.class.name,
+        provider_key: "pluggy",
+        family: @pluggy_item.family,
+        metadata: {
+          pluggy_item_id: @pluggy_item.id,
+          reason: attention_reason,
+          item_status: item["status"],
+          execution_status: item["executionStatus"],
+          error_code: item.dig("error", "code"),
+          consent_expires_at: item["consentExpiresAt"]
+        }
+      )
+    end
 
     def investment_account?(acc)
       acc["type"].to_s.downcase == "investment"

@@ -6,6 +6,16 @@ class PluggyItem < ProviderItem
   # Pluggy's connector for data shared from the user's own Meu Pluggy account.
   MEU_PLUGGY_CONNECTOR_ID = 200
 
+  # Execution statuses Pluggy ends an update with when only the user can clear
+  # them: new credentials, an MFA code, an action at the bank or consent given
+  # again (docs.pluggy.ai/docs/item-lifecycle). Connection and site errors are
+  # left out: Pluggy retries those itself.
+  USER_ACTION_EXECUTION_STATUSES = %w[
+    INVALID_CREDENTIALS INVALID_CREDENTIALS_MFA USER_INPUT_TIMEOUT
+    ACCOUNT_LOCKED ACCOUNT_NEEDS_ACTION ACCOUNT_CREDENTIALS_RESET
+    USER_AUTHORIZATION_PENDING USER_AUTHORIZATION_NOT_GRANTED USER_AUTHORIZATION_REVOKED
+  ].freeze
+
   # One client id and secret reads every item its Pluggy application created,
   # so a member adding one could reach connections that are not theirs.
   credential_scope :tenant_wide
@@ -225,6 +235,20 @@ class PluggyItem < ProviderItem
     e.error_type == :not_found ? :item_not_found : :pluggy_unreachable
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
     :pluggy_unreachable
+  end
+
+  # Why the bank login behind an upstream item (Provider::Pluggy.get_item
+  # response) needs the user, or nil when Pluggy can keep updating it. Pluggy
+  # still answers with the data it read last, so this is not a sync failure.
+  def self.attention_reason(upstream_item)
+    consent_expires_at = Time.zone.parse(upstream_item["consentExpiresAt"].to_s) if upstream_item["consentExpiresAt"].present?
+    return :consent_expired if consent_expires_at&.past?
+    return :login_error if upstream_item["status"] == "LOGIN_ERROR"
+    return :waiting_user_input if upstream_item["status"] == "WAITING_USER_INPUT"
+
+    :user_action_required if upstream_item["executionStatus"].in?(USER_ACTION_EXECUTION_STATUSES)
+  rescue ArgumentError
+    nil
   end
 
   def webhook_url
