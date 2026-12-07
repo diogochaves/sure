@@ -42,9 +42,10 @@ module Assistant::Function::BillsSupport
                    "An exact name from get_merchants, or a new name to create that merchant."
     },
     amount_strategy: {
-      type: "string", enum: %w[fixed average last minimum],
+      type: "string", enum: %w[fixed average last minimum variable],
       description: "What each cycle expects: the bill's amount (fixed), the average paid, the last paid, " \
-                   "or the amount as a floor (minimum): any payment at or above it matches, below it the tolerance applies."
+                   "the amount as a floor (minimum): any payment at or above it matches, below it the tolerance applies, " \
+                   "or an amount that varies every cycle (variable, e.g. a commission): the payment linked to a cycle settles it whatever it comes to."
     },
     amount_tolerance_pct: {
       type: "number", minimum: 0, maximum: MAX_AMOUNT_TOLERANCE_PCT,
