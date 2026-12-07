@@ -75,6 +75,7 @@ class PluggyAccount::Processor
 
     def process_investments
       PluggyAccount::Investments::HoldingsProcessor.new(pluggy_account).process
+      PluggyAccount::Investments::ActivitiesProcessor.new(pluggy_account).process
       upsert_investment_balance
       account.broadcast_sync_complete
       { holdings: true }
