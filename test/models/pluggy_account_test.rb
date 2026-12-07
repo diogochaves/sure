@@ -79,4 +79,10 @@ class PluggyAccountTest < ActiveSupport::TestCase
 
     assert_equal [ { "id" => "t1" } ], acct.reload.raw_transactions_payload
   end
+
+  test "an account Pluggy sends without a currency is in reais" do
+    account = PluggyAccount.upsert_from_pluggy!({ "id" => "pa-nocur", "name" => "Sem moeda", "type" => "BANK", "balance" => 10 }, pluggy_item: pluggy_items(:one))
+
+    assert_equal "BRL", account.currency
+  end
 end

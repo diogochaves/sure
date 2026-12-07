@@ -187,6 +187,16 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_nil @pluggy_item.institution_domain
   end
 
+  test "a synthesized investment container without a currency is in reais" do
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+    @provider.expects(:get_accounts).returns([])
+    @provider.expects(:get_investments).returns([ { "id" => "inv-1", "type" => "FIXED_INCOME", "quantity" => 1, "value" => 1.0 } ])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert_equal "BRL", @pluggy_item.pluggy_accounts.find_by!(account_id: "synthetic-investment-#{@pluggy_item.id}").currency
+  end
+
   test "a sync with its own window reads every account from the window's start" do
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_investments).returns([])

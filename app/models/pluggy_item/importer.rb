@@ -246,7 +246,7 @@ class PluggyItem::Importer
         "id" => synthetic_investment_account_id,
         "name" => "Investments",
         "type" => "investment",
-        "currencyCode" => investments_data.first&.dig("currencyCode").presence || "USD",
+        "currencyCode" => investments_data.first&.dig("currencyCode").presence || PluggyAccount::DEFAULT_CURRENCY,
         "balance" => 0,
         "status" => "ACTIVE"
       }

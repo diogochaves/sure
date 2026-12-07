@@ -3,6 +3,10 @@
 class PluggyAccount < ProviderAccount
   # Money a bank account sets aside (PluggyItem::Importer#import_reserved_balances!)
   # is kept under this prefix and the reservation's identification.
+  # Pluggy aggregates Brazilian institutions: an amount with no currency is
+  # in reais.
+  DEFAULT_CURRENCY = "BRL"
+
   RESERVED_ID_PREFIX = "reserved-"
 
   scope :reserved_balances, -> { where("pluggy_accounts.account_id LIKE ?", "#{RESERVED_ID_PREFIX}%") }
@@ -105,8 +109,8 @@ class PluggyAccount < ProviderAccount
       account_number: data[:number] || data[:account_number],
       current_balance: parse_decimal(data[:balance] || data[:current_balance]),
       # Pluggy exposes currency on `currencyCode`; fall back to extract_currency
-      # (handles a `currency` Hash/string) then "USD" — never default BRL→USD.
-      currency: data[:currencyCode].presence || extract_currency(data, fallback: "USD"),
+      # (handles a `currency` Hash/string), then to reais.
+      currency: data[:currencyCode].presence || extract_currency(data, fallback: DEFAULT_CURRENCY),
       account_status: data[:status] || data[:account_status],
       account_type: data[:type] || data[:account_type],
       provider: data[:provider] || data[:brokerage_name],
