@@ -51,6 +51,28 @@ A connection's card shows **Needs attention** when Pluggy can no longer update t
 
 Pluggy limits requests per minute. A sync that hits the limit waits the time Pluggy asks for (up to a minute) and tries again.
 
+## What works and what doesn't
+
+Pluggy support is **alpha**. It has been used daily, through **Meu Pluggy**, with Nubank, C6 Bank, Itaú and Mercado Pago: their checking accounts, Nubank and C6 credit cards, investments in CDBs and Tesouro Direto, and a Mercado Pago cofrinho. **Pluggy Connect**, loans and listed assets (stocks, FIIs, ETFs) are covered by automated tests only, not yet with a real bank. Other banks and account types may work, but nobody has confirmed it yet.
+
+Works:
+
+- Balances and transactions of checking accounts and credit cards, pending card purchases, and foreign card purchases.
+- Investment positions on every sync, with purchases and redemptions as trades, and money a bank sets aside as a savings account.
+- Connections that need the user, Reconnect (Pluggy Connect), and syncs that hit Pluggy's rate limit.
+
+Doesn't, or only partly:
+
+- **Investment taxes and transfers** (Pluggy's `TAX` and `TRANSFER` movements) are not imported. A redemption's tax shows only as the fee on its trade.
+- **Fixed-income values between two prices are estimates**, at a constant daily rate. They are close to the bank's figure, not equal to it.
+- **Some redemptions can't be matched as transfers.** When a bank pays several redemptions in one credit (Nubank does), the investment side has one withdrawal per investment, so no 1:1 match exists. Those withdrawals stay out of spending.
+- **Investment movements can be incomplete.** Itaú, for example, reports fewer investment movements than the "Aplicação" entries on its checking account. The investment's balance still follows Pluggy's positions.
+- **Meu Pluggy doesn't say which bank a connection is**, so Sure can't name the connection or its accounts after the bank, as it does for Pluggy Connect.
+- **Accounts without a name in Pluggy can't be linked.** Set a name on Pluggy's side and sync again.
+- **No webhooks**: changes reach Sure on its next sync, not as they happen.
+
+If something here is out of date, or you've used a bank or account type not listed above, tell us so we can update this page.
+
 ## Configuration
 
 | Variable | Default | Meaning |
