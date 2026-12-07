@@ -78,6 +78,19 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_equal true, result[:ok]
   end
 
+  test "an error's message is a translated sentence; Pluggy's response body goes to the log" do
+    body = { code: 400, message: "accountId must be a UUID", details: [ { field: "accountId" } ] }
+    Rails.logger.expects(:warn).with(regexp_matches(/accountId must be a UUID/))
+
+    error = assert_raises(Provider::Pluggy::Error) do
+      Provider::Pluggy.handle_response(stub_pluggy_response(code: 400, body: body))
+    end
+
+    assert_equal :bad_request, error.error_type
+    assert_equal I18n.t("pluggy_items.api_errors.bad_request"), error.message
+    assert_not_includes error.message, "UUID"
+  end
+
   test "send_with_auth waits out a 429 for Retry-After seconds and sends the request again" do
     Provider::Pluggy.stubs(:api_key).returns("key")
     Provider::Pluggy.expects(:get).twice.returns(

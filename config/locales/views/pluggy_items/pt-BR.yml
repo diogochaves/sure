@@ -3,6 +3,7 @@ pt-BR:
     account_types:
       bank: Banco
       credit: Cartão de crédito
+      investment: Investimentos
     api_error:
       common_issues: 'Problemas comuns:'
       expired_credentials: Renove o consentimento do banco no Meu Pluggy e cole o novo Item ID.
@@ -18,6 +19,13 @@ pt-BR:
       service_label: 'Serviço indisponível:'
       settings_link: Verificar Configurações do provedor
       title: Erro de conexão com a Pluggy
+    api_errors:
+      access_forbidden: "A Pluggy recusou o acesso a esta conexão."
+      bad_request: "A Pluggy não entendeu o pedido."
+      fetch_failed: "A Pluggy não respondeu (erro %{status}). Tente de novo mais tarde."
+      not_found: "A Pluggy não encontrou esta conexão ou conta."
+      rate_limited: "A Pluggy está recebendo pedidos demais. Tente de novo em um minuto."
+      unauthorized: "A Pluggy não aceitou o client ID e o secret."
     complete_account_setup:
       all_skipped: Todas as contas foram ignoradas. Nenhuma conta foi criada.
       creation_failed: 'Não foi possível criar as contas: %{error}'
@@ -282,6 +290,7 @@ pt-BR:
       credentials_invalid: A Pluggy não aceitou o client ID e o secret
       failed: A sincronização falhou. Tente novamente ou entre em contato com o suporte.
       import_failed: A importação da Pluggy falhou.
+      import_failed_with_error: "A importação da Pluggy falhou: %{error}"
       importing_accounts: Importando contas da Pluggy...
       processing_transactions: Processando transações...
       transactions_failed:

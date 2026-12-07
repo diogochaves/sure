@@ -80,7 +80,7 @@ class Provider::Pluggy
         )
         # Pluggy answers a wrong client id or secret with 400, not 401.
         if response.code.in?([ 400, 401, 403 ])
-          raise AuthenticationError.new("Pluggy rejected the client id and secret", :invalid_credentials)
+          raise AuthenticationError.new(I18n.t("pluggy_items.api_errors.unauthorized"), :invalid_credentials)
         end
         handle_response(response)
         key = parsed(response)[:apiKey] || parsed(response)["apiKey"]
@@ -129,15 +129,21 @@ class Provider::Pluggy
       handle_response(resp)
     end
 
+    ERROR_TYPES = { 400 => :bad_request, 401 => :unauthorized, 403 => :access_forbidden, 404 => :not_found, 429 => :rate_limited }.freeze
+
+    # An error's message reaches the user (setup and linking show it), so it
+    # is a short sentence in their language; Pluggy's response body, which
+    # explains it, goes to the log.
     def handle_response(resp)
-      case resp.code
-      when 200, 201 then parsed(resp)
-      when 400 then raise Error.new("Bad request: #{resp.body}", :bad_request)
-      when 401 then raise AuthenticationError.new("Invalid credentials", :unauthorized)
-      when 403 then raise AuthenticationError.new("Access forbidden", :access_forbidden)
-      when 404 then raise Error.new("Not found: #{resp.body}", :not_found)
-      when 429 then raise Error.new("Rate limited", :rate_limited, retry_after: resp.headers&.[]("retry-after").presence || MAX_RATE_LIMIT_WAIT)
-      else raise Error.new("Pluggy request failed (#{resp.code}): #{resp.body}", :fetch_failed)
+      return parsed(resp) if resp.code.in?([ 200, 201 ])
+
+      error_type = ERROR_TYPES.fetch(resp.code, :fetch_failed)
+      Rails.logger.warn("Pluggy request failed (#{resp.code}): #{resp.body.to_s.truncate(500)}")
+      message = I18n.t("pluggy_items.api_errors.#{error_type}", status: resp.code)
+      case error_type
+      when :unauthorized, :access_forbidden then raise AuthenticationError.new(message, error_type)
+      when :rate_limited then raise Error.new(message, error_type, retry_after: resp.headers&.[]("retry-after").presence || MAX_RATE_LIMIT_WAIT)
+      else raise Error.new(message, error_type)
       end
     end
 

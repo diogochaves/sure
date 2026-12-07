@@ -146,7 +146,10 @@ export default class extends Controller {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.access_token) {
-      throw new Error(data.error || `HTTP ${response.status}`);
+      const error = new Error(data.error || `HTTP ${response.status}`);
+      // The server's message is already in the user's language.
+      if (data.error) error.userMessage = data.error;
+      throw error;
     }
     return data.access_token;
   }
@@ -183,14 +186,14 @@ export default class extends Controller {
     this.showError(error);
   };
 
+  // Shows the server's own message when there is one. What the widget or
+  // the network report is in English and technical, so it stays in the
+  // console and the user reads the translated generic message.
   showError(error) {
     console.error("[pluggy] Pluggy Connect failed:", error);
     if (!this.hasErrorTarget) return;
 
-    const detail = error?.message || String(error || "");
-    this.errorTarget.textContent = detail
-      ? `${this.errorMessageValue} (${detail})`
-      : this.errorMessageValue;
+    this.errorTarget.textContent = error?.userMessage || this.errorMessageValue;
     this.errorTarget.hidden = false;
   }
 

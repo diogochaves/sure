@@ -3,6 +3,7 @@ en:
     account_types:
       bank: Bank
       credit: Credit card
+      investment: Investments
     api_error:
       common_issues: 'Common issues:'
       expired_credentials: Renew the bank's consent in Meu Pluggy and paste its new Item ID.
@@ -18,6 +19,13 @@ en:
       service_label: 'Service down:'
       settings_link: Check Provider Settings
       title: Pluggy Connection Error
+    api_errors:
+      access_forbidden: "Pluggy refused access to this connection."
+      bad_request: "Pluggy could not understand the request."
+      fetch_failed: "Pluggy could not answer (error %{status}). Try again later."
+      not_found: "Pluggy could not find this connection or account."
+      rate_limited: "Pluggy is receiving too many requests. Try again in a minute."
+      unauthorized: "Pluggy did not accept the client ID and secret."
     complete_account_setup:
       all_skipped: All accounts were skipped. No accounts were created.
       creation_failed: 'Failed to create accounts: %{error}'
