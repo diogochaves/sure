@@ -41,7 +41,7 @@ class PluggyAccount < ProviderAccount
   # loan's is negated to Sure's positive-owed convention, as
   # PluggyAccount::Processor#upsert_balance does on every sync.
   def balance_for(accountable_type)
-    balance = super
+    balance = current_balance || 0
     accountable_type == "Loan" ? -balance : balance
   end
 
