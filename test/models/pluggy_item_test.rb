@@ -48,4 +48,31 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert_equal "9db90e16-793b", item.pluggy_item_id
     assert_nil PluggyItem.new(pluggy_item_id: "   ").pluggy_item_id
   end
+
+  test "a default-named connection takes its bank's name and its owner's first name" do
+    item = pluggy_items(:one)
+    item.update!(name: I18n.t("pluggy_items.default_connection_name", locale: :"pt-BR"), owner: users(:family_admin), institution_name: "Itaú")
+
+    item.name_after_institution!
+
+    assert_equal "Itaú · #{users(:family_admin).first_name}", item.reload.name
+  end
+
+  test "a connection without an owner takes only its bank's name" do
+    item = pluggy_items(:one)
+    item.update_columns(name: I18n.t("pluggy_items.provider_panel.default_connection_name"), owner_id: nil, institution_name: "Nubank")
+
+    item.name_after_institution!
+
+    assert_equal "Nubank", item.reload.name
+  end
+
+  test "a name the user typed is kept" do
+    item = pluggy_items(:one)
+    item.update!(name: "Conta da casa", institution_name: "Itaú")
+
+    item.name_after_institution!
+
+    assert_equal "Conta da casa", item.reload.name
+  end
 end

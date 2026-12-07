@@ -169,6 +169,23 @@ class PluggyItem < ProviderItem
     end
   end
 
+  # A connection still under a default name takes its bank's, followed by its
+  # owner's first name so a household tells its members' banks apart:
+  # "Itaú · Diogo". A name the user typed is kept.
+  def name_after_institution!
+    return if institution_name.blank?
+    return unless name.in?(self.class.default_names)
+
+    update!(name: [ institution_name, owner&.first_name.presence ].compact.join(" · "))
+  end
+
+  def self.default_names
+    I18n.available_locales.flat_map do |locale|
+      [ I18n.t("pluggy_items.default_connection_name", locale: locale, default: nil),
+        I18n.t("pluggy_items.provider_panel.default_connection_name", locale: locale, default: nil) ]
+    end.compact.uniq
+  end
+
   def credentials_configured?
     client_id.present? && client_secret.present?
   end

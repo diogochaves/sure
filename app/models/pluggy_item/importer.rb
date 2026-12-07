@@ -20,6 +20,7 @@ class PluggyItem::Importer
       institution_name: connector["name"],
       institution_domain: normalize_institution_domain(connector["website_url"])
     )
+    @pluggy_item.name_after_institution!
 
     # Item-scoped fetches (Pluggy investments are item-scoped, not account-scoped)
     investments_data = @pluggy_provider.get_investments
