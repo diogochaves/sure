@@ -209,6 +209,15 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
+  test "set up accounts lists the connection's accounts that are not linked yet" do
+    @own_item.pluggy_accounts.create!(account_id: "reserved-res-1", name: "Cofrinho da virada", account_type: "BANK", currency: "BRL", current_balance: 50)
+
+    get setup_accounts_pluggy_item_url(@own_item)
+
+    assert_response :success
+    assert_includes response.body, "Cofrinho da virada"
+  end
+
   test "select accounts asks which connection when the family has several" do
     PluggyItem.create!(family: @family, name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau")
 
