@@ -200,6 +200,9 @@ class Provider::Pluggy
         # Stops a degenerate "same cursor forever" response spinning unbounded:
         # Set#add? returns nil when the value was already present.
         break unless seen_cursors.add?(after)
+        if seen_cursors.size == MAX_TRANSACTION_PAGES
+          Rails.logger.warn("Pluggy transactions for account #{account_id} stopped at #{MAX_TRANSACTION_PAGES} pages; older ones were not read")
+        end
       end
       results
     end

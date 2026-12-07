@@ -20,7 +20,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       { "id" => "inv-1", "code" => "PETR4", "quantity" => 10, "price" => 30.0, "currencyCode" => "BRL" }
     ])
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "acc-1").returns([
+    @provider.expects(:get_account_transactions).with(account_id: "acc-1", date_from: nil).returns([
       { "id" => "tx-1", "amount" => -50.0, "currencyCode" => "BRL",
         "date" => "2026-01-01", "status" => "POSTED", "name" => "Lanchonete" }
     ])
@@ -90,6 +90,35 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     end
   end
 
+  test "an account already imported is read again from shortly before the last sync, a new one in full" do
+    travel_to Time.zone.parse("2026-12-07 12:00")
+    imported = @pluggy_item.pluggy_accounts.create!(account_id: "acc-old", name: "Conta", account_type: "bank", currency: "BRL")
+    account = @pluggy_item.family.accounts.create!(name: "Conta", balance: 0, currency: "BRL", accountable: Depository.new)
+    AccountProvider.create!(account: account, provider: imported)
+    account.entries.create!(name: "Café", date: Date.new(2026, 12, 1), amount: 5, currency: "BRL", source: "pluggy", external_id: "tx-old", entryable: Transaction.new)
+    @pluggy_item.stubs(:last_synced_at).returns(Time.zone.parse("2026-12-06 10:00"))
+
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+    @provider.expects(:get_investments).returns([])
+    @provider.expects(:get_accounts).returns([
+      { "id" => "acc-old", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 },
+      { "id" => "acc-new", "name" => "Poupança", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 }
+    ])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-old", date_from: Date.new(2026, 10, 7)).returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-new", date_from: nil).returns([])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+  end
+
+  test "a sync with its own window reads every account from the window's start" do
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+    @provider.expects(:get_investments).returns([])
+    @provider.expects(:get_accounts).returns([ { "id" => "acc-new", "name" => "Poupança", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 } ])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-new", date_from: Date.new(2026, 9, 1)).returns([])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider, sync_start_date: Date.new(2026, 9, 1)).import
+  end
+
   test "import isolates a per-account failure and continues importing the rest" do
     # One bad account must not abort the whole import; acc-bad is recorded then
     # the loop continues. Mirrors EnableBanking/Lunchflow.
@@ -102,8 +131,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     ])
     @provider.expects(:get_investments).returns([])
     # acc-bad blows up mid-import (transactions fetch); acc-good succeeds.
-    @provider.expects(:get_account_transactions).with(account_id: "acc-bad").raises(StandardError.new("upstream 500"))
-    @provider.expects(:get_account_transactions).with(account_id: "acc-good").returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-bad", date_from: nil).raises(StandardError.new("upstream 500"))
+    @provider.expects(:get_account_transactions).with(account_id: "acc-good", date_from: nil).returns([])
 
 
     # Block matcher: a Regexp value never == a String, so hash_including(message: /acc-bad/)
@@ -144,8 +173,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     ])
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "acc-credit").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "acc-bank").returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-credit", date_from: nil).returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-bank", date_from: nil).returns([])
 
 
     assert_difference "PluggyAccount.count", 3 do # 2 real /accounts + 1 synthetic
@@ -183,9 +212,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     ])
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([])
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "inv-a").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "inv-b").returns([])
-    @provider.expects(:get_account_transactions).with(account_id: "chk-1").returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "inv-a", date_from: nil).returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "inv-b", date_from: nil).returns([])
+    @provider.expects(:get_account_transactions).with(account_id: "chk-1", date_from: nil).returns([])
 
 
     # 3 real /accounts rows; the first investment-type account (inv-a) is the
@@ -256,9 +285,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_investments).returns(investments).twice
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-1").returns([]).twice
     @provider.expects(:get_investment_transactions).with(investment_id: "inv-2").returns([]).twice
-    @provider.expects(:get_account_transactions).with(account_id: "inv-a").returns([]).twice
-    @provider.expects(:get_account_transactions).with(account_id: "inv-b").returns([]).twice
-    @provider.expects(:get_account_transactions).with(account_id: "chk-1").returns([]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "inv-a", date_from: nil).returns([]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "inv-b", date_from: nil).returns([]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "chk-1", date_from: nil).returns([]).twice
 
 
     # Run 1: fresh sync, no existing carrier → stable-sort fallback lands on

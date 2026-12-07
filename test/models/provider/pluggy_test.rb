@@ -193,6 +193,14 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_equal %w[t1 t1], txns.map { |t| t[:id] }
   end
 
+  test "page_transactions reads from a date as Pluggy's yyyy-mm-dd dateFrom" do
+    Provider::Pluggy.expects(:send_with_auth)
+      .with(:get, "/v2/transactions", client_id: "c", client_secret: "s", query: { accountId: "ac", dateFrom: "2026-10-01" })
+      .returns({})
+
+    Provider::Pluggy.page_transactions(account_id: "ac", after: nil, client_id: "c", client_secret: "s", date_from: Date.new(2026, 10, 1), date_to: nil)
+  end
+
   # Defensive cap: even if cursors never repeat and never go blank, the loop
   # must bound memory. MAX_TRANSACTION_PAGES is temporarily lowered to 3 (manual
   # const swap — this project's mocha/minitest load does not expose stub_const)
@@ -207,6 +215,7 @@ class Provider::PluggyTest < ActiveSupport::TestCase
       p2 = { "results" => [ { "id" => "t2" } ], "next" => "c2" }.with_indifferent_access
       p3 = { "results" => [ { "id" => "t3" } ], "next" => "c3" }.with_indifferent_access
       Provider::Pluggy.stubs(:page_transactions).returns(p1, p2, p3)
+      Rails.logger.expects(:warn).with(regexp_matches(/stopped at 3 pages/))
       txns = Provider::Pluggy.get_account_transactions(account_id: "ac", client_id: "c", client_secret: "s")
       assert_equal %w[t1 t2 t3], txns.map { |t| t[:id] }
     ensure

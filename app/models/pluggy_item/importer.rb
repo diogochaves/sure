@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class PluggyItem::Importer
+  # How far before the last completed sync an account's transactions are read
+  # again. Card purchases stay pending, and can change, until their bill closes.
+  TRANSACTIONS_LOOKBACK = 60.days
+
   # Imports the connection's accounts, transactions and investments into
   # PluggyAccount snapshots. Linked accounts are processed afterwards by the
   # syncer, once per sync.
@@ -45,7 +49,7 @@ class PluggyItem::Importer
       begin
         pluggy_account = PluggyAccount.upsert_from_pluggy!(acc, pluggy_item: @pluggy_item)
 
-        transactions = @pluggy_provider.get_account_transactions(account_id: acc["id"])
+        transactions = @pluggy_provider.get_account_transactions(account_id: acc["id"], date_from: transactions_date_from(pluggy_account))
         pluggy_account.upsert_pluggy_transactions_snapshot!(transactions)
         result[:transactions] += transactions.size
 
@@ -128,6 +132,20 @@ class PluggyItem::Importer
           consent_expires_at: item["consentExpiresAt"]
         }
       )
+    end
+
+    # Where an account's transactions are read from: the sync's own window when
+    # it has one, else shortly before the last completed sync. An account whose
+    # history was never imported, linked or not, is read in full, since its
+    # snapshot is all the processor will import when it is linked.
+    def transactions_date_from(pluggy_account)
+      return @sync_start_date.to_date if @sync_start_date.present?
+
+      last_synced_at = @pluggy_item.last_synced_at
+      account = pluggy_account.current_account
+      return if last_synced_at.nil? || account.nil? || !account.entries.where(source: "pluggy").exists?
+
+      last_synced_at.to_date - TRANSACTIONS_LOOKBACK
     end
 
     def investment_account?(acc)
