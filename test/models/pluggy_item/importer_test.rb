@@ -148,6 +148,31 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_empty container.raw_activities_payload
   end
 
+  test "money a bank account reserves becomes an account of its own, and one no longer reported drops to zero" do
+    checking = { "id" => "acc-mp", "name" => "Conta", "type" => "BANK", "subtype" => "CHECKING_ACCOUNT", "currencyCode" => "BRL", "balance" => 100.0,
+                 "bankData" => { "closingBalance" => 100.0, "hasReservedBalance" => true, "reservedBalances" => [
+                   { "identification" => "res-empty", "availableAmounts" => [ { "amount" => 0, "currencyCode" => "BRL" } ] },
+                   { "identification" => "res-1", "name" => "Cofrinho da virada", "availableAmounts" => [ { "amount" => 50.5, "currencyCode" => "BRL" } ] }
+                 ] } }
+    @provider.expects(:get_item).returns("connector" => { "name" => "Mercado Pago" }).twice
+    @provider.expects(:get_investments).returns([]).twice
+    @provider.expects(:get_accounts).returns([ checking ], [ checking.merge("bankData" => { "reservedBalances" => [] }) ]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "acc-mp", date_from: nil).returns([]).twice
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    reserved = @pluggy_item.pluggy_accounts.find_by!(account_id: "reserved-res-1")
+    assert_equal "Cofrinho da virada", reserved.name
+    assert_equal 50.5, reserved.current_balance
+    assert_equal "depository", reserved.suggested_setup_account_type
+    assert_not @pluggy_item.pluggy_accounts.exists?(account_id: "reserved-res-empty"), "an empty, unnamed reservation is not an account"
+    assert_equal 100.0, @pluggy_item.pluggy_accounts.find_by!(account_id: "acc-mp").current_balance, "the bank account keeps its available balance"
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert_equal 0, reserved.reload.current_balance
+  end
+
   test "a sync with its own window reads every account from the window's start" do
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_investments).returns([])

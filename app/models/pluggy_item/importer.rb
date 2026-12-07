@@ -80,6 +80,8 @@ class PluggyItem::Importer
       end
     end
 
+    result[:imported].concat(import_reserved_balances!(accounts_data))
+
     # Investments may exist at item level with no investment-type account in
     # /accounts; a synthesized, linkable container holds them then. It is
     # refreshed on every sync, including once it is itself the sticky container,
@@ -201,6 +203,47 @@ class PluggyItem::Importer
 
     # Synthesize a linkable investment container when /accounts has no
     # investment-type row. Stable per-item id so re-imports upsert the same row.
+    RESERVED_ACCOUNT_PREFIX = "reserved-"
+
+    # Money a bank account sets aside (a Mercado Pago "Cofrinho", a goal box)
+    # is reported under the account's bankData.reservedBalances, and on Open
+    # Finance it is not part of the account's `balance`, which is only what is
+    # available (docs.pluggy.ai, accounts). Each reserved balance with a name or
+    # money in it becomes an account of its own, linkable like any other, whose
+    # balance is the reserved amount. Pluggy reports no movements for them. One
+    # no longer reported is set to zero rather than left at its last amount.
+    def import_reserved_balances!(accounts_data)
+      reported = accounts_data.flat_map do |acc|
+        Array(acc.dig("bankData", "reservedBalances")).filter_map { |reserved| reserved_account_hash(acc, reserved) }
+      end
+      reported_ids = reported.map { |hash| hash["id"] }
+
+      @pluggy_item.pluggy_accounts.where("account_id LIKE ?", "#{RESERVED_ACCOUNT_PREFIX}%").where.not(account_id: reported_ids).find_each do |gone|
+        gone.update!(current_balance: 0)
+      end
+
+      reported.map { |hash| PluggyAccount.upsert_from_pluggy!(hash, pluggy_item: @pluggy_item).id }
+    end
+
+    def reserved_account_hash(acc, reserved)
+      return unless reserved.is_a?(Hash) && reserved["identification"].present?
+
+      amounts = Array(reserved["availableAmounts"])
+      amount = amounts.sum { |available| available["amount"].to_d }
+      account_id = "#{RESERVED_ACCOUNT_PREFIX}#{reserved['identification']}"
+      return if reserved["name"].blank? && amount.zero? && !@pluggy_item.pluggy_accounts.exists?(account_id: account_id)
+
+      {
+        "id" => account_id,
+        "name" => reserved["name"].presence || I18n.t("pluggy_items.reserved_balance_name", account: acc["name"]),
+        "type" => "BANK",
+        "subtype" => "RESERVED_BALANCE",
+        "balance" => amount,
+        "currencyCode" => amounts.first&.dig("currencyCode").presence || acc["currencyCode"],
+        "reservedFrom" => acc["id"]
+      }
+    end
+
     def synthetic_investment_account_id
       "synthetic-investment-#{@pluggy_item.id}"
     end
