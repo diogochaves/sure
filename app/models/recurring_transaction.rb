@@ -36,7 +36,10 @@ class RecurringTransaction < ApplicationRecord
                   inactive: "inactive", ended: "ended" }
   enum :bill_type, { bill: "bill", subscription: "subscription", installment: "installment",
                      income: "income", transfer: "transfer", other: "other" }, prefix: :typed
-  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last" }, prefix: :amount
+  # variable: the amount follows something outside the bill (a commission, usage),
+  # so any single payment confirmed for a cycle settles it. Expected reads as the
+  # average paid, and the matcher still only auto-links inside the band.
+  enum :amount_strategy, { fixed: "fixed", average: "average", last: "last", variable: "variable" }, prefix: :amount
   enum :end_mode, { never: "never", on_date: "on_date", after_count: "after_count" }, prefix: :ends
   enum :weekend_adjust, { none: "none", skip: "skip", before: "before", after: "after" }, prefix: :weekend
 
@@ -98,6 +101,7 @@ class RecurringTransaction < ApplicationRecord
   before_save :preserve_detected_name, if: -> { name_changed? && name_was.present? && matcher_hints.to_h["detected_name"].blank? }
   after_commit :pin_amount_on_dates_already_due, on: :update, if: :saved_change_to_amount?
   after_update :record_price_change, if: :saved_change_to_amount?
+  after_update_commit :refresh_settled_cycles, if: :saved_change_to_amount_strategy?
 
   # Form state for the frequency picker and the create-bill dialog;
   # FrequencyPreset and the controller translate these on save. Not persisted.
@@ -1199,7 +1203,32 @@ class RecurringTransaction < ApplicationRecord
     [ learned, Matcher::MAX_LEARNED_TOLERANCE_PCT ].min
   end
 
+
+  # The bill form's "the amount varies" toggle. Turning it off only leaves the
+  # variable strategy; an average or last strategy set elsewhere is kept.
+  def amount_varies
+    amount_variable?
+  end
+
+  def amount_varies=(value)
+    if ActiveModel::Type::Boolean.new.cast(value)
+      self.amount_strategy = "variable"
+    elsif amount_variable?
+      self.amount_strategy = "fixed"
+    end
+  end
+
   private
+    # Whether one payment settles a cycle depends on the strategy, and that rule
+    # only runs when an allocation is written: re-check the cycles that already
+    # hold a confirmed payment, closing or reopening the ones the switch decides.
+    def refresh_settled_cycles
+      recurring_occurrences
+        .where(status: "scheduled").or(recurring_occurrences.where(status: "paid", closed_source: "auto"))
+        .where(id: RecurringAllocation.confirmed.select(:recurring_occurrence_id))
+        .find_each { |occurrence| RecurringTransaction::Allocator.new(occurrence).refresh_close_state! }
+    end
+
     # Issue #1590: a recurring transfer's future occurrences rarely share the
     # seed's name (user free-text, importer wording, the auto-matcher's
     # "Transfer to ..."), so name-based matching returns [] and the Cleaner
