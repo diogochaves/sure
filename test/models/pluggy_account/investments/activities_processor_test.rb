@@ -54,6 +54,16 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal 0, @account.trades.count
   end
 
+  test "a purchase whose money leaves the position is a payout, not a purchase" do
+    coupon = movement("coupon-1", "BUY", date: "2026-01-02", quantity: 2.73, value: 100, amount: 273, net: 273).merge("movementType" => "DEBIT")
+    @container.update!(raw_activities_payload: [ coupon ])
+
+    PluggyAccount::Investments::ActivitiesProcessor.new(@container).process
+
+    assert_equal 0, @account.trades.count
+    assert_equal %w[Interest Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
+  end
+
   test "processing the same movements again changes nothing" do
     @container.update!(raw_activities_payload: [ movement("buy-1", "BUY", date: "2026-01-14", quantity: 10, value: 1.0, amount: 10, net: 10) ])
 

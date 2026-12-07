@@ -74,7 +74,7 @@ class PluggyAccount::Investments::ActivitiesProcessor
       currency = (investment[:currencyCode] || account.currency).to_s.upcase
       entry = { data:, investment:, date:, gross:, net:, currency: }
 
-      case data[:type].to_s.upcase
+      case movement_type(data)
       when "BUY" then import_buy(**entry)
       when *SELL_TYPES then import_sell(**entry)
       when "INTEREST" then import_interest(**entry)
@@ -82,6 +82,16 @@ class PluggyAccount::Investments::ActivitiesProcessor
         Rails.logger.info "PluggyAccount::Investments::ActivitiesProcessor - Not importing #{data[:type]} movement #{data[:id]}"
         false
       end
+    end
+
+    # Pluggy's `movementType` is the cash direction from the holder's side:
+    # CREDIT when money goes into the position, DEBIT when it leaves it. Some
+    # institutions report a bond's coupon as a BUY with a DEBIT movement (Nubank
+    # does for Tesouro Direto, with the whole position as its quantity), and
+    # money leaving the position is no purchase: it is paid out like interest.
+    def movement_type(data)
+      type = data[:type].to_s.upcase
+      type == "BUY" && data[:movementType].to_s.upcase == "DEBIT" ? "INTEREST" : type
     end
 
     def import_buy(data:, investment:, date:, gross:, net:, currency:)
