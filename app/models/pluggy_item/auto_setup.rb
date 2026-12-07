@@ -78,7 +78,11 @@ class PluggyItem::AutoSetup
         name: reserved ? "#{pluggy_item.name} · #{pluggy_account.name}" : pluggy_account.name,
         balance: pluggy_account.balance_for(accountable_name),
         currency: pluggy_account.currency.presence || pluggy_item.family.currency,
-        accountable: reserved ? Depository.new(subtype: "savings") : accountable_name.constantize.new
+        accountable: if accountable_name == "Depository"
+                       Depository.new(subtype: reserved ? "savings" : pluggy_account.suggested_depository_subtype)
+                     else
+                       accountable_name.constantize.new
+                     end
       )
       pluggy_account.ensure_account_provider!(account)
     end

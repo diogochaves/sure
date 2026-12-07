@@ -1,6 +1,20 @@
 require "test_helper"
 
 class PluggyAccountTest < ActiveSupport::TestCase
+  test "a bank account suggests the depository subtype Pluggy names" do
+    pluggy_account = pluggy_items(:one).pluggy_accounts.new(name: "Conta", currency: "BRL")
+
+    { "SAVINGS_ACCOUNT" => "savings", "CHECKING_ACCOUNT" => "checking" }.each do |subtype, expected|
+      pluggy_account.raw_payload = { "type" => "BANK", "subtype" => subtype }
+      assert_equal expected, pluggy_account.suggested_depository_subtype, subtype
+    end
+
+    pluggy_account.raw_payload = { "type" => "CREDIT", "subtype" => "CREDIT_CARD" }
+    assert_nil pluggy_account.suggested_depository_subtype
+    pluggy_account.raw_payload = nil
+    assert_nil pluggy_account.suggested_depository_subtype
+  end
+
   test "upsert_from_pluggy maps fields and links pluggy_item" do
     item = pluggy_items(:one)
     data = {

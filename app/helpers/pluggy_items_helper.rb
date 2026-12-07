@@ -21,7 +21,7 @@ module PluggyItemsHelper
   def pluggy_account_setup_defaults(pluggy_accounts)
     pluggy_accounts.to_h do |pluggy_account|
       account_type = PluggyItem::AutoSetup::ACCOUNTABLE_CLASS_NAMES.fetch(pluggy_account.suggested_setup_account_type, "Depository")
-      [ pluggy_account.id, { account_type: account_type, depository_subtype: account_type == "Depository" ? "checking" : "" } ]
+      [ pluggy_account.id, { account_type: account_type, depository_subtype: account_type == "Depository" ? (pluggy_account.suggested_depository_subtype || "checking") : "" } ]
     end
   end
 end

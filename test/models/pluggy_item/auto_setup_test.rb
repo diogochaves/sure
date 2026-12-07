@@ -49,6 +49,18 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
     assert_predicate @pluggy_item.reload, :has_completed_initial_setup?
   end
 
+  test "a bank account is set up with the subtype Pluggy names" do
+    savings = @pluggy_item.pluggy_accounts.create!(account_id: "poupanca-1", name: "Poupança", currency: "BRL", account_type: "BANK", current_balance: 10,
+                                                   raw_payload: { "type" => "BANK", "subtype" => "SAVINGS_ACCOUNT" })
+    checking = @pluggy_item.pluggy_accounts.create!(account_id: "conta-1", name: "Conta", currency: "BRL", account_type: "BANK", current_balance: 10,
+                                                    raw_payload: { "type" => "BANK", "subtype" => "CHECKING_ACCOUNT" })
+
+    PluggyItem::AutoSetup.new(@pluggy_item).call
+
+    assert_equal "savings", savings.reload.account.accountable.subtype
+    assert_equal "checking", checking.reload.account.accountable.subtype
+  end
+
   test "is idempotent — a second call creates no new accounts" do
     @pluggy_item.pluggy_accounts.create!(account_id: "bank-1", name: "Checking", currency: "USD", account_type: "credit", current_balance: 1_000)
 

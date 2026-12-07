@@ -72,6 +72,15 @@ class PluggyAccount < ProviderAccount
     "depository"
   end
 
+  # The depository subtype Pluggy's own subtype names: "savings" for a
+  # SAVINGS_ACCOUNT, "checking" for a CHECKING_ACCOUNT, nil otherwise.
+  def suggested_depository_subtype
+    case (raw_payload.presence || {})["subtype"].to_s.upcase
+    when "SAVINGS_ACCOUNT" then "savings"
+    when "CHECKING_ACCOUNT" then "checking"
+    end
+  end
+
   # Idempotently create or update AccountProvider link
   # CRITICAL: After creation, reload association to avoid stale nil
   def ensure_account_provider!(linked_account)
