@@ -40,7 +40,7 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal 0, @account.entries.sum(:amount), "the account's cash nets to zero"
   end
 
-  test "interest comes in and goes straight out; tax and transfers are not imported" do
+  test "interest, tax and transfers are not imported" do
     @container.update!(raw_activities_payload: [
       movement("int-1", "INTEREST", date: "2026-07-01", quantity: 0.5, value: 20, amount: 10, net: 10),
       movement("tax-1", "TAX", date: "2026-07-01", amount: 3, net: 3),
@@ -49,21 +49,18 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
 
     result = PluggyAccount::Investments::ActivitiesProcessor.new(@container).process
 
-    assert_equal({ trades: 1, skipped: 2, failed: 0 }, result)
-    assert_equal [ -10, 10 ], cash_entries.map(&:amount)
-    assert_equal %w[Interest Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
-    assert_equal 0, @account.trades.count
-    assert cash_entries.first.transaction.standard?, "interest is income on the investment"
+    assert_equal({ trades: 0, skipped: 3, failed: 0 }, result)
+    assert_empty @account.entries.where(entryable_type: %w[Trade Transaction])
   end
 
-  test "a purchase whose money leaves the position is a payout, not a purchase" do
+  test "a purchase whose money leaves the position is not imported" do
     coupon = movement("coupon-1", "BUY", date: "2026-01-02", quantity: 2.73, value: 100, amount: 273, net: 273).merge("movementType" => "DEBIT")
     @container.update!(raw_activities_payload: [ coupon ])
 
-    PluggyAccount::Investments::ActivitiesProcessor.new(@container).process
+    result = PluggyAccount::Investments::ActivitiesProcessor.new(@container).process
 
-    assert_equal 0, @account.trades.count
-    assert_equal %w[Interest Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
+    assert_equal({ trades: 0, skipped: 1, failed: 0 }, result)
+    assert_empty @account.entries.where(entryable_type: %w[Trade Transaction])
   end
 
   test "a movement keeps the calendar date Pluggy sends, whatever the time zone" do

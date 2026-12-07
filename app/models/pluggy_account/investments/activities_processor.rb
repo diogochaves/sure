@@ -15,10 +15,13 @@
 # any other provider's (an investment contribution, or a transfer).
 #
 # Pluggy's movement types (docs.pluggy.ai, investment transactions): BUY is an
-# application, SELL a withdrawal, AMORTIZATION a partial return of principal,
-# INTEREST an income distribution. `amount` is gross; `netAmount` is what is
-# left after the expenses withheld (income tax, IOF). TAX and TRANSFER are not
-# imported: nothing documents how they change the position.
+# application, SELL a withdrawal, AMORTIZATION a partial return of principal.
+# `amount` is gross; `netAmount` is what is left after the expenses withheld
+# (income tax, IOF). INTEREST is not imported: with no cash in the investment,
+# income is paid to the bank account, which reports it, and Nubank sends a
+# Tesouro coupon's INTEREST with the position's value as its amount, not the
+# coupon's. TAX and TRANSFER are not imported either: nothing documents how
+# they change the position.
 class PluggyAccount::Investments::ActivitiesProcessor
   include PluggyAccount::DataHelpers
   include PluggyAccount::Investments::DataHelpers
@@ -80,7 +83,6 @@ class PluggyAccount::Investments::ActivitiesProcessor
       case movement_type(data)
       when "BUY" then import_buy(**entry)
       when *SELL_TYPES then import_sell(**entry)
-      when "INTEREST" then import_interest(**entry)
       else
         Rails.logger.info "PluggyAccount::Investments::ActivitiesProcessor - Not importing #{data[:type]} movement #{data[:id]}"
         false
@@ -88,13 +90,14 @@ class PluggyAccount::Investments::ActivitiesProcessor
     end
 
     # Pluggy's `movementType` is the cash direction from the holder's side:
-    # CREDIT when money goes into the position, DEBIT when it leaves it. Some
-    # institutions report a bond's coupon as a BUY with a DEBIT movement (Nubank
-    # does for Tesouro Direto, with the whole position as its quantity), and
-    # money leaving the position is no purchase: it is paid out like interest.
+    # CREDIT when money goes into the position, DEBIT when it leaves it. Nubank
+    # reports each Tesouro Direto coupon as a BUY with a DEBIT movement whose
+    # quantity is the whole position and whose amount is the position's value,
+    # not the coupon paid. Money leaving the position is no purchase, and the
+    # payout is not in it, so it is not imported, like INTEREST.
     def movement_type(data)
       type = data[:type].to_s.upcase
-      type == "BUY" && data[:movementType].to_s.upcase == "DEBIT" ? "INTEREST" : type
+      type == "BUY" && data[:movementType].to_s.upcase == "DEBIT" ? "POSITION_DEBIT" : type
     end
 
     def import_buy(data:, investment:, date:, gross:, net:, currency:)
@@ -119,12 +122,6 @@ class PluggyAccount::Investments::ActivitiesProcessor
         external_id: data[:id].to_s, source: SOURCE, security:, quantity: -quantity, price:, amount: -net,
         fee: (fee if fee.positive?), currency:, date:, name: investment_name(investment), activity_label: "Sell"
       )
-      import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:)
-    end
-
-    # Interest is income on the investment, paid straight out to the holder.
-    def import_interest(data:, investment:, date:, gross:, net:, currency:)
-      import_cash(data, :in, amount: -net, label: "Interest", investment:, date:, currency:)
       import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:)
     end
 
