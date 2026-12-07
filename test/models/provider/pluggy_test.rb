@@ -78,6 +78,41 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_equal true, result[:ok]
   end
 
+  test "send_with_auth waits out a 429 for Retry-After seconds and sends the request again" do
+    Provider::Pluggy.stubs(:api_key).returns("key")
+    Provider::Pluggy.expects(:get).twice.returns(
+      stub_pluggy_response(code: 429, body: { code: 429 }, headers: { "retry-after" => "7" }),
+      stub_pluggy_response(code: 200, body: { ok: true })
+    )
+    Provider::Pluggy.expects(:wait_for_rate_limit).with(7).once
+
+    result = Provider::Pluggy.send_with_auth(:get, "/accounts", client_id: "c", client_secret: "s")
+
+    assert_equal true, result[:ok]
+  end
+
+  test "send_with_auth gives up on a 429 after its retries, waiting at most a minute" do
+    Provider::Pluggy.stubs(:api_key).returns("key")
+    Provider::Pluggy.expects(:get).times(Provider::Pluggy::RATE_LIMIT_RETRIES + 1)
+      .returns(stub_pluggy_response(code: 429, body: { code: 429 }, headers: { "retry-after" => "3600" }))
+    Provider::Pluggy.expects(:wait_for_rate_limit).with(60).times(Provider::Pluggy::RATE_LIMIT_RETRIES)
+
+    error = assert_raises(Provider::Pluggy::Error) do
+      Provider::Pluggy.send_with_auth(:get, "/accounts", client_id: "c", client_secret: "s")
+    end
+    assert_equal :rate_limited, error.error_type
+  end
+
+  test "send_with_auth does not repeat a rate-limited write" do
+    Provider::Pluggy.stubs(:api_key).returns("key")
+    Provider::Pluggy.expects(:post).once.returns(stub_pluggy_response(code: 429, body: { code: 429 }))
+    Provider::Pluggy.expects(:wait_for_rate_limit).never
+
+    assert_raises(Provider::Pluggy::Error) do
+      Provider::Pluggy.send_with_auth(:post, "/connect_token", client_id: "c", client_secret: "s", body: "{}")
+    end
+  end
+
   # Task 3: connect_token + item lifecycle. Stubs return indifferent-access
   # hashes to mirror the real `parsed` contract (see pre-flight note in
   # .superpowers/sdd/progress.md); the get_item test asserts a symbol key.

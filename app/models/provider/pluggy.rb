@@ -27,15 +27,21 @@ class Provider::Pluggy
   # deduped via `seen_cursors` in get_account_transactions so a degenerate
   # response can't accumulate results into memory indefinitely.
   MAX_TRANSACTION_PAGES = 200
+  # Pluggy limits each endpoint per minute and answers 429 with a Retry-After
+  # of 60 seconds (docs.pluggy.ai, rate limits). A rate-limited read waits
+  # that long and is sent again, at most this many times.
+  RATE_LIMIT_RETRIES = 2
+  MAX_RATE_LIMIT_WAIT = 60
 
   default_options.merge!({ timeout: 120 }.merge(httparty_ssl_options))
 
   class Error < StandardError
-    attr_reader :error_type
+    attr_reader :error_type, :retry_after
 
-    def initialize(message, error_type = :unknown)
+    def initialize(message, error_type = :unknown, retry_after: nil)
       super(message)
       @error_type = error_type
+      @retry_after = retry_after
     end
   end
   class ConfigurationError < Error; end
@@ -84,12 +90,33 @@ class Provider::Pluggy
       end
     end
 
-    # Single seam for authenticated requests; refreshes the cached key once on 401.
+    # Single seam for authenticated requests; refreshes the cached key once on
+    # 401, and waits out a 429 before sending a read again. Writes are not
+    # repeated.
     def send_with_auth(method, path, client_id:, client_secret:, query: nil, body: nil)
+      attempts = 0
+      begin
+        perform_with_fresh_key(method, path, client_id:, client_secret:, query:, body:)
+      rescue Error => e
+        raise unless e.error_type == :rate_limited && method == :get && attempts < RATE_LIMIT_RETRIES
+
+        attempts += 1
+        wait = e.retry_after.to_i.clamp(1, MAX_RATE_LIMIT_WAIT)
+        Rails.logger.warn("Pluggy rate-limited #{method.upcase} #{path}; retrying in #{wait}s (#{attempts}/#{RATE_LIMIT_RETRIES})")
+        wait_for_rate_limit(wait)
+        retry
+      end
+    end
+
+    def perform_with_fresh_key(method, path, client_id:, client_secret:, query:, body:)
       perform(method, path, client_id:, client_secret:, force: false, query:, body:)
     rescue AuthenticationError => e
       raise e unless e.error_type == :unauthorized
       perform(method, path, client_id:, client_secret:, force: true, query:, body:)
+    end
+
+    def wait_for_rate_limit(seconds)
+      sleep(seconds)
     end
 
     def perform(method, path, client_id:, client_secret:, force:, query:, body:)
@@ -109,7 +136,7 @@ class Provider::Pluggy
       when 401 then raise AuthenticationError.new("Invalid credentials", :unauthorized)
       when 403 then raise AuthenticationError.new("Access forbidden", :access_forbidden)
       when 404 then raise Error.new("Not found: #{resp.body}", :not_found)
-      when 429 then raise Error.new("Rate limited", :rate_limited)
+      when 429 then raise Error.new("Rate limited", :rate_limited, retry_after: resp.headers&.[]("retry-after").presence || MAX_RATE_LIMIT_WAIT)
       else raise Error.new("Pluggy request failed (#{resp.code}): #{resp.body}", :fetch_failed)
       end
     end
