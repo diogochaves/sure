@@ -353,6 +353,9 @@ class RecurringTransaction
         confirmed = occurrence.allocations.confirmed.to_a
         return false if confirmed.empty?
 
+        # The amount varies: the payment confirmed for this cycle is the bill.
+        return true if occurrence.recurring_transaction.amount_variable?
+
         # Identified by the series' bank reference: that is the cycle's payment
         # whatever it amounted to, under- or overpaid.
         return true if confirmed.any? { |allocation| allocation.match_signals.to_h["reference"].present? }
@@ -441,6 +444,8 @@ class RecurringTransaction
       end
 
       def within_settlement_band?(entry_total)
+        return true if occurrence.recurring_transaction.amount_variable?
+
         expected = occurrence.resolved_expected_amount
         return false unless expected.positive?
 
@@ -512,7 +517,7 @@ class RecurringTransaction
         end
 
         expected = occurrence.resolved_expected_amount
-        if expected.positive? && occurrence.allocations.confirmed.count == 1 && close_worthy?
+        if expected.positive? && !series.amount_variable? && occurrence.allocations.confirmed.count == 1 && close_worthy?
           deviation_pct = (entry.amount.abs - expected).abs / expected * 100
           current = BigDecimal(hints["learned_tolerance_pct"].to_s, exception: false)
           current = BigDecimal("0") unless current&.finite?
