@@ -67,7 +67,7 @@ Doesn't, or only partly:
 - **Fixed-income values between two prices are estimates**, at a constant daily rate. They are close to the bank's figure, not equal to it.
 - **Some redemptions can't be matched as transfers.** When a bank pays several redemptions in one credit (Nubank does), the investment side has one withdrawal per investment, so no 1:1 match exists. Those withdrawals stay out of spending.
 - **Investment movements can be incomplete.** Itaú, for example, reports fewer investment movements than the "Aplicação" entries on its checking account. The investment's balance still follows Pluggy's positions.
-- **Meu Pluggy doesn't say which bank a connection is**, so Sure can't name the connection or its accounts after the bank, as it does for Pluggy Connect.
+- **Meu Pluggy doesn't tell Sure which bank a connection is**: its API reports Meu Pluggy itself as the institution. Sure can't name the connection after the bank on its own, as it does for Pluggy Connect; type the bank's name in the connection's **Connection name** field.
 - **Accounts without a name in Pluggy can't be linked.** Set a name on Pluggy's side and sync again.
 - **No webhooks**: changes reach Sure on its next sync, not as they happen.
 
