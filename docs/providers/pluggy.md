@@ -1,82 +1,66 @@
 # Connecting Your Bank with Pluggy
 
-[Pluggy](https://pluggy.ai) is a banking and investment aggregator for Latin America. Connect it to Sure to automatically sync your **transactions**, **balances**, and **investment holdings**.
+[Pluggy](https://pluggy.ai) is a banking and investment aggregator for Brazil, built on Open Finance. Connect it to Sure to sync your **accounts**, **transactions**, **credit cards** and **investments**.
 
 > [!NOTE]
-> Pluggy focuses on Latin-American institutions (Brazil in particular). For banks outside LatAm, see [Plaid](plaid.md) instead.
+> Pluggy covers Brazilian institutions. For banks elsewhere, see [Plaid](plaid.md) and the other providers.
 
 > [!IMPORTANT]
-> Setting up and linking data providers is an **admin** action. If you're not an admin, ask your Sure administrator to configure Pluggy first.
+> Setting up a data provider is an **admin** action. If you're not an admin, ask your Sure administrator to configure Pluggy.
 
-## 1. Get your Pluggy credentials
+> [!WARNING]
+> The steps on Pluggy's side below were last checked on **7 December 2026**, against Pluggy's documentation. Pluggy may have changed its dashboard, plans or connectors since. If a step no longer matches, follow Pluggy's own instructions and tell us so we can update this page.
 
-1. Open the [Pluggy](https://pluggy.ai) to sign in and connect your bank.
-2. Go to the [application section](https://dashboard.pluggy.ai/applications) and copy your **Client** (`client_id`) and **Client Secret** (`client_secret`).
+Each bank is **its own connection** in Sure. Connections from the same Pluggy application share its client ID and secret, and when you add a second bank you can copy them from one of your own connections.
 
-## 2. Configure Pluggy in Settings
+## Option A: Meu Pluggy (free, for personal use)
 
-1. In Sure, open **Settings → Providers**.
-2. Scroll to the **Pluggy** panel.
-3. Paste your **Client** and **Client Secret** into the credential fields.
-4. Click **Save Configuration**.
+[Meu Pluggy](https://meu.pluggy.ai) lets you share your own banks' data with a Pluggy application of your own, for free.
 
-A status dot in the panel tracks progress:
+1. **Connect your banks in Meu Pluggy.** Sign in at [meu.pluggy.ai](https://meu.pluggy.ai) and connect each bank through Open Finance.
+2. **Create an application.** In the [Pluggy dashboard](https://dashboard.pluggy.ai), add the **MeuPluggy** connector to your application and create a development application. Copy its **client ID** and **client secret**. New applications start with sandbox connectors only; MeuPluggy is what reaches your real banks.
+3. **Authorize MeuPluggy for each bank** in the application's demo (Pluggy Connect inside the dashboard). Each authorization creates one **Item**, one per bank.
+4. **Copy each Item ID** from the dashboard.
+5. In Sure, open **Settings → Bank sync → Pluggy** and add a connection per bank: its client ID and secret (or "Same as" one of your connections) and its **Item ID**. Sure checks the Item ID with Pluggy before saving it.
 
-- ⚪ **Not configured** — no credentials yet
-- 🟡 **Credentials saved. Finish bank connection in Pluggy Connect** — credentials stored, bank not yet linked
-- 🟢 **Connected and ready to sync** — bank linked, ready to import accounts
+When a bank's consent is renewed in Meu Pluggy, it may come back under a new Item ID: paste it into that connection's **Item ID** field.
 
-Credentials are stored **encrypted** on your Sure instance; only an admin can update them.
+## Option B: Pluggy Connect (commercial Pluggy plan)
 
-## 3. Connect your bank (Pluggy Connect)
+With a commercial plan, you can connect a bank without copying Item IDs:
 
-1. In the Pluggy panel, after saving credentials, a **Connect via Pluggy Widget** box appears. Click **Open Pluggy Connect**.
-2. A new window opens — authenticate with your bank through Pluggy and choose the accounts you want to share.
-3. When the widget completes, open the **Accounts** tab. Newly imported accounts appear with a **Set Up New Accounts** prompt.
+1. In **Settings → Bank sync → Pluggy**, enter your client ID and secret.
+2. Click **Open Pluggy Connect**, choose your bank and log in. The connection is created when the widget finishes.
 
-> [!NOTE]
-> If **Open Pluggy Connect** doesn't appear, or a sync keeps failing, restart the item on your Pluggy dashboard (delete and reconnect it), then try again.
+When such a connection's login fails or its consent expires, open it in **Settings → Bank sync → Pluggy** and click **Reconnect**: you log in again through Pluggy Connect on the same connection, and it syncs. Deleting a Pluggy Connect connection also deletes its item at Pluggy, which wipes the stored bank login and revokes the consent. Meu Pluggy items are never deleted at Pluggy.
 
-## 4. Set up your imported accounts
+## After the first sync
 
-Imported Pluggy accounts need an account type before they're added to Sure.
+- **Accounts are created automatically** on a connection's first sync, with their type detected from Pluggy's: checking accounts, credit cards, loans and an **Investments** account for the bank's investments. Accounts Pluggy reports later wait for **Set Up New Accounts** on the connection's card, where you choose their type or skip them.
+- **Money a bank sets aside** (a Mercado Pago "Cofrinho", for example) is reported by Pluggy apart from the account's balance. Sure creates a savings account for it, named after the connection, on any sync.
+- **Transactions** are read in full on the first sync, then from 60 days before the last sync, so card purchases that stay pending until their bill closes are updated. A card purchase already on a bill counts as posted. Pending transactions follow the instance's "include pending transactions" setting (`PLUGGY_INCLUDE_PENDING=0` or `1` overrides it).
+- **Foreign card purchases** are booked in the card's currency, at the amount the bill charges, with the original amount kept on the transaction.
+- **Investments** import their current positions on every sync, and their purchases and redemptions as trades. Fixed income (CDBs, Tesouro Direto, LCIs…) has no market price, so between two prices Pluggy gives, Sure estimates its value at a constant daily rate. Listed assets (stocks, FIIs, ETFs, BDRs) take market prices from B3.
+- **Investment cash**: Pluggy investments hold no cash, so each purchase comes with a contribution into the investment account and each redemption with a withdrawal out of it. Sure suggests matching them with your bank account's side as transfers; nothing changes until you confirm a suggestion. Whether contributions count as spending is the **Count investing as spending** preference.
+- **Interest and coupons** are not imported on the investment: they are paid into your bank account, which reports them.
+- **Accounts Pluggy stops listing** are removed if nothing is linked to them; a linked one keeps its history.
 
-1. Click **Set Up New Accounts** on the connection.
-2. For each account, an **Account Type** is detected automatically — adjust it if needed:
+## When a connection needs attention
 
-   | Account type | Example subtypes |
-   | --- | --- |
-   | Checking or Savings Account | Checking, Savings, HSA, Certificate of Deposit, Money Market |
-   | Credit Card | _(none)_ |
-   | Loan or Mortgage | Mortgage, Student Loan, Auto Loan, Other Loan |
-   | Investment Account | _(none)_ |
-   | Other Asset | _(none)_ |
+A connection's card shows **Needs attention** when Pluggy can no longer update the bank: its login failed, it waits for an MFA code, the authorization was revoked or the consent expired. Pluggy keeps serving the data it read last, so balances stay but stop updating. Renew the consent in Meu Pluggy (Option A) or use **Reconnect** (Option B), then sync.
 
-   You can also **Skip this account** to leave it un-imported.
-3. Set the **Historical Data Range** to choose how far back Sure syncs transactions.
-4. Click **Create Accounts**.
+Pluggy limits requests per minute. A sync that hits the limit waits the time Pluggy asks for (up to a minute) and tries again.
 
-> [!NOTE]
-> Pluggy accounts that have **no name configured in Pluggy** can't be imported. If one shows "Cannot import — please configure account name in Pluggy," open the Pluggy dashboard, set a name for the account, and sync again.
+## Configuration
 
-## 5. After setup
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PLUGGY_API_BASE_URL` | `https://api.pluggy.ai` | Pluggy's API. |
+| `PLUGGY_INCLUDE_PENDING` | _(the instance setting)_ | `0` leaves pending transactions out, `1` imports them. |
+| `PLUGGY_INCLUDE_SANDBOX` | on in development and test | `1` lists Pluggy's sandbox banks in Pluggy Connect. |
+| `PLUGGY_REDIRECT_URL` | `sureapp://oauth/callback` | Where Pluggy Connect returns after a bank's OAuth login. |
 
-- **Transactions and balances sync automatically** for linked accounts going forward.
-- **Investment accounts** import holdings; Sure calculates the balance from them.
-- **Pending transactions** are fetched by default and shown with a "Pending" badge.
-
-### Managing a Pluggy connection
-
-From an account's menu (⋮):
-
-- **Edit** — rename the account or adjust details. Your custom name persists across syncs; Pluggy only updates the underlying connection, never your Sure account's display name.
-- **Change Pluggy account** — relink to a different Pluggy account (for example, a replaced card).
-- **Unlink provider** — convert the account to a manual account. Existing transactions and balances are kept.
-
-From **Settings → Providers → Pluggy**:
-
-- **Update Configuration** to change your `client_id` / `client_secret`.
-- Re-open **Pluggy Connect** to reconnect when a connection needs re-authentication.
+Sure does not receive Pluggy's webhooks: connections sync on Sure's schedule, or when you click **Sync**.
 
 ---
 
