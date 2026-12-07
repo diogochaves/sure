@@ -43,6 +43,8 @@ class PluggyItem < ProviderItem
   has_one_attached :logo, dependent: :purge_later
 
   has_many :pluggy_accounts, dependent: :destroy
+
+  before_destroy :delete_upstream_item
   has_many :accounts, through: :pluggy_accounts
 
   scope :active, -> { where(scheduled_for_deletion: false) }
@@ -267,4 +269,29 @@ class PluggyItem < ProviderItem
   def redirect_url
     ENV["PLUGGY_REDIRECT_URL"].presence || "sureapp://oauth/callback"
   end
+
+  private
+    # Deleting a connection the widget created also deletes its item at
+    # Pluggy, which wipes the stored bank login and revokes its consent. A Meu
+    # Pluggy item belongs to the user's Meu Pluggy account and is left alone,
+    # as is an item whose connector was never read. A failure is logged and
+    # does not keep the connection.
+    def delete_upstream_item
+      return unless reconnectable? && credentials_configured? && pluggy_item_id.present?
+
+      pluggy_provider.delete_item
+    rescue ::Provider::Pluggy::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
+      return if e.is_a?(::Provider::Pluggy::Error) && e.error_type == :not_found
+
+      Rails.logger.warn("PluggyItem #{id} - could not delete item at Pluggy: #{e.class} (#{e.try(:error_type)})")
+      DebugLogEntry.capture(
+        category: "provider_sync_error",
+        level: "warn",
+        message: "Could not delete Pluggy item for deleted connection #{id}",
+        source: self.class.name,
+        provider_key: "pluggy",
+        family: family,
+        metadata: { pluggy_item_id: id, error_class: e.class.name, error_type: e.try(:error_type) }
+      )
+    end
 end

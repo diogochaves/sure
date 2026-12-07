@@ -20,6 +20,35 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert item.reconnectable?
   end
 
+  test "destroying a connection the widget created deletes its item at Pluggy" do
+    item = pluggy_items(:one)
+    item.update!(raw_institution_payload: { "id" => 201, "name" => "Itaú" })
+    Provider::Pluggy.expects(:delete_item).with(item_id: "item-1", client_id: "test_client", client_secret: "test_secret").returns(true)
+
+    item.destroy!
+  end
+
+  test "destroying a Meu Pluggy connection, or one never imported, leaves its item at Pluggy" do
+    Provider::Pluggy.expects(:delete_item).never
+
+    meu_pluggy = pluggy_items(:one)
+    meu_pluggy.update!(raw_institution_payload: { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID })
+    meu_pluggy.destroy!
+
+    PluggyItem.create!(family: families(:dylan_family), name: "Novo", client_id: "c", client_secret: "s", pluggy_item_id: "item-new").destroy!
+  end
+
+  test "a connection is destroyed even when Pluggy cannot delete its item" do
+    item = pluggy_items(:one)
+    item.update!(raw_institution_payload: { "id" => 201 })
+    Provider::Pluggy.expects(:delete_item).raises(Provider::Pluggy::Error.new("boom", :fetch_failed))
+    DebugLogEntry.expects(:capture).with { |attributes| attributes[:provider_key] == "pluggy" && attributes[:level] == "warn" }
+
+    item.destroy!
+
+    assert_not PluggyItem.exists?(item.id)
+  end
+
   test "client_user_id is stable and family-scoped" do
     item = pluggy_items(:one)
     assert_equal "pluggy_#{item.family_id}", item.client_user_id
