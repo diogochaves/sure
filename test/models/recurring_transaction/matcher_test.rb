@@ -446,13 +446,16 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     assert_nil @matcher.explain(occurrence, entry)
   end
 
-  test "explain refuses an amount outside the tolerance band" do
+  test "explain offers an amount outside the tolerance band below the exact tier" do
     series = create_series(name: "CITY WATER", amount: 80, day_offset: 0)
     occurrence = first_occurrence(series)
     entry = create_entry(amount: 400, date: occurrence.due_on, name: "CITY WATER")
 
-    assert_nil @matcher.explain(occurrence, entry),
-      "outside tolerance the score is a flat zero, and zero must not reach a picker"
+    explanation = @matcher.explain(occurrence, entry)
+
+    assert_operator explanation.confidence, :>=, Matcher::HIGH_TIER
+    assert_operator explanation.confidence, :<, Matcher::EXACT_TIER
+    assert_equal 0.0, explanation.signals[:amount]
   end
 
 
@@ -684,12 +687,12 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
       "the third-party note itself is never persisted"
   end
 
-  test "the same variable payment without a reference stays unmatched" do
+  test "the same variable payment without a reference is only suggested" do
     series = create_series(name: "CITY WATER", amount: 80, day_offset: 0)
     create_entry(amount: 130, date: Date.current, name: "CITY WATER", notes: "VN 4711 Abschlag")
 
-    assert_equal 0, @matcher.run!
-    assert_equal 0, series.recurring_occurrences.order(:due_on).first.allocations.count
+    assert_equal 1, @matcher.run!
+    assert series.recurring_occurrences.order(:due_on).first.allocations.sole.allocation_suggested?
   end
 
   test "a reference payment settles its cycle at half the expected figure, showing the real amount paid" do
@@ -731,7 +734,48 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     other_occurrence = other.recurring_occurrences.order(:due_on).first
     create_entry(amount: 60, date: Date.current, name: "POWER CO")
     @matcher.run!
-    assert_equal 0, other_occurrence.reload.allocations.count, "amount outside tolerance never matches without a reference"
+    assert other_occurrence.reload.allocations.sole.allocation_suggested?,
+      "outside tolerance without a reference it is only ever suggested"
+    assert other_occurrence.scheduled?
+  end
+
+  # Commission-based charges (a store platform's monthly bill) vary past any
+  # band, so the bill's own name in its own window is still worth a review.
+  test "a payment of the bill's name off the amount is suggested, never linked" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: 0)
+    occurrence = first_occurrence(series)
+    entry = create_entry(amount: 69.34, date: occurrence.due_on, name: "STORE PLATFORM")
+
+    @matcher.run!
+
+    allocation = occurrence.allocations.sole
+    assert_equal entry.id, allocation.entry_id
+    assert allocation.allocation_suggested?
+    assert_equal 0.0, allocation.match_signals["amount"].to_f
+    assert occurrence.reload.scheduled?
+  end
+
+  test "a payment within tolerance outranks an off-amount one of the same name" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: -7)
+    occurrence = first_occurrence(series)
+    off = create_entry(amount: 69.34, date: occurrence.due_on, name: "STORE PLATFORM")
+    near = create_entry(amount: 150, date: occurrence.due_on + 6, name: "STORE PLATFORM")
+
+    assert_operator @matcher.explain(occurrence, near).confidence, :>, @matcher.explain(occurrence, off).confidence
+
+    @matcher.run!
+
+    assert_equal near.id, occurrence.allocations.sole.entry_id
+  end
+
+  test "an off-amount payment of another name is still no match" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: 0)
+    occurrence = first_occurrence(series)
+    create_entry(amount: 69.34, date: occurrence.due_on, name: "GROCER")
+
+    @matcher.run!
+
+    assert_empty occurrence.allocations
   end
 
   test "a reference match with an off amount is only a suggestion for a pending charge" do

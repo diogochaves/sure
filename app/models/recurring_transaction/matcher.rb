@@ -50,6 +50,11 @@ class RecurringTransaction
       def reference_matched?
         signals[:reference].present?
       end
+
+      # Outside the amount tolerance with no reference: only ever a suggestion.
+      def off_amount?
+        signals[:amount].to_d.zero? && !reference_matched?
+      end
     end
 
     attr_reader :family
@@ -153,8 +158,8 @@ class RecurringTransaction
       return nil unless within_window?(occurrence, entry) || matched_reference(series, entry)
 
       confidence, signals = score(occurrence, series, entry)
-      # A flat zero from `score` means the amount fell outside tolerance, and
-      # that zero is the real gate: anything past the hard filters scores 0.65+.
+      # A flat zero from `score` means another bill's reference claims the
+      # entry; anything past the hard filters scores at least HIGH_TIER.
       return nil unless confidence.positive?
 
       Explanation.new(confidence: [ confidence, 1 ].min, signals: signals)
@@ -344,11 +349,13 @@ class RecurringTransaction
         # bill's own note on a second payment in one cycle makes it an extra
         # payment, not a rival. The id tiebreak only makes equally confident
         # candidates resolve deterministically, since sort_by is not stable.
+        # Off-amount candidates go last and never hold a split child back: a
+        # parent that only fits off the amount must not take a bill its parts pay.
         pruned = prune_to_nearest_per_series(candidates)
-        candidate_entry_ids = pruned.to_set { |candidate| candidate.entry.id }
+        candidate_entry_ids = pruned.reject(&:off_amount?).to_set { |candidate| candidate.entry.id }
         ordered = pruned.sort_by do |candidate|
           parent_competes = candidate_entry_ids.include?(candidate.entry.parent_entry_id)
-          [ parent_competes ? 1 : 0, candidate.reference_matched? ? 0 : 1, -candidate.confidence, candidate.occurrence.id, candidate.entry.id ]
+          [ candidate.off_amount? ? 1 : 0, parent_competes ? 1 : 0, candidate.reference_matched? ? 0 : 1, -candidate.confidence, candidate.occurrence.id, candidate.entry.id ]
         end
 
         ordered.each do |candidate|
@@ -808,18 +815,20 @@ class RecurringTransaction
         # name or merchant give no signal.
         signals[identity_key] = identity_weight unless reference_only
 
-        signals[:amount] = amount_score(series, expected, entry.amount.abs)
-        if signals[:amount].nil?
-          # Outside tolerance kills a candidate, unless the reference vouches
-          # for it: then the amount is only a fact about this payment (shown as
-          # "off by"), worth no points.
-          return [ BigDecimal("0"), signals ] unless reference
-
-          signals[:amount] = 0.0
-        end
+        # Outside tolerance the amount is only a fact about this payment (shown
+        # as "off by"), worth no points.
+        amount_score = amount_score(series, expected, entry.amount.abs)
+        signals[:amount] = amount_score || 0.0
 
         signals[:date] = date_score(occurrence, entry.date)
         signals[:account] = 0.10 if entry.account_id == series.account_id || series.account_id.nil?
+
+        # Off the amount and with no reference vouching for it, a payment with
+        # the bill's identity inside its date window is still suggested, never
+        # linked: commissions and usage-based charges vary past any band. It
+        # scores just above the high tier, nearer the due date higher, so a
+        # payment within tolerance always outranks it.
+        return [ (HIGH_TIER + signals[:date].to_d / 10).round(4), signals ] if amount_score.nil? && reference.nil?
 
         total = signals.values.sum.to_d
         if reference
@@ -888,7 +897,7 @@ class RecurringTransaction
       end
 
       # Exact amount scores 0.30; within tolerance decays 0.25 -> 0.15 with
-      # distance from expected; outside tolerance kills the candidate.
+      # distance from expected; outside tolerance it is nil (see score).
       def amount_score(series, expected, actual)
         return 0.30 if (actual - expected).abs < BigDecimal("0.01")
 
