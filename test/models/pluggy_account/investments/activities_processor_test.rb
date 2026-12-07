@@ -34,8 +34,9 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal 20, sell.trade.fee, "the income tax and IOF withheld are the trade's fee"
 
     assert_equal [ -1000, 1080 ], cash_entries.map(&:amount)
-    assert_equal %w[Transfer Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
-    assert cash_entries.all? { |entry| entry.transaction.funds_movement? }, "cash entries stay out of budgets"
+    assert_equal %w[Contribution Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
+    assert_equal %w[investment_contribution standard], cash_entries.map { |entry| entry.transaction.kind },
+                 "classified like any provider's deposit and withdrawal until paired with the bank account's side"
     assert_equal 0, @account.entries.sum(:amount), "the account's cash nets to zero"
   end
 
@@ -52,6 +53,7 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal [ -10, 10 ], cash_entries.map(&:amount)
     assert_equal %w[Interest Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
     assert_equal 0, @account.trades.count
+    assert cash_entries.first.transaction.standard?, "interest is income on the investment"
   end
 
   test "a purchase whose money leaves the position is a payout, not a purchase" do
@@ -83,18 +85,24 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     end
   end
 
-  test "automatic matching leaves a connection's bank account and its investments unpaired" do
+  test "automatic matching pairs a purchase with the bank account's side, like any provider's deposit" do
     checking = @family.accounts.create!(name: "Nubank · Conta", balance: 0, currency: "BRL", accountable: Depository.new)
     bank_account = @pluggy_item.pluggy_accounts.create!(account_id: "acc-bank", name: "Conta", account_type: "BANK", currency: "BRL")
     AccountProvider.create!(account: checking, provider: bank_account)
-    checking.entries.create!(name: "Aplicação em CDB", date: Date.new(2026, 1, 14), amount: 1000, currency: "BRL",
-                             entryable: Transaction.new(kind: "funds_movement"))
+    application = checking.entries.create!(name: "Aplicação em CDB", date: Date.new(2026, 1, 14), amount: 1000, currency: "BRL",
+                                           entryable: Transaction.new(kind: "funds_movement"))
     @container.update!(raw_activities_payload: [ movement("buy-1", "BUY", date: "2026-01-14", quantity: 1000, value: 1.0, amount: 1000, net: 1000) ])
     PluggyAccount::Investments::ActivitiesProcessor.new(@container).process
 
-    assert_no_difference "Transfer.count" do
+    assert_difference "Transfer.count", 1 do
       @family.auto_match_transfers!
     end
+    transfer = Transfer.order(:created_at).last
+    assert transfer.pending?, "a suggestion, as for any provider"
+    assert_equal "funds_movement", application.transaction.reload.kind, "nothing moves until it is confirmed"
+
+    transfer.confirm!
+    assert_equal "investment_contribution", application.transaction.reload.kind
   end
 
   private

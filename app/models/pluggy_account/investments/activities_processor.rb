@@ -4,12 +4,15 @@
 # each tagged with its investment's "investmentId") as trades on the
 # investment's security.
 #
-# Pluggy investments hold no cash: a purchase is paid from, and a redemption
-# paid to, an account elsewhere (usually the bank's checking account, which
-# reports its side of the movement itself). So every trade comes with the cash
-# entries that bring the money in and take it out, keeping the account's cash
-# at zero on every date instead of showing money that sat there before a
-# purchase. Those cash entries are funds movements, outside budgets.
+# A brokerage reports its own cash ledger (deposits, withdrawals, income),
+# which other providers import as is. Pluggy investments hold no cash: a
+# purchase is paid from, and a redemption paid to, an account elsewhere,
+# usually the bank's checking account. So every trade comes with the cash
+# entries a brokerage would have reported, labelled the same way: a
+# Contribution brings a purchase's money in, a Withdrawal takes a
+# redemption's out. The account's cash stays at zero on every date, and Sure
+# classifies and pairs those entries with the checking account's side like
+# any other provider's (an investment contribution, or a transfer).
 #
 # Pluggy's movement types (docs.pluggy.ai, investment transactions): BUY is an
 # application, SELL a withdrawal, AMORTIZATION a partial return of principal,
@@ -98,9 +101,7 @@ class PluggyAccount::Investments::ActivitiesProcessor
       security, quantity, price = trade_terms(data, investment, gross)
       return false unless security
 
-      # "Transfer", not "Contribution": the import adapter turns a contribution
-      # into an investment contribution, which a family may count as spending.
-      import_cash(data, :in, amount: -gross, label: "Transfer", investment:, date:, currency:)
+      import_cash(data, :in, amount: -gross, label: "Contribution", investment:, date:, currency:)
       import_adapter.import_trade(
         external_id: data[:id].to_s, source: SOURCE, security:, quantity:, price:, amount: gross,
         currency:, date:, name: investment_name(investment), activity_label: "Buy"
@@ -121,7 +122,7 @@ class PluggyAccount::Investments::ActivitiesProcessor
       import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:)
     end
 
-    # Interest is paid out to the holder, so it comes in and goes straight out.
+    # Interest is income on the investment, paid straight out to the holder.
     def import_interest(data:, investment:, date:, gross:, net:, currency:)
       import_cash(data, :in, amount: -net, label: "Interest", investment:, date:, currency:)
       import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:)
@@ -130,7 +131,7 @@ class PluggyAccount::Investments::ActivitiesProcessor
     def import_cash(data, direction, amount:, label:, investment:, date:, currency:)
       import_adapter.import_transaction(
         external_id: "#{data[:id]}:#{direction}", source: SOURCE, amount:, currency:, date:,
-        name: investment_name(investment), kind: "funds_movement", investment_activity_label: label
+        name: investment_name(investment), investment_activity_label: label
       )
     end
 

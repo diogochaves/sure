@@ -15,31 +15,6 @@ class Provider::PluggyAdapter < Provider::Base
                       }
 
   # Define which account types this provider supports
-  # A connection's investment account and its other accounts both report a
-  # purchase or redemption: the bank account its own side, the investment's
-  # cash entries the other. Pairing them would turn every application into an
-  # investment contribution, so automatic matching leaves such pairs alone,
-  # as they were before investment movements were imported.
-  def self.auto_match_exclusion_sql(inflow_accounts_alias, outflow_accounts_alias)
-    <<~SQL.squish
-      EXISTS (
-        SELECT 1
-        FROM account_providers inflow_pluggy_links
-        JOIN pluggy_accounts inflow_pluggy_accounts ON inflow_pluggy_accounts.id = inflow_pluggy_links.provider_id
-        JOIN account_providers outflow_pluggy_links ON (
-          outflow_pluggy_links.account_id = #{outflow_accounts_alias}.id AND
-          outflow_pluggy_links.provider_type = 'PluggyAccount'
-        )
-        JOIN pluggy_accounts outflow_pluggy_accounts ON outflow_pluggy_accounts.id = outflow_pluggy_links.provider_id
-        WHERE
-          inflow_pluggy_links.account_id = #{inflow_accounts_alias}.id AND
-          inflow_pluggy_links.provider_type = 'PluggyAccount' AND
-          outflow_pluggy_accounts.pluggy_item_id = inflow_pluggy_accounts.pluggy_item_id AND
-          'investment' IN (LOWER(inflow_pluggy_accounts.account_type), LOWER(outflow_pluggy_accounts.account_type))
-      )
-    SQL
-  end
-
   def self.supported_account_types
     # Banking providers typically support these account types
     %w[Depository CreditCard Loan Investment]
