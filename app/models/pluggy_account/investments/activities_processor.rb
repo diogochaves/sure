@@ -122,13 +122,17 @@ class PluggyAccount::Investments::ActivitiesProcessor
         external_id: data[:id].to_s, source: SOURCE, security:, quantity: -quantity, price:, amount: -net,
         fee: (fee if fee.positive?), currency:, date:, name: investment_name(investment), activity_label: "Sell"
       )
-      import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:)
+      # A brokerage withdrawal no transfer explains counts as spending. A
+      # Pluggy investment's redemption always goes to an account, never to
+      # spending, so until it is paired it is a funds movement: a bank may pay
+      # several redemptions in one credit, which no pair can match.
+      import_cash(data, :out, amount: net, label: "Withdrawal", investment:, date:, currency:, kind: "funds_movement")
     end
 
-    def import_cash(data, direction, amount:, label:, investment:, date:, currency:)
+    def import_cash(data, direction, amount:, label:, investment:, date:, currency:, kind: nil)
       import_adapter.import_transaction(
         external_id: "#{data[:id]}:#{direction}", source: SOURCE, amount:, currency:, date:,
-        name: investment_name(investment), investment_activity_label: label
+        name: investment_name(investment), investment_activity_label: label, kind:
       )
     end
 

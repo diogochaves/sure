@@ -35,8 +35,8 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
 
     assert_equal [ -1000, 1080 ], cash_entries.map(&:amount)
     assert_equal %w[Contribution Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
-    assert_equal %w[investment_contribution standard], cash_entries.map { |entry| entry.transaction.kind },
-                 "classified like any provider's deposit and withdrawal until paired with the bank account's side"
+    assert_equal %w[investment_contribution funds_movement], cash_entries.map { |entry| entry.transaction.kind },
+                 "a contribution as any provider's; a redemption, which always goes to an account, never as spending"
     assert_equal 0, @account.entries.sum(:amount), "the account's cash nets to zero"
   end
 
