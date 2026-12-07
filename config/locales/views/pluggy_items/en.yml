@@ -92,7 +92,7 @@ en:
       no_accounts_description: This connection has no linked accounts yet.
       no_accounts_title: No accounts
       requires_update: Needs attention
-      requires_update_description: "Pluggy can no longer update this bank: its login failed or its consent expired. Reconnect the bank in Pluggy (for Meu Pluggy, at meu.pluggy.ai), then sync again."
+      requires_update_description: "Pluggy can no longer update this bank: its login failed or its consent expired. Reconnect it in Settings → Bank sync → Pluggy, or for Meu Pluggy renew it at meu.pluggy.ai, then sync again."
       setup_action: Set Up New Accounts
       setup_description: "%{linked} of %{total} accounts linked. Choose account types for your newly imported Pluggy accounts."
       setup_needed: New accounts ready to set up
@@ -139,6 +139,8 @@ en:
       item_id_placeholder: Paste the Item ID from the Pluggy dashboard
       item_id_renewal_help: When the bank's consent is renewed in Meu Pluggy, paste its new Item ID here.
       keep_credential_placeholder: Leave blank to keep the current value
+      reconnect_button: Reconnect
+      reconnect_help: Log in to this bank again through Pluggy Connect when its login fails or its consent expires.
       setup_accounts: Set up accounts
       sync: Sync
       update_connection: Update connection

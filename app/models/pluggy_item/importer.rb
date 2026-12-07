@@ -17,6 +17,7 @@ class PluggyItem::Importer
     item = @pluggy_provider.get_item
     connector = item["connector"] || {}
     @pluggy_item.update!(
+      raw_institution_payload: connector,
       institution_name: connector["name"],
       institution_domain: normalize_institution_domain(connector["website_url"])
     )

@@ -252,6 +252,21 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "pluggy-providers-panel"
   end
 
+  test "only a connection Pluggy Connect created offers to reconnect" do
+    item = pluggy_items(:one)
+    reconnect_button = %(data-action="pluggy#reconnect")
+
+    item.update!(raw_institution_payload: { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID, "name" => "MeuPluggy" })
+    get settings_providers_url
+    assert_not_includes response.body, reconnect_button
+
+    item.update!(raw_institution_payload: { "id" => 201, "name" => "Itaú" })
+    get settings_providers_url
+    assert_includes response.body, reconnect_button
+    assert_includes response.body, %(data-pluggy-reconnect-id-value="#{item.id}")
+    assert_includes response.body, sync_pluggy_item_path(item, source: "panel")
+  end
+
   test "a plain GET of the providers page never asks Pluggy for a connect token" do
     Provider::Pluggy.expects(:connect_token).never
 

@@ -43,16 +43,20 @@ class PluggyItemsController < ProviderItemsController
   end
 
   # A Pluggy Connect token for the widget, from the posted credentials or from
-  # one of the user's own connections.
+  # one of the user's own connections. With "reconnect", the token opens the
+  # widget on that connection's own item, so the user logs in to the bank
+  # again without creating a second item.
   def connect_token
-    source = Current.family.pluggy_items.build(connect_token_params.except(:credentials_from))
-    copy_credentials_from_own_connection(source, from: connect_token_params[:credentials_from])
+    reconnecting = family_items.active.find_by(id: connect_token_params[:reconnect]) if connect_token_params[:reconnect].present?
+    source = reconnecting || family_items.build(connect_token_params.except(:credentials_from, :reconnect))
+    copy_credentials_from_own_connection(source, from: connect_token_params[:credentials_from]) unless reconnecting
     return render json: { error: t(".credentials_required") }, status: :unprocessable_entity unless source.credentials_configured?
 
     token = source.pluggy_provider.connect_token(
       client_user_id: source.client_user_id,
       webhook_url: source.webhook_url,
-      redirect_url: source.redirect_url
+      redirect_url: source.redirect_url,
+      item_id: reconnecting&.pluggy_item_id
     )
     response.headers["Cache-Control"] = "no-store"
     render json: { access_token: token }
@@ -74,7 +78,7 @@ class PluggyItemsController < ProviderItemsController
     end
 
     def connect_token_params
-      params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret, :credentials_from)
+      params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret, :credentials_from, :reconnect)
     end
 
     def copy_credentials_from_own_connection(item, from: params.dig(:pluggy_item, :credentials_from))

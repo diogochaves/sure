@@ -181,6 +181,25 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("pluggy_items.connect_token.failed"), response.parsed_body["error"]
   end
 
+  test "connect_token for a reconnect opens the widget on that connection's own item" do
+    Provider::Pluggy.expects(:connect_token)
+      .with(has_entries(client_id: "own_client", client_secret: "own_secret", item_id: "item-nubank"))
+      .returns("connect-token")
+
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: @own_item.id, client_id: "other", client_secret: "other" } }, as: :json
+
+    assert_response :success
+  end
+
+  test "connect_token will not reconnect another family's connection" do
+    other = PluggyItem.create!(family: families(:empty), name: "Alheio", client_id: "c", client_secret: "s", pluggy_item_id: "item-alheio")
+    Provider::Pluggy.expects(:connect_token).never
+
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: other.id } }, as: :json
+
+    assert_response :unprocessable_entity
+  end
+
   test "a non-admin cannot create a connect token" do
     sign_in users(:family_member)
     Provider::Pluggy.expects(:connect_token).never

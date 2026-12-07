@@ -10,7 +10,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
   test "import fetches item, accounts, transactions, investments and upserts accounts" do
     @provider.expects(:get_item).returns(
-      "connector" => { "name" => "Example Bank", "website_url" => "https://bank.example" }
+      "connector" => { "id" => 201, "name" => "Example Bank", "website_url" => "https://bank.example" }
     )
     @provider.expects(:get_accounts).returns([
       { "id" => "acc-1", "name" => "Conta Corrente", "type" => "checking",
@@ -39,6 +39,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.reload
     assert_equal "Example Bank", @pluggy_item.institution_name
     assert_equal "bank.example", @pluggy_item.institution_domain
+    assert @pluggy_item.reconnectable?, "the connector is kept to tell widget items from Meu Pluggy ones"
   end
 
   test "import flips status to requires_update on AuthenticationError" do

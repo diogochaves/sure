@@ -6,9 +6,17 @@ import { Controller } from "@hotwired/stimulus";
 // credentials typed in, or copied from one of the user's own connections,
 // then puts the Item ID the widget returns into the form and submits it, so
 // the connection is checked and created like one added by Item ID.
+// From an existing connection's form, `reconnect` opens the widget on that
+// connection's own item so the user logs in to the bank again, then syncs it.
 export default class extends Controller {
   static targets = ["itemId", "error"];
-  static values = { tokenUrl: String, errorMessage: String };
+  static values = {
+    tokenUrl: String,
+    errorMessage: String,
+    reconnectId: String,
+    updateItem: String,
+    syncUrl: String,
+  };
 
   disconnect() {
     this._handler?.destroy?.();
@@ -84,19 +92,29 @@ export default class extends Controller {
     });
   }
 
-  async open(event) {
+  open(event) {
+    return this.launch(event, { reconnecting: false });
+  }
+
+  reconnect(event) {
+    return this.launch(event, { reconnecting: true });
+  }
+
+  async launch(event, { reconnecting }) {
     event?.preventDefault();
     this.clearError();
 
     try {
-      const accessToken = await this.fetchConnectToken();
+      const accessToken = await this.fetchConnectToken(reconnecting);
       await this.waitForPluggy();
 
-      this._handler = new PluggyConnect({
+      const options = {
         connectToken: accessToken,
-        onSuccess: this.handleSuccess,
+        onSuccess: reconnecting ? this.handleReconnected : this.handleSuccess,
         onError: this.handleError,
-      });
+      };
+      if (reconnecting) options.updateItem = this.updateItemValue;
+      this._handler = new PluggyConnect(options);
       // init() rejects on an invalid or expired token; awaiting it shows that
       // failure instead of leaving the button silently doing nothing.
       await this._handler.init();
@@ -105,12 +123,16 @@ export default class extends Controller {
     }
   }
 
-  async fetchConnectToken() {
+  async fetchConnectToken(reconnecting) {
     const form = this.element.closest("form");
     const body = new FormData();
-    for (const field of ["client_id", "client_secret", "credentials_from"]) {
-      const input = form?.elements.namedItem(`pluggy_item[${field}]`);
-      if (input?.value) body.append(`pluggy_item[${field}]`, input.value);
+    if (reconnecting) {
+      body.append("pluggy_item[reconnect]", this.reconnectIdValue);
+    } else {
+      for (const field of ["client_id", "client_secret", "credentials_from"]) {
+        const input = form?.elements.namedItem(`pluggy_item[${field}]`);
+        if (input?.value) body.append(`pluggy_item[${field}]`, input.value);
+      }
     }
 
     const response = await fetch(this.tokenUrlValue, {
@@ -136,6 +158,25 @@ export default class extends Controller {
 
     this.itemIdTarget.value = itemId;
     this.element.closest("form")?.requestSubmit();
+  };
+
+  // The item keeps its id, so there is nothing to save: sync it, and show the
+  // panel the server sends back.
+  handleReconnected = async () => {
+    try {
+      const response = await fetch(this.syncUrlValue, {
+        method: "POST",
+        headers: {
+          Accept: "text/vnd.turbo-stream.html",
+          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
+            ?.content,
+        },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      Turbo.renderStreamMessage(await response.text());
+    } catch (error) {
+      this.showError(error);
+    }
   };
 
   handleError = (error) => {

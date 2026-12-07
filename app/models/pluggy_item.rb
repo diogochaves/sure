@@ -221,6 +221,15 @@ class PluggyItem < ProviderItem
     upstream_item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
   end
 
+  # Whether Pluggy Connect can log in to this connection's bank again for the
+  # same item: true for items the widget created. A Meu Pluggy item is renewed
+  # in Meu Pluggy instead, and may come back under a new Item ID. Unknown
+  # until the first import has read the item's connector.
+  def reconnectable?
+    connector_id = raw_institution_payload.is_a?(Hash) ? raw_institution_payload["id"] : nil
+    connector_id.present? && connector_id.to_i != MEU_PLUGGY_CONNECTOR_ID
+  end
+
   # Why this connection's Item ID cannot be used with its credentials, as an
   # error key under pluggy_items.errors, or nil when it can.
   def upstream_item_problem

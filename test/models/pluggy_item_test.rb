@@ -9,6 +9,17 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert item.credentials_configured?
   end
 
+  test "only a connection whose connector is known and not Meu Pluggy can be reconnected" do
+    item = pluggy_items(:one)
+
+    item.raw_institution_payload = nil
+    assert_not item.reconnectable?
+    item.raw_institution_payload = { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID }
+    assert_not item.reconnectable?
+    item.raw_institution_payload = { "id" => 201, "name" => "Itaú" }
+    assert item.reconnectable?
+  end
+
   test "client_user_id is stable and family-scoped" do
     item = pluggy_items(:one)
     assert_equal "pluggy_#{item.family_id}", item.client_user_id
