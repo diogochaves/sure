@@ -17,14 +17,9 @@ class PluggyItem::Importer
   def import
     result = { accounts: 0, transactions: 0, investments: 0, imported: [], errors: [] }
 
-    # Normalize to a bare hostname to match PluggyAdapter#institution_domain.
     item = @pluggy_provider.get_item
     connector = item["connector"] || {}
-    @pluggy_item.update!(
-      raw_institution_payload: connector,
-      institution_name: connector["name"],
-      institution_domain: normalize_institution_domain(connector["website_url"])
-    )
+    @pluggy_item.update!(raw_institution_payload: connector, **institution_attributes(connector))
     @pluggy_item.name_after_institution!
     attention_reason = PluggyItem.attention_reason(item)
 
@@ -259,6 +254,23 @@ class PluggyItem::Importer
       pluggy_account.upsert_pluggy_holdings_snapshot!(investments_data)
       pluggy_account.upsert_pluggy_activities_snapshot!(investment_transactions(investments_data, pluggy_account))
       pluggy_account
+    end
+
+    # The bank behind the connection, from Pluggy's connector. A Meu Pluggy
+    # item's connector is Meu Pluggy itself, not the bank whose data the user
+    # shared, so it names no institution and the connection's own name stands
+    # for the bank. The domain is a bare hostname, as
+    # PluggyAdapter#institution_domain reads it.
+    def institution_attributes(connector)
+      return { institution_name: nil, institution_url: nil, institution_domain: nil, institution_color: nil } if connector["id"].to_i == PluggyItem::MEU_PLUGGY_CONNECTOR_ID
+
+      color = connector["primaryColor"].to_s.delete_prefix("#").presence
+      {
+        institution_name: connector["name"],
+        institution_url: connector["institutionUrl"].presence,
+        institution_domain: normalize_institution_domain(connector["institutionUrl"]),
+        institution_color: color && "##{color}"
+      }
     end
 
     # Bare hostname (e.g. "https://bank.example" → "bank.example"), mirroring

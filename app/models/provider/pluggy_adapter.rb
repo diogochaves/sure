@@ -69,11 +69,13 @@ class Provider::PluggyAdapter < Provider::Base
   end
 
 
+  # An account's own institution metadata, when Pluggy gives any, else its
+  # connection's bank (PluggyItem::Importer#institution_attributes), else
+  # the connection's name.
   def institution_domain
-    metadata = provider_account.institution_metadata
-    return nil unless metadata.present?
+    metadata = provider_account.institution_metadata.presence || {}
 
-    domain = metadata["domain"]
+    domain = metadata["domain"].presence || item&.institution_domain
     url = metadata["url"]
 
     # Derive domain from URL if missing
@@ -89,17 +91,11 @@ class Provider::PluggyAdapter < Provider::Base
   end
 
   def institution_name
-    metadata = provider_account.institution_metadata
-    return nil unless metadata.present?
-
-    metadata["name"] || item&.institution_name
+    (provider_account.institution_metadata.presence || {})["name"].presence || item&.institution_name.presence || item&.name
   end
 
   def institution_url
-    metadata = provider_account.institution_metadata
-    return nil unless metadata.present?
-
-    metadata["url"] || item&.institution_url
+    (provider_account.institution_metadata.presence || {})["url"].presence || item&.institution_url
   end
 
   def institution_color

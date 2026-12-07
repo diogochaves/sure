@@ -16,4 +16,23 @@ class Provider::PluggyAdapterTest < ActiveSupport::TestCase
 
     assert configs.any? { |config| config[:key] == "pluggy" }
   end
+
+  test "an account without institution metadata takes its connection's bank" do
+    item = pluggy_items(:one)
+    item.update!(institution_name: "Itaú", institution_domain: "itau.com.br", institution_url: "https://www.itau.com.br")
+    adapter = Provider::PluggyAdapter.new(pluggy_accounts(:one).tap { |account| account.update!(institution_metadata: {}) })
+
+    assert_equal "Itaú", adapter.institution_name
+    assert_equal "itau.com.br", adapter.institution_domain
+    assert_equal "https://www.itau.com.br", adapter.institution_url
+  end
+
+  test "a Meu Pluggy connection's account takes the connection's name as its bank" do
+    item = pluggy_items(:one)
+    item.update!(name: "Mercado Pago", institution_name: nil, institution_domain: nil)
+    adapter = Provider::PluggyAdapter.new(pluggy_accounts(:one).tap { |account| account.update!(institution_metadata: nil) })
+
+    assert_equal "Mercado Pago", adapter.institution_name
+    assert_nil adapter.institution_domain
+  end
 end

@@ -11,7 +11,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
   test "import fetches item, accounts, transactions, investments and upserts accounts" do
     @provider.expects(:get_item).returns(
-      "connector" => { "id" => 201, "name" => "Example Bank", "website_url" => "https://bank.example" }
+      "connector" => { "id" => 201, "name" => "Example Bank", "institutionUrl" => "https://www.bank.example", "primaryColor" => "EF294B" }
     )
     @provider.expects(:get_accounts).returns([
       { "id" => "acc-1", "name" => "Conta Corrente", "type" => "checking",
@@ -42,6 +42,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.reload
     assert_equal "Example Bank", @pluggy_item.institution_name
     assert_equal "bank.example", @pluggy_item.institution_domain
+    assert_equal "https://www.bank.example", @pluggy_item.institution_url
+    assert_equal "#EF294B", @pluggy_item.institution_color
     assert @pluggy_item.reconnectable?, "the connector is kept to tell widget items from Meu Pluggy ones"
     container = @pluggy_item.pluggy_accounts.find_by(account_id: "synthetic-investment-#{@pluggy_item.id}")
     assert_equal [ [ "itx-1", "inv-1" ] ], container.raw_activities_payload.map { |transaction| transaction.values_at("id", "investmentId") },
@@ -171,6 +173,18 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
 
     assert_equal 0, reserved.reload.current_balance
+  end
+
+  test "a Meu Pluggy connection names no institution: Meu Pluggy is not the bank" do
+    @pluggy_item.update!(institution_name: "MeuPluggy", institution_domain: "meu.pluggy.ai")
+    @provider.expects(:get_item).returns("connector" => { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID, "name" => "MeuPluggy", "institutionUrl" => "https://meu.pluggy.ai" })
+    @provider.expects(:get_accounts).returns([])
+    @provider.expects(:get_investments).returns([])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert_nil @pluggy_item.reload.institution_name
+    assert_nil @pluggy_item.institution_domain
   end
 
   test "a sync with its own window reads every account from the window's start" do
