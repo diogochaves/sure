@@ -268,6 +268,15 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     assert_equal "minimum", result[:bill][:matching][:amount_strategy]
   end
 
+  test "sets an amount that varies every cycle" do
+    series = create_series(name: "Store platform", amount: 143.68)
+
+    result = call_tool(series.id, "amount_strategy" => "variable")
+
+    assert result[:updated], result[:error]
+    assert series.reload.amount_variable?
+  end
+
   test "binds, retunes and unbinds the merchant a bill matches by" do
     series = create_series(name: "Gas", amount: 130)
 
