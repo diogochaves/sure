@@ -66,6 +66,14 @@ class PluggyAccount::Investments::ActivitiesProcessorTest < ActiveSupport::TestC
     assert_equal %w[Interest Withdrawal], cash_entries.map { |entry| entry.transaction.investment_activity_label }
   end
 
+  test "a movement keeps the calendar date Pluggy sends, whatever the time zone" do
+    @container.update!(raw_activities_payload: [ movement("buy-1", "BUY", date: "2026-02-18", quantity: 10, value: 1.0, amount: 10, net: 10) ])
+
+    Time.use_zone("America/Sao_Paulo") { PluggyAccount::Investments::ActivitiesProcessor.new(@container).process }
+
+    assert_equal [ Date.new(2026, 2, 18) ], @account.entries.distinct.pluck(:date)
+  end
+
   test "processing the same movements again changes nothing" do
     @container.update!(raw_activities_payload: [ movement("buy-1", "BUY", date: "2026-01-14", quantity: 10, value: 1.0, amount: 10, net: 10) ])
 
