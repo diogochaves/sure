@@ -19,8 +19,6 @@ class PluggyItem::Importer
 
     item = @pluggy_provider.get_item
     connector = item["connector"] || {}
-    @pluggy_item.update!(raw_institution_payload: connector, **institution_attributes(connector))
-    @pluggy_item.name_after_institution!
     attention_reason = PluggyItem.attention_reason(item)
 
     # Item-scoped fetch (Pluggy investments are item-scoped, not account-scoped).
@@ -29,6 +27,8 @@ class PluggyItem::Importer
 
     # Accounts + per-account banking transactions
     accounts_data = @pluggy_provider.get_accounts
+    @pluggy_item.update!(raw_institution_payload: connector, **institution_attributes(connector, accounts_data))
+    @pluggy_item.name_after_institution!
     @pluggy_item.upsert_pluggy_snapshot!(accounts_data)
     result[:accounts] = accounts_data.size
 
@@ -292,11 +292,15 @@ class PluggyItem::Importer
 
     # The bank behind the connection, from Pluggy's connector. A Meu Pluggy
     # item's connector is Meu Pluggy itself, not the bank whose data the user
-    # shared, so it names no institution and the connection's own name stands
+    # shared, so its bank comes from its accounts' bank code (PluggyItem::Bank);
+    # without one it names no institution and the connection's own name stands
     # for the bank. The domain is a bare hostname, as
     # PluggyAdapter#institution_domain reads it.
-    def institution_attributes(connector)
-      return { institution_name: nil, institution_url: nil, institution_domain: nil, institution_color: nil } if connector["id"].to_i == PluggyItem::MEU_PLUGGY_CONNECTOR_ID
+    def institution_attributes(connector, accounts_data)
+      if connector["id"].to_i == PluggyItem::MEU_PLUGGY_CONNECTOR_ID
+        return PluggyItem::Bank.institution_attributes_for(accounts_data) ||
+          { institution_name: nil, institution_url: nil, institution_domain: nil, institution_color: nil }
+      end
 
       color = connector["primaryColor"].to_s.delete_prefix("#").presence
       {

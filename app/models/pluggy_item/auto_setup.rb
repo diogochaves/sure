@@ -51,7 +51,7 @@ class PluggyItem::AutoSetup
   # Money a connected bank account sets aside (a Mercado Pago "Cofrinho") is
   # savings in an account the user already chose to connect, so it is set up
   # on any sync, not only the first, as a savings account named after its
-  # connection: a Meu Pluggy connection's institution is Meu Pluggy itself.
+  # connection, which names the bank even when Pluggy reports none.
   def set_up_reserved_balances
     set_up(pluggy_item.unlinked_pluggy_accounts.reserved_balances)
   end
