@@ -21,10 +21,10 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
   end
 
   test "creates Accounts with inferred accountable types for unlinked PluggyAccounts" do
-    bank_pa    = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "bank-1",  name: "Checking",  currency: "USD", account_type: "credit",     current_balance: 1_000)
-    loan_pa    = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "loan-1",  name: "Mortgage",  currency: "USD", account_type: "mortgage",   current_balance: 250_000)
-    invest_pa  = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "inv-1",   name: "Brokerage", currency: "USD", account_type: "investment", current_balance: 50_000)
-    unknown_pa = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "unk-1",   name: "Mystery",   currency: "USD", account_type: "whatever",  current_balance: 100)
+    bank_pa    = @pluggy_item.pluggy_accounts.create!(account_id: "bank-1",  name: "Checking",  currency: "USD", account_type: "credit",     current_balance: 1_000)
+    loan_pa    = @pluggy_item.pluggy_accounts.create!(account_id: "loan-1",  name: "Mortgage",  currency: "USD", account_type: "mortgage",   current_balance: 250_000)
+    invest_pa  = @pluggy_item.pluggy_accounts.create!(account_id: "inv-1",   name: "Brokerage", currency: "USD", account_type: "investment", current_balance: 50_000)
+    unknown_pa = @pluggy_item.pluggy_accounts.create!(account_id: "unk-1",   name: "Mystery",   currency: "USD", account_type: "whatever",  current_balance: 100)
 
     assert_difference -> { @pluggy_item.family.accounts.count }, +4 do
       PluggyItem::AutoSetup.new(@pluggy_item).call
@@ -37,11 +37,9 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
     assert_equal "Investment",  invest_pa.reload.account.accountable_type
     assert_equal "Depository",  unknown_pa.reload.account.accountable_type
 
-    # Liabilities (CreditCard/Loan) are stored NEGATIVE on Sure's Account even
-    # though Pluggy reports them as positive balances — auto-setup must mirror
-    # PluggyAccount::Processor#upsert_balance's sign flip so a freshly-created
-    # card/loan isn't booked as a positive asset. Assets stay positive.
-    assert_equal(-1_000,    bank_pa.reload.account.balance)
+    # Auto-setup books the balance PluggyAccount::Processor#upsert_balance
+    # writes on every sync: a card's as reported (what is owed), a loan's negated.
+    assert_equal(1_000,     bank_pa.reload.account.balance)
     assert_equal(-250_000,  loan_pa.reload.account.balance)
     assert_equal(50_000,     invest_pa.reload.account.balance)
     assert_equal(100,        unknown_pa.reload.account.balance)
@@ -52,7 +50,7 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
   end
 
   test "is idempotent — a second call creates no new accounts" do
-    @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "bank-1", name: "Checking", currency: "USD", account_type: "credit", current_balance: 1_000)
+    @pluggy_item.pluggy_accounts.create!(account_id: "bank-1", name: "Checking", currency: "USD", account_type: "credit", current_balance: 1_000)
 
     PluggyItem::AutoSetup.new(@pluggy_item).call
     created = @pluggy_item.family.accounts.count
@@ -65,7 +63,7 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
   end
 
   test "skips already-linked PluggyAccounts" do
-    bank_pa = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "bank-1", name: "Checking", currency: "USD", account_type: "credit", current_balance: 1_000)
+    bank_pa = @pluggy_item.pluggy_accounts.create!(account_id: "bank-1", name: "Checking", currency: "USD", account_type: "credit", current_balance: 1_000)
     existing = @pluggy_item.family.accounts.create!(name: "Existing Checking", balance: 500, currency: "USD", accountable: Depository.new)
     bank_pa.ensure_account_provider!(existing)
 
@@ -77,8 +75,8 @@ class PluggyItem::AutoSetupTest < ActiveSupport::TestCase
   end
 
   test "per-account rescue keeps a bad row from aborting the parent setup" do
-    good_pa = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "good-1", name: "Good", currency: "USD", account_type: "credit", current_balance: 1_000)
-    bad_pa  = @pluggy_item.pluggy_accounts.create!(pluggy_account_id: "bad-1",  name: "Bad",  currency: "USD", account_type: "credit", current_balance: 1_000)
+    good_pa = @pluggy_item.pluggy_accounts.create!(account_id: "good-1", name: "Good", currency: "USD", account_type: "credit", current_balance: 1_000)
+    bad_pa  = @pluggy_item.pluggy_accounts.create!(account_id: "bad-1",  name: "Bad",  currency: "USD", account_type: "credit", current_balance: 1_000)
 
     # Simulate a per-row failure BEFORE account creation (no orphan Account left
     # behind): isolates the rescue question — does the good row still link?

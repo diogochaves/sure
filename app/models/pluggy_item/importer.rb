@@ -1,14 +1,17 @@
 # frozen_string_literal: true
 
 class PluggyItem::Importer
-  def initialize(pluggy_item, pluggy_provider:, sync: nil)
+  # Imports the connection's accounts, transactions and investments into
+  # PluggyAccount snapshots. Linked accounts are processed afterwards by the
+  # syncer, once per sync.
+  def initialize(pluggy_item, pluggy_provider:, sync_start_date: nil)
     @pluggy_item = pluggy_item
     @pluggy_provider = pluggy_provider
-    @sync = sync
+    @sync_start_date = sync_start_date
   end
 
   def import
-    result = { accounts: 0, transactions: 0, investments: 0, processed: [], errors: [] }
+    result = { accounts: 0, transactions: 0, investments: 0, imported: [], errors: [] }
 
     # Normalize to a bare hostname to match PluggyAdapter#institution_domain.
     item = @pluggy_provider.get_item
@@ -55,8 +58,7 @@ class PluggyItem::Importer
           pluggy_account.update!(activities_fetch_pending: true)
         end
 
-        PluggyAccount::Processor.new(pluggy_account).process
-        result[:processed] << pluggy_account.id
+        result[:imported] << pluggy_account.id
       rescue Provider::Pluggy::AuthenticationError
         # Item-wide, not account-scoped: re-raise so the top-level rescue fires once.
         raise
@@ -82,11 +84,11 @@ class PluggyItem::Importer
     # already attached holdings to a real container.
     if investments_data.any? && container_id.blank?
       synthetic = synthesize_investment_account!(investments_data, activities_data)
-      PluggyAccount::Processor.new(synthetic).process
-      result[:processed] << synthetic.id
+      result[:imported] << synthetic.id
     end
 
-    result
+    @pluggy_item.update!(status: :good)
+    result.merge(success: result[:errors].empty?, accounts_failed: result[:errors].size)
   rescue Provider::Pluggy::AuthenticationError => e
     @pluggy_item.update!(status: :requires_update)
     DebugLogEntry.capture(
@@ -114,9 +116,9 @@ class PluggyItem::Importer
       # raw_holdings_payload is encrypted, so the non-empty check runs in Ruby.
       existing = @pluggy_item.pluggy_accounts
         .where(account_type: "investment")
-        .order(:pluggy_account_id)
+        .order(:account_id)
         .find { |account| Array(account.raw_holdings_payload).any? }
-      return existing.pluggy_account_id if existing
+      return existing.account_id if existing
       investment_account_ids.min
     end
 

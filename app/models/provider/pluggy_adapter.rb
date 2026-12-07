@@ -8,8 +8,9 @@ class Provider::PluggyAdapter < Provider::Base
   declares_connection key: "pluggy", name: "Pluggy", panel: true,
                       metadata: { region: "BR", kinds: %w[Bank Investment], maturity: :alpha, logo_text: "Py", logo_color: "#16a34a", domain: "pluggy.ai" },
                       lists: {
-                        settings_page: ->(items) { items.where.not(client_id: [ nil, "" ]).ordered.select(:id, :pluggy_item_id, :client_id, :client_secret, :family_id) },
-                        settings_panel: ->(items) { items.ordered.includes(:syncs, :pluggy_accounts) },
+                        settings_page: %i[active ordered],
+                        # Grouped by the person who connected them, newest first.
+                        settings_panel: ->(items) { items.active.includes(:owner, :syncs, :pluggy_accounts).order(:owner_id, created_at: :desc) },
                         accounts_index: ->(items) { items.ordered.with_attached_logo.includes(:syncs, :pluggy_accounts) }
                       }
 
@@ -53,8 +54,8 @@ class Provider::PluggyAdapter < Provider::Base
     return nil unless family.present?
 
     # Get family-specific credentials
-    pluggy_item = family.pluggy_items.where.not(client_id: nil).first
-    return nil unless pluggy_item&.credentials_configured?
+    pluggy_item = family.pluggy_items.active.with_credentials.ordered.first
+    return nil unless pluggy_item
 
     PluggyItem::Provider.new(pluggy_item)
   end

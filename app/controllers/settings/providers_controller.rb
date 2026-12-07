@@ -122,43 +122,6 @@ class Settings::ProvidersController < ApplicationController
       @panel_partial = panel[:partial]
       @panel_title   = panel[:title]
       load_provider_items(provider_key)
-
-      # Mint the Pluggy token only on POST; item_id selects CREATE or UPDATE mode.
-      if provider_key == "pluggy" && params[:pluggy_credential_id].present?
-        # The panel's per-account "Connect" link: a CREATE-mode token for that
-        # Pluggy account, whose widget result is saved under it.
-        @connect_credential = Current.family.pluggy_credentials.find(params[:pluggy_credential_id])
-        if request.post?
-          begin
-            @connect_token = @connect_credential.connect_token
-          rescue Provider::Pluggy::Error => e
-            Rails.logger.error "Failed to mint Pluggy connect token: #{e.class} - #{e.message}"
-            @error_message = e.message
-          end
-        end
-      elsif provider_key == "pluggy"
-        @connect_item = PluggyItem.preferred_for_connect(Current.family)
-        if @connect_item&.credentials_configured? && request.post?
-          begin
-            @connect_token = @connect_item.pluggy_provider.connect_token(
-              client_user_id: @connect_item.client_user_id,
-              webhook_url: @connect_item.webhook_url,
-              redirect_url: @connect_item.redirect_url,
-              item_id: @connect_item.pluggy_item_id.presence
-            )
-          rescue Provider::Pluggy::Error => e
-            # Show provider errors in the drawer instead of returning 500.
-            Rails.logger.error "Failed to mint Pluggy connect token: #{e.class} - #{e.message}"
-            @error_message = e.message
-          end
-        end
-      end
-
-      if provider_key == "pluggy" && request.post?
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Turbo-Cache-Control"] = "no-cache"
-      end
-
       return render :connect_form
     end
 

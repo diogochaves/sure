@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class PluggyAccount < ApplicationRecord
+class PluggyAccount < ProviderAccount
   include CurrencyNormalizable, Encryptable
   include PluggyAccount::DataHelpers
 
@@ -13,24 +13,36 @@ class PluggyAccount < ApplicationRecord
 
   belongs_to :pluggy_item
 
-  # Association through account_providers
-  has_one :account_provider, as: :provider, dependent: :destroy
-  has_one :account, through: :account_provider, source: :account
   has_one :linked_account, through: :account_provider, source: :account
 
   validates :name, :currency, presence: true
+  validates :account_id, uniqueness: { scope: :pluggy_item_id }
 
   # Scopes
   scope :with_linked, -> { joins(:account_provider) }
   scope :without_linked, -> { left_joins(:account_provider).where(account_providers: { id: nil }) }
   scope :ordered, -> { order(created_at: :desc) }
 
-  # Callbacks
-  after_destroy :enqueue_connection_cleanup
+  # The name an account is linked under.
+  def self.name_for(account_data)
+    data = account_data.with_indifferent_access
+    data[:name].presence || data[:account_name].presence
+  end
 
-  # Helper to get account using account_providers system
-  def current_account
-    account
+  def self.currency_for(account_data)
+    account_data.with_indifferent_access[:currencyCode].presence || "BRL"
+  end
+
+  def self.default_accountable_attributes(_accountable_type)
+    {}
+  end
+
+  # A credit card's Pluggy balance is what is owed, as Sure records it; a
+  # loan's is negated to Sure's positive-owed convention, as
+  # PluggyAccount::Processor#upsert_balance does on every sync.
+  def balance_for(accountable_type)
+    balance = super
+    accountable_type == "Loan" ? -balance : balance
   end
 
   # Default account-type option for the "Set up your Pluggy accounts" wizard.
@@ -64,26 +76,14 @@ class PluggyAccount < ApplicationRecord
     account_provider
   end
 
-  # Idempotent class entry-point: find-or-initialize by Pluggy account id,
-  # link the parent item, then delegate field mapping to the instance method.
-  # Bridges the plan's class-form contract (used by PluggyItem::Importer) with
-  # the repo's instance-mapper idiom (cf. Wise/IBKR/Indexa/Questrade/Snaptrade).
-  #
-  # The find is scoped to THIS pluggy_item's accounts. An unscoped
-  # `find_or_initialize_by(pluggy_account_id:)` is global across every PluggyItem
-  # in the DB, so on a reconnect (the same upstream account linked to a second
-  # PluggyItem) it would resolve to the OTHER item's row and the
-  # `account.pluggy_item = pluggy_item` assignment below would silently re-parent
-  # it — stealing another connection's account. Scoping to the association makes
-  # the lookup per-item; the composite-unique index on
-  # [pluggy_item_id, pluggy_account_id] (see the migration) enforces this at the
-  # DB level. The `account.pluggy_item = pluggy_item` write is now always a
-  # no-op for found rows and the setter for initialized ones.
+  # Finds or initializes the account by its Pluggy id within this connection
+  # only: the same upstream account under another connection (a reconnect) is
+  # a different row, so one connection never takes over another's account.
   def self.upsert_from_pluggy!(account_data, pluggy_item:)
     data = new.send(:sdk_object_to_hash, account_data).with_indifferent_access
     account_id = (data[:id] || data[:account_id])&.to_s
 
-    pluggy_item.pluggy_accounts.find_or_initialize_by(pluggy_account_id: account_id).tap do |account|
+    pluggy_item.pluggy_accounts.find_or_initialize_by(account_id: account_id).tap do |account|
       account.pluggy_item = pluggy_item
       account.upsert_from_pluggy!(account_data)
     end
@@ -94,7 +94,7 @@ class PluggyAccount < ApplicationRecord
     data = sdk_object_to_hash(account_data).with_indifferent_access
 
     update!(
-      pluggy_account_id: (data[:id] || data[:account_id])&.to_s,
+      account_id: (data[:id] || data[:account_id])&.to_s,
       name: data[:name] || data[:account_name],
       account_number: data[:number] || data[:account_number],
       current_balance: parse_decimal(data[:balance] || data[:current_balance]),
@@ -133,15 +133,6 @@ class PluggyAccount < ApplicationRecord
         logo: data[:institution_logo] || data.dig(:institution, :logo),
         domain: data[:institution_domain] || data.dig(:institution, :domain)
       }.compact
-    end
-
-    def enqueue_connection_cleanup
-      return unless pluggy_item
-
-      PluggyConnectionCleanupJob.perform_later(
-        pluggy_item_id: pluggy_item.id,
-        account_id: id
-      )
     end
 
     def log_invalid_currency(currency_value)

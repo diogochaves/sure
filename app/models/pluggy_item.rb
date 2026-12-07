@@ -1,24 +1,27 @@
 # frozen_string_literal: true
 
-class PluggyItem < ApplicationRecord
-  include Syncable, Provided, Encryptable, Unlinking, DestroyableLater
+class PluggyItem < ProviderItem
+  include Provided, Encryptable, DestroyableLater, ProviderItemOwnable
 
   # Pluggy's connector for data shared from the user's own Meu Pluggy account.
   MEU_PLUGGY_CONNECTOR_ID = 200
 
+  # One client id and secret reads every item its Pluggy application created,
+  # so a member adding one could reach connections that are not theirs.
+  credential_scope :tenant_wide
+
   enum :status, { good: "good", requires_update: "requires_update" }, default: :good
 
-  # Encrypt sensitive credentials if ActiveRecord encryption is configured.
-  # `encryption_ready?` is provided by the Encryptable concern (shared with
-  # PlaidItem and the other provider items) — it delegates to
-  # ActiveRecordEncryptionConfig.explicitly_configured?, which rescues
-  # NoMethodError when Rails.application.credentials is nil.
   if encryption_ready?
     encrypts :client_id, deterministic: true
     encrypts :client_secret, deterministic: true
     encrypts :raw_payload
     encrypts :raw_institution_payload
   end
+
+  # The add form's choice of one of the user's own connections to copy the
+  # client id and secret from; never stored.
+  attr_accessor :credentials_from
 
   normalizes :pluggy_item_id, with: ->(value) { value.strip.presence }
 
@@ -27,7 +30,6 @@ class PluggyItem < ApplicationRecord
   validates :client_secret, presence: true, on: :create
 
   belongs_to :family
-  belongs_to :pluggy_credential, optional: true
   has_one_attached :logo, dependent: :purge_later
 
   has_many :pluggy_accounts, dependent: :destroy
@@ -37,106 +39,65 @@ class PluggyItem < ApplicationRecord
   scope :syncable, -> { active }
   scope :ordered, -> { order(created_at: :desc) }
   scope :needs_update, -> { where(status: :requires_update) }
+  scope :with_credentials, -> { where.not(client_id: [ nil, *BLANK_TOKEN_SENTINELS ]).where.not(client_secret: [ nil, *BLANK_TOKEN_SENTINELS ]) }
 
-  # The PluggyItem a connect-token should bind to: prefer an already-connected
-  # item (one with a `pluggy_item_id`) so the Pluggy Connect widget opens in
-  # UPDATE mode for an existing connection; fall back to the first credentialed
-  # item for a brand-new (CREATE-mode) connection. Returns nil when the family
-  # has no credentials. Single source of truth for "which item does the connect
-  # token bind to" so the controller's `@connect_token` and the widget's
-  # `is-update` / `item-id` Stimulus values always agree — minting a CREATE-mode
-  # token for a family that already has an item is what Pluggy rejects as
-  # ITEM_USER_ALREADY_EXISTS.
-  def self.preferred_for_connect(family)
-    family.pluggy_items.where.not(pluggy_item_id: [ nil, "" ]).ordered.first ||
-      family.pluggy_items.where.not(client_id: [ nil, "" ]).ordered.first
+  # The family's credentialed connection with this id, or its only one.
+  def self.resolve_for(family:, pluggy_item_id: nil)
+    normalized_id = pluggy_item_id.to_s.strip.presence
+    return family.pluggy_items.active.with_credentials.find_by(id: normalized_id) if normalized_id.present?
+
+    credentialed_items = family.pluggy_items.active.with_credentials.ordered
+    credentialed_items.first if credentialed_items.one?
   end
 
-  # Intentionally a no-op. Pluggy does NOT expose listing existing connections
-  # — its docs state it "is not provided" for security reasons and that callers
-  # must track their own itemId (https://docs.pluggy.ai/docs/item). The upstream
-  # id must be persisted from the widget / webhook / dashboard flow, not
-  # discovered after the fact. Kept as a stable, harmless hook so the single
-  # remaining caller — `PluggyItem::Syncer#perform_sync` (sync job, not request
-  # thread) — doesn't need to guard; returns the item unchanged so an
-  # uncredentialed or unhydrated row surfaces a real `sync_error` in the import
-  # phase (`get_item` with a blank id raises Provider::Pluggy::Error) rather than
-  # failing the job here. See Provider::Pluggy.
-  def self.hydrate_item_id!(item)
-    item
-  end
-
-  def syncer
-    PluggyItem::Syncer.new(self)
-  end
-
-
-  # Import data from provider API
-  def import_latest_pluggy_data(sync: nil)
-    # `pluggy_provider` (below) unconditionally returns a Provider instance, so a
-    # `nil`-guard on it was dead code. Gate on the credential state instead —
-    # matches the settings/providers_controller.rb connect-token path, which also
-    # checks `credentials_configured?` before touching the provider. Fails fast
-    # with a clear message instead of letting the API call fail downstream.
+  # Called by ProviderItem::Syncer. On a connection's first sync, accounts are
+  # created for everything Pluggy reports, so the user skips the setup
+  # wizard; accounts reported later go through the wizard.
+  def import_latest_pluggy_data(sync_start_date: nil)
     unless credentials_configured?
       Rails.logger.error "PluggyItem #{id} - Cannot import: provider credentials not configured"
       raise StandardError, I18n.t("pluggy_items.errors.provider_not_configured")
     end
 
-    PluggyItem::Importer.new(self, pluggy_provider: pluggy_provider, sync: sync).import
-  rescue => e
-    Rails.logger.error "PluggyItem #{id} - Failed to import data: #{e.message}"
-    raise
+    result = PluggyItem::Importer.new(self, pluggy_provider: pluggy_provider, sync_start_date: sync_start_date).import
+    PluggyItem::AutoSetup.new(self).call unless has_completed_initial_setup?
+    result
   end
 
   # Process linked accounts after data import
   def process_accounts
     return [] if pluggy_accounts.empty?
 
-    results = []
-    linked_pluggy_accounts.includes(account_provider: :account).each do |pluggy_account|
-      begin
-        result = PluggyAccount::Processor.new(pluggy_account).process
-        # Processor#process rescues account-level failures and returns
-        # `{ error: }` instead of raising (see PluggyAccount::Processor#process).
-        # A blanket `success: true` here hides those failures from Syncer's
-        # aggregation (which only counts `success: false`), so a partially failed
-        # sync reports total_errors: 0 and marks the item good. Treat a returned
-        # error hash as `success: false` so collect_health_stats surfaces it.
-        if result.is_a?(Hash) && result.key?(:error)
-          results << { pluggy_account_id: pluggy_account.id, success: false, error: result[:error] }
-        else
-          results << { pluggy_account_id: pluggy_account.id, success: true, result: result }
-        end
-      rescue => e
-        Rails.logger.error "PluggyItem #{id} - Failed to process account #{pluggy_account.id}: #{e.message}"
-        results << { pluggy_account_id: pluggy_account.id, success: false, error: e.message }
+    linked_pluggy_accounts.includes(account_provider: :account).map do |pluggy_account|
+      result = PluggyAccount::Processor.new(pluggy_account).process
+      # Processor#process returns `{ error: }` for an account-level failure
+      # instead of raising; count it as a failure so the sync reports it.
+      if result.is_a?(Hash) && result.key?(:error)
+        { pluggy_account_id: pluggy_account.id, success: false, error: result[:error] }
+      else
+        { pluggy_account_id: pluggy_account.id, success: true, result: result }
       end
+    rescue => e
+      Rails.logger.error "PluggyItem #{id} - Failed to process account #{pluggy_account.id}: #{e.message}"
+      { pluggy_account_id: pluggy_account.id, success: false, error: e.message }
     end
-
-    results
   end
 
   # Schedule sync jobs for all linked accounts
   def schedule_account_syncs(parent_sync: nil, window_start_date: nil, window_end_date: nil)
     return [] if accounts.empty?
 
-    results = []
-    accounts.visible.each do |account|
-      begin
-        account.sync_later(
-          parent_sync: parent_sync,
-          window_start_date: window_start_date,
-          window_end_date: window_end_date
-        )
-        results << { account_id: account.id, success: true }
-      rescue => e
-        Rails.logger.error "PluggyItem #{id} - Failed to schedule sync for account #{account.id}: #{e.message}"
-        results << { account_id: account.id, success: false, error: e.message }
-      end
+    accounts.visible.map do |account|
+      account.sync_later(
+        parent_sync: parent_sync,
+        window_start_date: window_start_date,
+        window_end_date: window_end_date
+      )
+      { account_id: account.id, success: true }
+    rescue => e
+      Rails.logger.error "PluggyItem #{id} - Failed to schedule sync for account #{account.id}: #{e.message}"
+      { account_id: account.id, success: false, error: e.message }
     end
-
-    results
   end
 
   def upsert_pluggy_snapshot!(accounts_snapshot)
@@ -231,6 +192,22 @@ class PluggyItem < ApplicationRecord
     return upstream_client_user_id == client_user_id if upstream_client_user_id.present?
 
     upstream_item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
+  end
+
+  # Why this connection's Item ID cannot be used with its credentials, as an
+  # error key under pluggy_items.errors, or nil when it can.
+  def upstream_item_problem
+    return :item_id_required if pluggy_item_id.blank?
+    return :credentials_required unless credentials_configured?
+    return :item_already_connected if family.pluggy_items.active.where(pluggy_item_id: pluggy_item_id).where.not(id: id).exists?
+
+    owns_upstream_item?(pluggy_provider.get_item) ? nil : :item_not_owned
+  rescue ::Provider::Pluggy::AuthenticationError
+    :invalid_credentials
+  rescue ::Provider::Pluggy::Error => e
+    e.error_type == :not_found ? :item_not_found : :pluggy_unreachable
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+    :pluggy_unreachable
   end
 
   def webhook_url

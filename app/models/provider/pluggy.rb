@@ -148,7 +148,7 @@ class Provider::Pluggy
     # security reasons — callers MUST track their own itemId (widget / webhook /
     # dashboard) and retrieve by known id only. Do NOT re-add a list_items /
     # latest_item_id helper here; it wraps an endpoint Pluggy refuses. See
-    # https://docs.pluggy.ai/docs/item and PluggyItem.hydrate_item_id!.
+    # https://docs.pluggy.ai/docs/item.
     # item_id is widget-sourced (a Pluggy UUID), but escape it before path
     # interpolation anyway — a value carrying `/`, `..`, `?`, or `#` would
     # otherwise re-resolve the path or append a query string. CGI is already

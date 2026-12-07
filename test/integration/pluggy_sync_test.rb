@@ -30,11 +30,11 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     # Pre-create + pre-link the two PluggyAccounts so PluggyAccount::Processor#process
     # does not early-return (requires pluggy_account.current_account present via
     # AccountProvider). Importer#upsert_from_pluggy! later finds these by
-    # pluggy_account_id (unique index) and updates snapshots in place, so the
+    # account_id (unique index) and updates snapshots in place, so the
     # linkage survives and the real Importer → Processor → adapter chain runs.
     @bank_pa = PluggyAccount.create!(
       pluggy_item: @pluggy_item,
-      pluggy_account_id: "bank-1",
+      account_id: "bank-1",
       name: "Checking",
       currency: "BRL"
     )
@@ -42,7 +42,7 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
 
     @inv_pa = PluggyAccount.create!(
       pluggy_item: @pluggy_item,
-      pluggy_account_id: "inv-1",
+      account_id: "inv-1",
       name: "Brokerage",
       currency: "BRL"
     )
@@ -51,7 +51,7 @@ class PluggySyncTest < ActionDispatch::IntegrationTest
     @card = accounts(:credit_card)
     @card_pa = PluggyAccount.create!(
       pluggy_item: @pluggy_item,
-      pluggy_account_id: "card-1",
+      account_id: "card-1",
       name: "Card",
       currency: "BRL"
     )

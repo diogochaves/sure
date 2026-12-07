@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2106,7 +2106,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
     t.datetime "last_activities_sync"
     t.datetime "last_holdings_sync"
     t.string "name"
-    t.string "pluggy_account_id"
+    t.string "account_id"
     t.uuid "pluggy_item_id", null: false
     t.string "provider"
     t.jsonb "raw_activities_payload", default: [], null: false
@@ -2115,19 +2115,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
     t.jsonb "raw_transactions_payload"
     t.date "sync_start_date"
     t.datetime "updated_at", null: false
-    t.index ["pluggy_account_id"], name: "index_pluggy_accounts_on_pluggy_account_id"
+    t.index ["account_id"], name: "index_pluggy_accounts_on_account_id"
+    t.index ["pluggy_item_id", "account_id"], name: "index_pluggy_accounts_on_item_and_account_id", unique: true
     t.index ["pluggy_item_id"], name: "index_pluggy_accounts_on_pluggy_item_id"
-    t.index ["pluggy_item_id", "pluggy_account_id"], name: "index_pluggy_accounts_on_item_and_account_id", unique: true
-  end
-
-  create_table "pluggy_credentials", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "family_id", null: false
-    t.string "name", null: false
-    t.string "client_id"
-    t.string "client_secret"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["family_id"], name: "index_pluggy_credentials_on_family_id"
   end
 
   create_table "pluggy_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2149,9 +2139,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
     t.string "status", default: "good"
     t.datetime "sync_start_date"
     t.datetime "updated_at", null: false
-    t.uuid "pluggy_credential_id"
+    t.uuid "owner_id"
     t.index ["family_id"], name: "index_pluggy_items_on_family_id"
-    t.index ["pluggy_credential_id"], name: "index_pluggy_items_on_pluggy_credential_id"
+    t.index ["owner_id"], name: "index_pluggy_items_on_owner_id"
     t.index ["pluggy_item_id"], name: "index_pluggy_items_on_pluggy_item_id"
     t.index ["status"], name: "index_pluggy_items_on_status"
   end
@@ -3511,9 +3501,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_220000) do
   add_foreign_key "plaid_items", "families"
   add_foreign_key "plaid_items", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "pluggy_accounts", "pluggy_items"
-  add_foreign_key "pluggy_credentials", "families"
   add_foreign_key "pluggy_items", "families"
-  add_foreign_key "pluggy_items", "pluggy_credentials", on_delete: :nullify
+  add_foreign_key "pluggy_items", "users", column: "owner_id", on_delete: :nullify
   add_foreign_key "properties", "tags", column: "cost_tag_id", on_delete: :nullify
   add_foreign_key "push_deliveries", "insights"
   add_foreign_key "push_subscriptions", "users"

@@ -26,8 +26,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     ])
 
     # Checking-only /accounts + 1 investment → importer synthesizes an
-    # investment container; both rows processed.
-    PluggyAccount::Processor.any_instance.expects(:process).returns(true).twice
+    # investment container. Accounts are processed by the syncer, not here.
+    PluggyAccount::Processor.any_instance.expects(:process).never
 
     assert_difference "PluggyAccount.count", 2 do # 1 real /accounts + 1 synthetic
       result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
@@ -68,8 +68,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "acc-bad").raises(StandardError.new("upstream 500"))
     @provider.expects(:get_account_transactions).with(account_id: "acc-good").returns([])
 
-    # Only acc-good reaches Processor#process — acc-bad is rescued first.
-    PluggyAccount::Processor.any_instance.expects(:process).once
 
     # Block matcher: a Regexp value never == a String, so hash_including(message: /acc-bad/)
     # can't match (see yahoo_finance_test.rb:267).
@@ -83,8 +81,10 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_difference "PluggyAccount.count", 2 do
       result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
       assert_equal 2, result[:accounts]
-      assert_equal 1, result[:processed].size
+      assert_equal 1, result[:imported].size
       assert_equal 1, result[:errors].size
+      assert_equal false, result[:success]
+      assert_equal 1, result[:accounts_failed]
       assert_equal "acc-bad", result[:errors].first[:account_id]
       assert_equal "StandardError", result[:errors].first[:error_class]
     end
@@ -110,14 +110,13 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "acc-credit").returns([])
     @provider.expects(:get_account_transactions).with(account_id: "acc-bank").returns([])
 
-    PluggyAccount::Processor.any_instance.stubs(:process).returns(true)
 
     assert_difference "PluggyAccount.count", 3 do # 2 real /accounts + 1 synthetic
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
 
     synthetic = @pluggy_item.pluggy_accounts.find_by(
-      pluggy_account_id: "synthetic-investment-#{@pluggy_item.id}"
+      account_id: "synthetic-investment-#{@pluggy_item.id}"
     )
     assert_not_nil synthetic, "expected a synthesized investment container PluggyAccount"
     assert_equal "investment", synthetic.account_type
@@ -151,7 +150,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "inv-b").returns([])
     @provider.expects(:get_account_transactions).with(account_id: "chk-1").returns([])
 
-    PluggyAccount::Processor.any_instance.stubs(:process).returns(true)
 
     # 3 real /accounts rows; the first investment-type account (inv-a) is the
     # container, so synthesis is suppressed.
@@ -159,8 +157,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
 
-    inv_a = @pluggy_item.pluggy_accounts.find_by(pluggy_account_id: "inv-a")
-    inv_b = @pluggy_item.pluggy_accounts.find_by(pluggy_account_id: "inv-b")
+    inv_a = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-a")
+    inv_b = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-b")
 
     # inv-a is the container: full snapshot + activities-pending flag.
     assert_equal 2, inv_a.raw_holdings_payload.size,
@@ -177,7 +175,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
     # Real container present → synthesis must not have fired.
     assert_nil @pluggy_item.pluggy_accounts.find_by(
-      pluggy_account_id: "synthetic-investment-#{@pluggy_item.id}"
+      account_id: "synthetic-investment-#{@pluggy_item.id}"
     ), "real investment container present — synthesis must not have fired"
   end
 
@@ -225,15 +223,14 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @provider.expects(:get_account_transactions).with(account_id: "inv-b").returns([]).twice
     @provider.expects(:get_account_transactions).with(account_id: "chk-1").returns([]).twice
 
-    PluggyAccount::Processor.any_instance.stubs(:process).returns(true)
 
     # Run 1: fresh sync, no existing carrier → stable-sort fallback lands on
     # inv-a (lexically smallest investment-type id). inv-a becomes the container.
     assert_difference "PluggyAccount.count", 3 do
       PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     end
-    inv_a = @pluggy_item.pluggy_accounts.find_by(pluggy_account_id: "inv-a")
-    inv_b = @pluggy_item.pluggy_accounts.find_by(pluggy_account_id: "inv-b")
+    inv_a = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-a")
+    inv_b = @pluggy_item.pluggy_accounts.find_by(account_id: "inv-b")
     assert_equal 2, inv_a.raw_holdings_payload.size, "run 1: inv-a is the container"
     assert inv_a.activities_fetch_pending, "run 1: inv-a flags activities pending"
     assert_empty inv_b.raw_holdings_payload, "run 1: inv-b carries no snapshot"
@@ -253,7 +250,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
       .where(account_type: "investment")
       .select { |account| Array(account.raw_holdings_payload).any? }
     assert_equal 1, carriers.size, "run 2: exactly one container carries the snapshot (no stale duplicate)"
-    assert_equal "inv-a", carriers.first.pluggy_account_id,
+    assert_equal "inv-a", carriers.first.account_id,
                  "run 2: inv-a remains the container across the /accounts order swap (sticky pick)"
 
     # inv-a keeps the snapshot + activities-pending flag (sticky — did not move).
@@ -270,7 +267,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
     # Real container present → synthesis must not have fired.
     assert_nil @pluggy_item.pluggy_accounts.find_by(
-      pluggy_account_id: "synthetic-investment-#{@pluggy_item.id}"
+      account_id: "synthetic-investment-#{@pluggy_item.id}"
     ), "real investment container present — synthesis must not have fired"
   end
 end

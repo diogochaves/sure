@@ -1,84 +1,25 @@
-<div id="pluggy-providers-panel" class="space-y-4">
-  <%# Inline success-notice slot. The Pluggy Connect drawer (native <dialog> opened
-      via showModal()) paints in the browser top layer, ABOVE the base layout's z-50
-      #notification-tray, so a notice appended to the tray is occluded while the drawer
-      is open. Controllers bake the notice here (via the `notice_message` local) so it
-      renders inside the panel in whichever context (main page or drawer) the user
-      submitted from. %>
-  <% if local_assigns[:notice_message].present? %>
-    <div id="pluggy-panel-notice">
-      <%= render "shared/notifications/notice", message: local_assigns[:notice_message] %>
+<%= render ProviderItem::PanelComponent.new(
+      items: local_assigns[:pluggy_items] || @pluggy_items || Current.family.pluggy_items.active.ordered,
+      new_item: Current.family.pluggy_items.build(name: t("pluggy_items.provider_panel.default_connection_name")),
+      error_message: local_assigns[:error_message] || @error_message
+    ) do |panel| %>
+  <% panel.with_setup_steps do %>
+    <div class="space-y-3">
+      <% unless PluggyItem.encryption_ready? %>
+        <%= render DS::Alert.new(title: t("pluggy_items.provider_panel.encryption_warning.title"),
+                                 message: t("pluggy_items.provider_panel.encryption_warning.message"),
+                                 variant: :warning) %>
+      <% end %>
+
+      <%= render "settings/providers/setup_steps",
+                 eyebrow: t("pluggy_items.provider_panel.instructions.eyebrow"),
+                 steps: [
+                   t("pluggy_items.provider_panel.instructions.connect_banks_html", link: link_to("Meu Pluggy", "https://meu.pluggy.ai", target: "_blank", rel: "noopener noreferrer", class: "text-link underline")),
+                   t("pluggy_items.provider_panel.instructions.create_application_html", link: link_to(t("pluggy_items.provider_panel.instructions.dashboard"), "https://dashboard.pluggy.ai", target: "_blank", rel: "noopener noreferrer", class: "text-link underline")),
+                   t("pluggy_items.provider_panel.instructions.authorize_meu_pluggy"),
+                   t("pluggy_items.provider_panel.instructions.copy_item_id")
+                 ],
+                 help: { url: "https://github.com/we-promise/sure/blob/main/docs/providers/pluggy.md", text: t("pluggy_items.provider_panel.instructions.help_text") } %>
     </div>
   <% end %>
-
-  <% error_msg = local_assigns[:error_message] || @error_message %>
-  <% if error_msg.present? %>
-    <div class="p-2 rounded-md bg-destructive/10 text-destructive text-sm overflow-hidden">
-      <div class="flex items-start gap-1.5">
-        <%= render DS::Tooltip.new(text: error_msg, icon: "alert-circle", size: "sm", color: "destructive", as: :span) %>
-        <p class="line-clamp-3"><%= error_msg %></p>
-      </div>
-    </div>
-  <% end %>
-
-  <% if PluggyItem.encryption_ready? %>
-    <%# One section per Pluggy account (a client id and secret, i.e. one
-        application in the Pluggy dashboard). Connections added inside a
-        section belong to that account, whether they come from Meu Pluggy
-        (Item ID) or from the Pluggy Connect widget (paid API). %>
-    <% credentials = Current.family.pluggy_credentials.ordered.to_a %>
-    <% selected_id = local_assigns[:selected_credential_id] || @selected_credential_id || @connect_credential&.id %>
-    <% selected_id ||= credentials.first.id if credentials.one? %>
-
-    <p class="text-sm text-secondary"><%= t("pluggy_items.panel.intro") %></p>
-
-    <% credentials.each do |credential| %>
-      <%= render "settings/providers/pluggy_credential", credential: credential, open: credential.id == selected_id %>
-    <% end %>
-
-    <%= render DS::Disclosure.new(title: t("pluggy_items.panel.add_account.title"), align: :left, open: credentials.empty?, data: { testid: "pluggy-add-account" }) do %>
-      <div class="space-y-3">
-        <p class="text-sm text-secondary"><%= t("pluggy_items.panel.add_account.description") %></p>
-
-        <%= styled_form_with model: PluggyCredential.new,
-                              url: pluggy_credentials_path,
-                              scope: :pluggy_credential,
-                              method: :post,
-                              data: { turbo: true, turbo_frame: "drawer" },
-                              class: "space-y-3" do |form| %>
-          <%= form.text_field :name,
-                              label: t("pluggy_items.panel.add_account.name_label"),
-                              placeholder: t("pluggy_items.panel.add_account.name_placeholder"),
-                              required: true,
-                              autocomplete: "off" %>
-
-          <%= form.password_field :client_id,
-                                  label: t("pluggy_items.panel.fields.client_id.label"),
-                                  placeholder: t("pluggy_items.panel.fields.client_id.placeholder_new"),
-                                  required: true,
-                                  autocomplete: "new-password" %>
-
-          <%= form.password_field :client_secret,
-                                  label: t("pluggy_items.panel.fields.client_secret.label"),
-                                  placeholder: t("pluggy_items.panel.fields.client_secret.placeholder_new"),
-                                  required: true,
-                                  autocomplete: "new-password" %>
-
-          <div class="flex justify-end">
-            <%= render DS::Button.new(text: t("pluggy_items.panel.add_account.submit"), variant: "primary", type: "submit") %>
-          </div>
-        <% end %>
-      </div>
-    <% end %>
-  <% else %>
-    <div class="p-4 rounded-md bg-warning/10 text-warning text-sm">
-      <div class="flex items-start gap-2">
-        <%= icon "shield-alert", size: "sm", class: "mt-0.5 shrink-0" %>
-        <div>
-          <p class="font-medium"><%= t("pluggy_items.panel.encryption_warning.title") %></p>
-          <p class="mt-1"><%= t("pluggy_items.panel.encryption_warning.message") %></p>
-        </div>
-      </div>
-    </div>
-  <% end %>
-</div>
+<% end %>

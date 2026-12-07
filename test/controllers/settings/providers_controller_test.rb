@@ -248,99 +248,18 @@ class Settings::ProvidersControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_includes response.body, "Pluggy"
-    # The panel groups connections under their Pluggy account; the fixture's
-    # account name proves the panel partial rendered in the connected section.
+    assert_includes response.body, "Test Pluggy"
     assert_includes response.body, "pluggy-providers-panel"
-    assert_includes response.body, pluggy_credentials(:one).name
-    assert_includes response.body, I18n.t("pluggy_items.panel.meu_pluggy.title")
-    assert_includes response.body, I18n.t("pluggy_items.panel.add_account.title")
   end
 
-  test "GET /settings/providers renders the Connect drawer link and never mints a Pluggy connect_token on the read" do
-    # #6 regression guard: a plain GET must NOT touch the live Pluggy API. The
-    # token mints lazily in `connect_form` (POST), per Pluggy account.
-    family = families(:empty)
-    credential = family.pluggy_credentials.create!(name: "Diogo", client_id: "client-id", client_secret: "client-secret")
-    family.pluggy_items.create!(name: "Itaú", client_id: "client-id", client_secret: "client-secret", pluggy_item_id: "item-1", pluggy_credential: credential)
-
-    sign_in users(:empty)
-
+  test "a plain GET of the providers page never asks Pluggy for a connect token" do
     Provider::Pluggy.expects(:connect_token).never
-    assert_not Provider::Pluggy.respond_to?(:latest_item_id)
 
     get settings_providers_url
+    get connect_form_settings_providers_url(provider_key: "pluggy")
 
     assert_response :success
-    refute_includes response.body, I18n.t("pluggy_items.panel.connect_widget_button")
-    assert_includes response.body, ERB::Util.html_escape(connect_form_settings_providers_path(provider_key: "pluggy", pluggy_credential_id: credential.id))
-  end
-
-  test "connect_form mints a CREATE-mode token for the chosen Pluggy account and wires the widget to it" do
-    family = families(:empty)
-    credential = family.pluggy_credentials.create!(name: "Esposa", client_id: "wife-client", client_secret: "wife-secret")
-    sign_in users(:empty)
-
-    Provider::Pluggy.expects(:connect_token).with(
-      client_id: "wife-client",
-      client_secret: "wife-secret",
-      client_user_id: "pluggy_#{family.id}",
-      webhook_url: nil,
-      redirect_url: "sureapp://oauth/callback",
-      item_id: nil
-    ).returns("wife-token")
-
-    post post_connect_form_settings_providers_url(provider_key: "pluggy", pluggy_credential_id: credential.id)
-
-    assert_response :success
-    assert_includes response.body, %(data-pluggy-connect-token-value="wife-token")
-    assert_includes response.body, %(data-pluggy-credential-id-value="#{credential.id}")
-  end
-
-  test "connect_form mints a CREATE-mode token without hardcoding avoid_duplicates for a credentialed family with no connected item" do
-    # Regression guard for the ITEM_USER_ALREADY_EXISTS fix. connect_form must NOT
-    # pass `avoid_duplicates: true` to the SDK when there is no connected item
-    # (CREATE mode); the SDK derives `avoidDuplicates: false` from a blank
-    # `item_id` (Pluggy does NOT re-bind orphaned items). mocha's
-    # strict kwarg match fails if the controller re-adds `avoid_duplicates: true`
-    # (extra kwarg) — staying green requires the controller to OMIT it.
-    family = families(:empty)
-    PluggyItem.create!(
-      family: family,
-      name: "Pluggy Connection",
-      client_id: "client-id",
-      client_secret: "client-secret"
-    )
-    sign_in users(:empty)
-
-    Provider::Pluggy.expects(:connect_token).with(
-      client_id: "client-id", client_secret: "client-secret",
-      client_user_id: "pluggy_#{family.id}",
-      webhook_url: anything, redirect_url: anything,
-      item_id: nil
-    ).returns("create-token")
-
-    post post_connect_form_settings_providers_url(provider_key: "pluggy")
-
-    assert_response :success
-  end
-
-  test "connect_form surfaces a Pluggy token-mint failure in the panel error slot instead of a 500" do
-    # A bad credential or a Pluggy outage raises Provider::Pluggy::Error from the
-    # mint; the drawer shows it and keeps the retry link instead of a 500.
-    family = families(:empty)
-    credential = family.pluggy_credentials.create!(name: "Diogo", client_id: "client-id", client_secret: "client-secret")
-    sign_in users(:empty)
-
-    Provider::Pluggy.stubs(:connect_token).raises(
-      Provider::Pluggy::AuthenticationError.new("Invalid credentials", :unauthorized)
-    )
-
-    post post_connect_form_settings_providers_url(provider_key: "pluggy", pluggy_credential_id: credential.id)
-
-    assert_response :success
-    assert_includes response.body, "Invalid credentials"
-    refute_includes response.body, I18n.t("pluggy_items.panel.connect_widget_button")
-    assert_includes response.body, ERB::Util.html_escape(connect_form_settings_providers_path(provider_key: "pluggy", pluggy_credential_id: credential.id))
+    assert_includes response.body, connect_token_pluggy_items_path
   end
 
   test "shows Brex as available when family has no Brex connections" do

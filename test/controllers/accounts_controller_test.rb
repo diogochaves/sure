@@ -2365,7 +2365,7 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
       client_secret: "client-secret"
     )
     pluggy_account = pluggy_item.pluggy_accounts.create!(
-      pluggy_account_id: "pa-linked-only-test",
+      account_id: "pa-linked-only-test",
       name: "Linked Pluggy Acct",
       currency: "BRL"
     )

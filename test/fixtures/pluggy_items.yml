@@ -5,4 +5,3 @@ one:
   client_secret: test_secret
   pluggy_item_id: item-1
   status: good
-  pluggy_credential: one
