@@ -45,8 +45,22 @@ class PluggyItem::AutoSetup
   end
 
   def call
-    pluggy_item.unlinked_pluggy_accounts.each do |pluggy_account|
-      begin
+    set_up(pluggy_item.unlinked_pluggy_accounts)
+  end
+
+  # Money a connected bank account sets aside (a Mercado Pago "Cofrinho") is
+  # savings in an account the user already chose to connect, so it is set up
+  # on any sync, not only the first, as a savings account named after its
+  # connection: a Meu Pluggy connection's institution is Meu Pluggy itself.
+  def set_up_reserved_balances
+    set_up(pluggy_item.unlinked_pluggy_accounts.reserved_balances)
+  end
+
+  private
+    attr_reader :pluggy_item
+
+    def set_up(pluggy_accounts)
+      pluggy_accounts.each do |pluggy_account|
         create_account_for(pluggy_account)
       rescue => e
         Rails.logger.warn(
@@ -54,20 +68,17 @@ class PluggyItem::AutoSetup
         )
       end
     end
-  end
-
-  private
-    attr_reader :pluggy_item
 
     def create_account_for(pluggy_account)
       return if pluggy_account.account_provider.present?
 
-      accountable_name = ACCOUNTABLE_CLASS_NAMES.fetch(pluggy_account.suggested_setup_account_type, "Depository")
+      reserved = pluggy_account.account_id.start_with?(PluggyAccount::RESERVED_ID_PREFIX)
+      accountable_name = reserved ? "Depository" : ACCOUNTABLE_CLASS_NAMES.fetch(pluggy_account.suggested_setup_account_type, "Depository")
       account = pluggy_item.family.accounts.create!(
-        name: pluggy_account.name,
+        name: reserved ? "#{pluggy_item.name} · #{pluggy_account.name}" : pluggy_account.name,
         balance: pluggy_account.balance_for(accountable_name),
         currency: pluggy_account.currency.presence || pluggy_item.family.currency,
-        accountable: accountable_name.constantize.new
+        accountable: reserved ? Depository.new(subtype: "savings") : accountable_name.constantize.new
       )
       pluggy_account.ensure_account_provider!(account)
     end

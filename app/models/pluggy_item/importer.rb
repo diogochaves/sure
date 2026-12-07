@@ -201,15 +201,11 @@ class PluggyItem::Importer
       investment_account_ids.min
     end
 
-    # Synthesize a linkable investment container when /accounts has no
-    # investment-type row. Stable per-item id so re-imports upsert the same row.
-    RESERVED_ACCOUNT_PREFIX = "reserved-"
-
     # Money a bank account sets aside (a Mercado Pago "Cofrinho", a goal box)
     # is reported under the account's bankData.reservedBalances, and on Open
     # Finance it is not part of the account's `balance`, which is only what is
     # available (docs.pluggy.ai, accounts). Each reserved balance with a name or
-    # money in it becomes an account of its own, linkable like any other, whose
+    # money in it becomes an account of its own, set up as savings, whose
     # balance is the reserved amount. Pluggy reports no movements for them. One
     # no longer reported is set to zero rather than left at its last amount.
     def import_reserved_balances!(accounts_data)
@@ -218,7 +214,7 @@ class PluggyItem::Importer
       end
       reported_ids = reported.map { |hash| hash["id"] }
 
-      @pluggy_item.pluggy_accounts.where("account_id LIKE ?", "#{RESERVED_ACCOUNT_PREFIX}%").where.not(account_id: reported_ids).find_each do |gone|
+      @pluggy_item.pluggy_accounts.reserved_balances.where.not(account_id: reported_ids).find_each do |gone|
         gone.update!(current_balance: 0)
       end
 
@@ -230,7 +226,7 @@ class PluggyItem::Importer
 
       amounts = Array(reserved["availableAmounts"])
       amount = amounts.sum { |available| available["amount"].to_d }
-      account_id = "#{RESERVED_ACCOUNT_PREFIX}#{reserved['identification']}"
+      account_id = "#{PluggyAccount::RESERVED_ID_PREFIX}#{reserved['identification']}"
       return if reserved["name"].blank? && amount.zero? && !@pluggy_item.pluggy_accounts.exists?(account_id: account_id)
 
       {
@@ -248,6 +244,8 @@ class PluggyItem::Importer
       "synthetic-investment-#{@pluggy_item.id}"
     end
 
+    # Synthesize a linkable investment container when /accounts has no
+    # investment-type row. Stable per-item id so re-imports upsert the same row.
     def synthesize_investment_account!(investments_data)
       synthetic_hash = {
         "id" => synthetic_investment_account_id,
