@@ -8,6 +8,13 @@ class Transfer < ApplicationRecord
 
   enum :status, { pending: "pending", confirmed: "confirmed" }
 
+  # Transfers with both legs among `transactions`: the transactions list
+  # shows each as one row (EntriesHelper#entries_by_date).
+  scope :both_legs_in, ->(transactions) {
+    ids = transactions.unscope(:select, :order, :includes).select(:id)
+    where(inflow_transaction_id: ids, outflow_transaction_id: ids)
+  }
+
   validates :inflow_transaction_id, uniqueness: true
   validates :outflow_transaction_id, uniqueness: true
 

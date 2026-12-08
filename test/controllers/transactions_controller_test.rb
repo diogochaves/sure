@@ -877,6 +877,23 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_dom "#scheduled-transactions-count", count: 0
   end
 
+  test "transaction count counts a transfer once, as the list shows it" do
+    family = families(:empty)
+    sign_in users(:empty)
+    checking = family.accounts.create! name: "Conta", balance: 0, currency: "USD", accountable: Depository.new
+    card = family.accounts.create! name: "Cartão", balance: 0, currency: "USD", accountable: CreditCard.new
+    create_transaction(account: checking, name: "Mercado")
+    outflow = create_transaction(account: checking, name: "Pagamento de fatura", amount: 100)
+    inflow = create_transaction(account: card, name: "Pagamento recebido", amount: -100)
+    Transfer.create!(outflow_transaction: outflow.transaction, inflow_transaction: inflow.transaction, status: "pending")
+
+    get transactions_url
+    assert_dom "#total-transactions", count: 1, text: "2"
+
+    get transactions_url(q: { account_ids: [ card.id ] })
+    assert_dom "#total-transactions", count: 1, text: "1", message: "with one leg listed there is nothing to fold"
+  end
+
   test "transaction count includes scheduled entries shown in the list" do
     family = families(:empty)
     sign_in users(:empty)

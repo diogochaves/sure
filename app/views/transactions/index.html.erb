@@ -56,7 +56,7 @@
   <%= render "shared/exchange_rate_notes", family: Current.family %>
   <%# The folded scheduled rows are left out of the page but still counted, as
       the summary's "including N scheduled" line says. %>
-  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count + @scheduled_entries.to_a.size %>
+  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count + @scheduled_entries.to_a.size - @folded_transfers_count %>
   <% if Current.family.recurring_transactions_disabled? %>
     <%= render "transactions/list", transactions: @transactions, projected_recurring: @projected_recurring, q: params[:q], pagy: @pagy %>
   <% else %>
