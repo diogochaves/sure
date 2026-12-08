@@ -5,7 +5,29 @@ class PluggyItem::AccountFlow < ProviderItem::AccountFlow
     %i[client_id client_secret pluggy_item_id]
   end
 
+  # The base flow on this fork links whatever id is posted; upstream checks
+  # account_offered_as? there too. Until the fork catches up, the Pluggy flow
+  # applies it itself, so a card or a bank account cannot be linked as an
+  # investment, nor a container as a bank account.
+  def link_existing_account!(account:, provider_account_id:)
+    account_data = indexed_accounts[provider_account_id.to_s]
+    raise AccountNotFoundError unless account_data && account_offered_as?(account_data, account.accountable_type)
+
+    super
+  end
+
+  def link_new_accounts!(account_ids:, accountable_type:)
+    offered = indexed_accounts
+    account_ids = account_ids.select { |id| (data = offered[id.to_s]) && account_offered_as?(data, accountable_type) }
+    super(account_ids: account_ids, accountable_type: accountable_type)
+  end
+
   private
+
+    # One Pluggy request per link, however many times the flow indexes them.
+    def indexed_accounts
+      @indexed_accounts ||= super
+    end
 
     def provider_error_class
       Provider::Pluggy::Error
