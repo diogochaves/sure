@@ -31,11 +31,13 @@ module Entry::Reviewable
 
   class_methods do
     # Marks the entries, their installment siblings and their transfers' other
-    # legs as reviewed. Returns the ids that changed.
+    # legs as reviewed. Returns the ids that changed. Both writes move
+    # updated_at, which Family#entries_cache_version reads, so results cached
+    # under a review filter (the transactions summary's totals) are redone.
     def mark_reviewed!(entry_ids, at: Time.current)
       ids = with_review_companions(entry_ids)
       changed = Entry.unreviewed.where(id: ids).pluck(:id)
-      Entry.where(id: changed).update_all(reviewed_at: at) if changed.any?
+      Entry.where(id: changed).update_all(reviewed_at: at, updated_at: Time.current) if changed.any?
       changed
     end
 
@@ -43,7 +45,7 @@ module Entry::Reviewable
     def mark_unreviewed!(entry_ids)
       ids = with_review_companions(entry_ids)
       changed = Entry.reviewed.where(id: ids).pluck(:id)
-      Entry.where(id: changed).update_all(reviewed_at: nil) if changed.any?
+      Entry.where(id: changed).update_all(reviewed_at: nil, updated_at: Time.current) if changed.any?
       changed
     end
 
