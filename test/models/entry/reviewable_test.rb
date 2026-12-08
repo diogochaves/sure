@@ -86,6 +86,20 @@ class Entry::ReviewableTest < ActiveSupport::TestCase
     assert_equal before, income.call
   end
 
+  test "the queue counts a transfer awaiting review on both legs once, as the list shows it" do
+    outflow = entries(:transfer_out)
+    inflow = entries(:transfer_in)
+    Entry.awaiting_review.update_all(reviewed_at: Time.current)
+    Entry.where(id: [ outflow.id, inflow.id ]).update_all(reviewed_at: nil)
+    create_transaction
+
+    assert_equal 3, Entry.awaiting_review.count
+    assert_equal 2, Entry.awaiting_review_count
+
+    Entry.where(id: inflow.id).update_all(reviewed_at: Time.current)
+    assert_equal 2, Entry.awaiting_review_count, "a leg already reviewed leaves the other on its own"
+  end
+
   test "marking unreviewed puts the row and its companions back" do
     first = create_transaction(account: @card, name: "Loja 1/2", amount: 50)
     second = create_transaction(account: @card, name: "Loja 2/2", amount: 50, date: 1.month.from_now.to_date)

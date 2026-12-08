@@ -646,7 +646,7 @@ class TransactionsController < ApplicationController
     end
 
     def awaiting_review_count
-      Current.annotatable_entries.awaiting_review.count
+      Current.annotatable_entries.awaiting_review_count
     end
 
     def uncategorized_count_cache_key
