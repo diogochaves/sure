@@ -33,6 +33,8 @@ class TransactionsController < ApplicationController
     # Future-dated rows (card installments to come) get their own folded
     # block instead of filling the top of the list.
     base_scope = base_scope.merge(Entry.excluding_scheduled) if hide_scheduled?
+    # The summary counts rows as the list draws them, a transfer as one.
+    @folded_transfers_count = Transfer.both_legs_in(base_scope).count
     base_scope = base_scope
                        .reverse_chronological
                        .includes(
