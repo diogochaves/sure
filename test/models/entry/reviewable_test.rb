@@ -84,6 +84,22 @@ class Entry::ReviewableTest < ActiveSupport::TestCase
     assert_equal 2, Entry.awaiting_review_count, "a leg already reviewed leaves the other on its own"
   end
 
+  test "reviewing redoes the transactions summary's cached totals under a review filter" do
+    family = families(:dylan_family)
+    entry = create_transaction(amount: -50)
+    with_cache = ActiveSupport::Cache::MemoryStore.new
+    Rails.stubs(:cache).returns(with_cache)
+    income = -> { Transaction::Search.new(family, filters: { "review_status" => [ "awaiting" ] }).totals.income_money }
+
+    before = income.call
+    travel 1.second
+    entry.mark_reviewed!
+    assert_equal before - Money.new(50, family.currency), income.call
+    travel 1.second
+    entry.mark_unreviewed!
+    assert_equal before, income.call
+  end
+
   test "marking unreviewed puts the row and its companions back" do
     first = create_transaction(account: @card, name: "Loja 1/2", amount: 50)
     second = create_transaction(account: @card, name: "Loja 2/2", amount: 50, date: 1.month.from_now.to_date)
