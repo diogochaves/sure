@@ -42,6 +42,15 @@ module Entry::Reviewable
   end
 
   class_methods do
+    # How many items the review queue holds, as the transactions list shows
+    # them: a transfer whose two legs both await review is one row there, and
+    # reviewing either leg reviews both.
+    def awaiting_review_count
+      queue = awaiting_review
+      transaction_ids = queue.select(:entryable_id)
+      queue.count - Transfer.where(inflow_transaction_id: transaction_ids, outflow_transaction_id: transaction_ids).count
+    end
+
     # Marks the entries, their installment siblings and their transfers' other
     # legs as reviewed. Returns the ids that changed.
     def mark_reviewed!(entry_ids, at: Time.current)

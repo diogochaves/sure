@@ -40,7 +40,7 @@ class NavAttention
     return nil unless user.preview_features_enabled?
 
     entries = family.entries.joins(:account).merge(Account.annotatable_by(user))
-    Signal.from(pending: { unreviewed: entries.awaiting_review.count })
+    Signal.from(pending: { unreviewed: entries.awaiting_review_count })
   end
 
   # Overdue bills, bills coming due that won't pay themselves, and detected
