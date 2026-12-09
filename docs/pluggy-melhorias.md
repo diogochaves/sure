@@ -432,3 +432,31 @@ código: isso é papel das regras e da IA do Sure.
   precisa de remendo para bancos que mandam o indicador errado. Registrar com
   `DebugLogEntry.capture` quando sinal e `type` discordarem, e só mudar se o
   live mostrar que o sinal é que está errado.
+
+## 9. Achados da conferência de investimentos (pergunta do JJ no #6275)
+
+**PR:** #6275 (investments).
+
+O Sure não tem pipeline compartilhado de investimentos: cada corretora tem
+seus próprios `HoldingsProcessor`, `ActivitiesProcessor` e `DataHelpers` e
+chama o `Account::ProviderImportAdapter`. O nosso segue esse formato e não
+repete nenhum helper compartilhado. Ficaram três pontos:
+
+- **Criar título em transação própria.** Envolver o create de
+  `unlisted_security` (nosso `investments/data_helpers.rb:35`) em
+  `Security.transaction(requires_new: true)`, como IBKR
+  (`ibkr_account/data_helpers.rb:189`) e Trade Republic
+  (`trade_republic_account/data_helpers.rb:311`). Prometido na resposta ao JJ.
+- **Um leitor de data só.** Trocar `ActivitiesProcessor#movement_date`
+  (`:162`) pelo `PluggyAccount::DataHelpers#parse_date`. Cuidado: uma data
+  com hora passa a ser lida no fuso da família; conferir os testes. Prometido
+  na resposta ao JJ.
+- **Preço estimado em título compartilhado (verificar).** Preços são globais
+  por título. Um título de renda fixa identificado por `code`/`isin` (Tesouro
+  Direto) recebe os preços estimados do `FixedIncomePricer` de qualquer conta
+  que tenha sincronizado por último, e o pricer apaga os estimados nas datas
+  que conhece (`fixed_income_pricer.rb:51`). Com duas conexões que tenham o
+  mesmo título (a da esposa do Diogo, por exemplo), uma pode reescrever a
+  estimativa da outra. Para Tesouro o preço unitário é o mesmo de mercado, então
+  o erro deve ser pequeno, mas é preciso medir. CDBs usam o id da Pluggy e não
+  são afetados.
