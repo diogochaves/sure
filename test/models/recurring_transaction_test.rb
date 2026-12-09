@@ -2065,6 +2065,29 @@ class RecurringTransactionTest < ActiveSupport::TestCase
   # payment posting earlier in the month than the expected day skips the occurrence
   # still ahead this month: rent due on the 29th, last paid on the 6th, is stored as
   # due next month. Bills must not repeat that to the user.
+  test "order_by_next_due follows the open occurrence, snoozes included, and the hint without one" do
+    travel_to Date.new(2026, 12, 8) do
+      paid_ahead = create_rent(10, name: "Paid ahead", next_expected_date: Date.new(2026, 12, 10))
+      paid_ahead.recurring_occurrences.delete_all
+      paid_ahead.recurring_occurrences.create!(family: @family, original_due_on: Date.new(2026, 12, 10),
+        due_on: Date.new(2026, 12, 10), currency: "USD").close!("paid", source: "auto")
+      paid_ahead.recurring_occurrences.create!(family: @family, original_due_on: Date.new(2027, 1, 10),
+        due_on: Date.new(2027, 1, 10), currency: "USD")
+
+      snoozed = create_rent(20, name: "Snoozed", next_expected_date: Date.new(2026, 12, 9))
+      snoozed.recurring_occurrences.delete_all
+      snoozed.recurring_occurrences.create!(family: @family, original_due_on: Date.new(2026, 12, 9),
+        due_on: Date.new(2026, 12, 9), currency: "USD").snooze!(Date.new(2026, 12, 20))
+
+      unmaterialized = create_rent(30, name: "Unmaterialized", next_expected_date: Date.new(2026, 12, 15))
+      unmaterialized.recurring_occurrences.delete_all
+
+      ordered = @family.recurring_transactions.where(id: [ paid_ahead, snoozed, unmaterialized ]).order_by_next_due
+      assert_equal [ "Unmaterialized", "Snoozed", "Paid ahead" ], ordered.map(&:name)
+      assert_equal ordered.map(&:next_due_date), ordered.map(&:next_due_date).sort
+    end
+  end
+
   test "next_due_date corrects a stored date that skipped this month's occurrence" do
     travel_to Date.new(2026, 8, 13) do
       recurring = build_recurring(
