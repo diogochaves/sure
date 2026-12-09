@@ -316,7 +316,26 @@ custo ao lote de abertura das posições sem histórico, mesmo sem o sintético.
 
 ## 5. Classificar pelo código de categoria da Pluggy
 
-**PRs:** #6302 (card payment) e #6274. **Prioridade:** média.
+**PRs:** #6302 (card payment) e #6274. **Prioridade:** média. **Feito em
+2026-12-09**, no ar (imagem 00427c87c), sem push.
+
+Commits: `pluggy-core` 325fb8007 (kind e `category_id`) + d0889d609
+(guia: itens 1, 2 e 5); `pluggy-card-payment` 1b3e4ebb8 (`CardPayment` pelo
+código); cherry-picks na `pluggy-investments`, na `chaves` e na `pluggy`.
+
+Conferido em `GET /categories` (130 categorias; a tabela do relatório D bate).
+Ficou: `04` e `03` viram `funds_movement`, menos `0401` (saque, que é gasto) e
+`0306` (juros e dividendos, que são receita). `05060000` ("Transfer - Internal")
+**não** entra: no Itaú são as entradas de pró-labore da Enfoque e o aluguel
+da GRPQA, que são receita. Sem `cc_payment` na entrada do cartão (opção B):
+os 19 pagamentos de fatura do live já estavam casados e confirmados.
+
+**Sem releitura do histórico.** Uma releitura completa na cópia mudaria só 10
+tipos (aplicações "Investments" saindo do Nubank e do Itaú, entre 12/2025 e
+08/2026, que continuam contando como gasto), mas reescreveria a data de 99
+lançamentos do Ultravioleta e pioraria o fechamento das faturas, de ≈ 29 para
+−2.578 a +111 entre 12/2025 e 11/2026. Como a primeira sync de uma conexão
+nova também lê tudo, isso precisa ser entendido antes do push: ver o item 11.
 
 O `categoryId` da Pluggy tem 8 dígitos; os dois primeiros são o grupo. Os que
 importam aqui:
@@ -540,3 +559,15 @@ A soma das parcelas futuras do item 1 precisa usar a data ajustada
 
 **Falta:** fechar o PR #1 com o comentário em
 `~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`.
+
+## 11. Datas do cartão numa leitura completa
+
+**PR:** #6274 (core). **Prioridade:** alta. Achado no ensaio do item 5
+(2026-12-09).
+
+Uma releitura completa do Ultravioleta muda a data de 99 lançamentos antigos:
+≈ 36 parcelas que a regra do item 10 manda de 1 a 6 meses para a frente, e
+≈ 62 que a Pluggy hoje informa com outra data, no mesmo mês. Com isso, o saldo
+no fechamento deixa de bater com a fatura paga. Em investigação (subagente,
+sobre um export da cópia).
+
