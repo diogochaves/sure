@@ -563,7 +563,10 @@ A soma das parcelas futuras do item 1 precisa usar a data ajustada
 ## 11. Datas do cartão numa leitura completa
 
 **PR:** #6274 (core). **Prioridade:** alta. Achado no ensaio do item 5 e
-**feito em 2026-12-09**, só local, sem push. Commits: `pluggy-core`
+**feito em 2026-12-09**, enviado e no ar (imagem 5c02242bb), com releitura
+completa das contas Pluggy no deploy. **Aguardando** a revisão da regra por
+uma sessão Fable: ver se "várias parcelas no mesmo dia, cada uma numa fatura"
+é o melhor critério. Commits: `pluggy-core`
 319977eb0; `pluggy-investments` c49b5d19d; `pluggy-card-payment` 477554812;
 `chaves` cde8f3dca; `pluggy` d7844516c (merge).
 
