@@ -2256,6 +2256,27 @@ end
     Rails.cache = original_cache
   end
 
+  test "upcoming leaves out a bill whose cycle is already paid" do
+    series = recurring_transactions(:netflix_subscription)
+    due_on = series.next_expected_date
+    series.recurring_occurrences.create!(family: series.family, original_due_on: due_on, due_on: due_on,
+      currency: "USD").close!("paid", source: "auto")
+
+    get transactions_url
+    assert_response :success
+    assert_select "#upcoming-group-#{due_on}", 0
+  end
+
+  test "upcoming lists an open cycle on its due date" do
+    series = recurring_transactions(:netflix_subscription)
+    due_on = series.next_expected_date
+    series.recurring_occurrences.create!(family: series.family, original_due_on: due_on, due_on: due_on, currency: "USD")
+
+    get transactions_url
+    assert_response :success
+    assert_select "#upcoming-group-#{due_on}", 1
+  end
+
   test "index renders when the projected_recurring cache holds records from an older schema" do
     # Regression: the cache used to hold whole RecurringTransaction objects. After
     # an upgrade that added columns (e.g. payment_url in 0.7.5), the entry written
