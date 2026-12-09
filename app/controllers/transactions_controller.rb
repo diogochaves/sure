@@ -94,20 +94,19 @@ class TransactionsController < ApplicationController
     # Load projected recurring transactions for next 10 days. Only the IDs are
     # cached: cached ActiveRecord objects outlive schema changes across
     # upgrades and raise MissingAttributeError for columns added since.
+    window = [ Date.current, 10.days.from_now.to_date ]
     projected_recurring_ids = Rails.cache.fetch(projected_recurring_cache_key, expires_in: 1.day) do
       Current.family.recurring_transactions
                     .accessible_by(Current.user)
-                    .active
-                    .where("next_expected_date <= ? AND next_expected_date >= ?",
-                           10.days.from_now.to_date,
-                           Date.current)
+                    .expecting_payment_between(*window)
                     .pluck(:id)
     end
     @projected_recurring = if projected_recurring_ids.empty?
       []
     else
       Current.family.recurring_transactions.accessible_by(Current.user)
-                    .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob }).to_a
+                    .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob })
+                    .filter_map { |series| series.upcoming_payment(*window)&.then { |payment| [ series, payment ] } }
     end
 
     if helpers.preview_features_enabled?
@@ -668,8 +667,9 @@ class TransactionsController < ApplicationController
     end
 
     def projected_recurring_cache_key
-      "transactions_projected_recurring/v6/#{Current.family.id}/#{Current.user.id}/#{Date.current}/" \
-        "#{Current.family.recurring_transactions_version}/#{Current.family.accounts_status_version}/" \
+      "transactions_projected_recurring/v7/#{Current.family.id}/#{Current.user.id}/#{Date.current}/" \
+        "#{Current.family.recurring_transactions_version}/#{Current.family.recurring_occurrences_version}/" \
+        "#{Current.family.accounts_status_version}/" \
         "#{Current.family.recurring_transaction_merchants_version}/#{Current.account_share_version}"
     end
 

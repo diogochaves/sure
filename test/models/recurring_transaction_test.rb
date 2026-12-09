@@ -2398,7 +2398,61 @@ class RecurringTransactionTest < ActiveSupport::TestCase
     assert_nil @family.recurring_transactions.covering(foreign)
   end
 
+  test "a cycle already paid is not an upcoming payment even while the stored hint still names it" do
+    series = upcoming_series
+    window = [ Date.current, 10.days.from_now.to_date ]
+    series.recurring_occurrences.create!(family: series.family, original_due_on: series.next_expected_date,
+      due_on: series.next_expected_date, currency: "USD").close!("paid", source: "auto")
+    series.recurring_occurrences.create!(family: series.family, original_due_on: series.next_expected_date + 1.month,
+      due_on: series.next_expected_date + 1.month, currency: "USD")
+
+    assert_not_includes RecurringTransaction.expecting_payment_between(*window), series
+    assert_nil series.upcoming_payment(*window)
+  end
+
+  test "the upcoming payment is the open occurrence in the window, at what is left to pay" do
+    series = upcoming_series
+    window = [ Date.current, 10.days.from_now.to_date ]
+    due_on = 3.days.from_now.to_date
+    series.recurring_occurrences.create!(family: series.family, original_due_on: due_on, due_on: due_on,
+      currency: "USD", expected_amount: 20)
+
+    assert_includes RecurringTransaction.expecting_payment_between(*window), series
+    assert_equal RecurringTransaction::UpcomingPayment.new(due_on: due_on, amount: 20), series.upcoming_payment(*window)
+  end
+
+  test "a snoozed occurrence is upcoming on the day it was snoozed to" do
+    series = upcoming_series
+    window = [ Date.current, 10.days.from_now.to_date ]
+    occurrence = series.recurring_occurrences.create!(family: series.family, original_due_on: 3.days.from_now.to_date,
+      due_on: 3.days.from_now.to_date, currency: "USD")
+    occurrence.snooze!(20.days.from_now.to_date)
+
+    assert_not_includes RecurringTransaction.expecting_payment_between(*window), series
+  end
+
+  test "a series with no occurrences yet falls back to its stored next date" do
+    series = upcoming_series
+    window = [ Date.current, 10.days.from_now.to_date ]
+
+    assert_includes RecurringTransaction.expecting_payment_between(*window), series
+    assert_equal RecurringTransaction::UpcomingPayment.new(due_on: series.next_expected_date, amount: series.amount),
+      series.upcoming_payment(*window)
+  end
+
   private
+    # A series due in five days with no occurrences, so each test lays out
+    # exactly the cycles it is about.
+    def upcoming_series
+      series = @family.recurring_transactions.create!(
+        merchant: @merchant, account: @account, amount: 15.99, currency: "USD", expected_day_of_month: 5,
+        last_occurrence_date: 1.month.ago.to_date, next_expected_date: 5.days.from_now.to_date,
+        status: "active", occurrence_count: 3
+      )
+      series.recurring_occurrences.delete_all
+      series
+    end
+
     # A detected bill on the outflow side of what later turns out to be a
     # monthly move between two of the family's own accounts.
     def transfer_shaped_suggestion(status: "suggested", manual: false, destination_account: nil, dedup_scope: "")

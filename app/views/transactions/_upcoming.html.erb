@@ -6,7 +6,7 @@
       <p class="col-span-2 col-start-11 md:col-start-auto justify-self-end md:block"><%= t("transactions.show.amount") %></p>
     </div>
     <div class="space-y-6">
-      <% @projected_recurring.group_by(&:next_expected_date).sort.each do |date, transactions| %>
+      <% @projected_recurring.group_by { |_series, payment| payment.due_on }.sort.each do |date, transactions| %>
         <div id="upcoming-group-<%= date %>" class="bg-container-inset rounded-xl p-1 w-full">
           <div class="py-2 px-4 flex items-center justify-between font-medium text-xs text-secondary">
             <p class="uppercase space-x-1.5">
@@ -16,8 +16,8 @@
             </p>
           </div>
           <div class="bg-container shadow-border-xs rounded-lg">
-            <% transactions.each do |recurring_transaction| %>
-              <%= render "recurring_transactions/projected_transaction", recurring_transaction: recurring_transaction %>
+            <% transactions.each do |recurring_transaction, payment| %>
+              <%= render "recurring_transactions/projected_transaction", recurring_transaction: recurring_transaction, payment: payment %>
             <% end %>
           </div>
         </div>
