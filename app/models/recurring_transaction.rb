@@ -528,6 +528,20 @@ class RecurringTransaction < ApplicationRecord
   # An active recurring expense you owe someone: transfers are internal moves and
   # income is not owed, so neither belongs on a list of things to pay. No minimum
   # amount, since any threshold is wrong in some currency; pause handles the rest.
+  # Orders by the date #next_due_date reports: the effective due date of the
+  # earliest open occurrence, or the stored hint for a series with none open.
+  # Ordering by the hint alone put a bill the matcher had already settled
+  # where its paid cycle used to be.
+  scope :order_by_next_due, -> {
+    first_open_due = RecurringOccurrence.open_status
+      .where("recurring_occurrences.recurring_transaction_id = recurring_transactions.id")
+      .order(:due_on)
+      .limit(1)
+      .select(Arel.sql(RecurringOccurrence::EFFECTIVE_DUE_ON_SQL))
+
+    order(Arel.sql("COALESCE((#{first_open_due.to_sql}), recurring_transactions.next_expected_date) ASC"))
+  }
+
   scope :bills, -> { active.outflows }
 
   # Money leaving the family: not a transfer between its own accounts, and not
