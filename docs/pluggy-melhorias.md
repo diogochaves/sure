@@ -12,36 +12,27 @@ Regras da casa: cada item vira commit novo na branch do PR a que pertence
 liberar. Os PRs estão em draft até essa rodada terminar. O que não cabe num PR
 aberto vira PR novo depois.
 
-Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7.
+Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
+(feito: o do #6302).
 
-## 0. A `main` mudou o kit e quebra a nossa integração
+## 0. Trazer a `main` para as branches
 
-**PRs:** os três. **Prioridade:** antes de tudo.
+**Feito em 2026-12-09** nas três branches dos PRs (merge, não rebase): sem
+conflitos, suíte inteira verde (só a `ReleaseWorkflowTest`, que falha nesta
+máquina pelo `tag.gpgSign`), rubocop limpo nos arquivos da Pluggy.
 
-As branches dos PRs estão 586 commits atrás da `main`.
+**Falta no fork (`pluggy`):** o f713c6f3e fez o `indexed_accounts` do kit
+receber `accountable_type` (`provider_item/account_flow.rb:508`) e filtrar as
+contas pelo tipo ao vincular (`:195`, `:240`). O nosso commit só do fork
+0ee21f930 sobrescreve `indexed_accounts` sem argumento e faz esse mesmo filtro
+à mão, então quebra com `ArgumentError` quando a `main` entrar na `pluggy`. Ao
+fazer esse merge, provavelmente dá para apagar a sobrescrita em vez de
+consertá-la; conferir que a vinculação continua oferecendo só contas do tipo
+certo.
 
-- **f713c6f3e:** o `indexed_accounts` do kit passou a receber `accountable_type`
-  (`provider_item/account_flow.rb:508`, chamado em `:190` e `:239`). O nosso
-  `PluggyItem::AccountFlow#indexed_accounts` não recebe argumento e guarda um
-  valor só em cache (nosso `pluggy_item/account_flow.rb:28-30`), então dá
-  `ArgumentError` depois do merge. Correção: receber o tipo e guardar o cache
-  por tipo. O mesmo commit adicionou `account_type_options_by_account:` ao
-  `AccountSetupComponent` e hooks opcionais novos: ver se algum serve para nós.
-- **14b20116b:** `CardComponent.whole_connection_visible?` virou método de
-  classe e `all_accounts_visible?` saiu. Isso dá conflito de texto com a nossa
-  linha `attention` no card (nosso `card_component.rb:76-86`,
-  `.html.erb:29-37`).
-- **e0d09863f** tirou `variant: :classic` dos componentes do kit. Não usamos.
-- O resto do que chamamos não mudou: `import_transaction`, `import_trade`,
-  `import_holding`, `find_or_create_merchant`, `set_current_balance`,
-  `declares_connection`, `ProviderItem::Syncer`. O `import_trade` agora mantém
-  um rótulo que o usuário editou; o `import_holding` grava
-  `price_at_parity: false`. Nenhum dos dois muda nossas chamadas.
-
-**Como fazer:** fazer merge da `main` em `pluggy-core`, corrigir o
-`indexed_accounts`, rodar a suíte inteira, e repetir em `pluggy-investments` e
-`pluggy-card-payment`. Merge, não rebase, para não reescrever o que já foi
-revisado.
+Outras mudanças da `main` que tocam o kit: 14b20116b fez
+`CardComponent.whole_connection_visible?` virar método de classe (entrou sem
+conflito), e e0d09863f tirou `variant: :classic` (não usamos).
 
 ## 1. Bug: parcelas futuras somam ao saldo passado do cartão
 
