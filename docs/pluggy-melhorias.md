@@ -54,10 +54,19 @@ Situação:
   (`~/code/prumo/gestao/.local/sure/limpa-conferencias-ultravioleta.rb`) apagou
   os 8 pontos de conferência. Depois da sync, a foto do live ficou igual à do
   ensaio: saldo de R$ 2.259,05 e projetado de R$ 5.181,36.
-- **Resíduo de ≈ R$ 29:** no fechamento, o saldo fica ≈ R$ 29,24 acima da
-  fatura paga em quase todos os meses desde 06/2025 (em alguns, entre 6 e 27).
-  Esse resíduo já existia antes da correção, somado às parcelas. Falta descobrir
-  que lançamento a âncora conta e a fatura não.
+- **Resíduo de ≈ R$ 29:** no fechamento (dia 1º, conferido), o saldo fica
+  ≈ R$ 29,24 acima da fatura paga desde 12/2025; antes, entre 6 e 29. É um
+  deslocamento constante, então vem da âncora de hoje, não de um lançamento.
+  O mais provável (subagente, 2026-12-09): o saldo da Pluggy já conta compras
+  que o feed de transações ainda não mandou (os lançamentos chegam 1 a 2 dias
+  depois da data; nada depois de 05/12 tinha entrado), mais uma linha de
+  06/12 que a Pluggy deixou de mandar e o reconciler apagou em 08/12
+  (`f25860c9-9838-4d52-af43-a3a37bb89106`). Descartados: duplicatas, as
+  Amazon 3/4 e 4/4 excluídas, pares de IOF, estornos, linhas futuras (somam
+  exatamente 2.922,31) e pendentes. **Conferir:** se o resíduo cai para ≈ 0
+  quando as compras de 06 a 09/12 forem importadas. Se não cair, ancorar o
+  histórico no total de cada fatura fechada (`/bills?accountId=`) e deixar o
+  saldo de hoje só para os dias depois do último fechamento.
 
 O saldo de cartão que a Pluggy informa é o limite usado. Ele já inclui as
 parcelas cobradas nas faturas dos próximos meses. A Pluggy devolve essas
@@ -126,7 +135,26 @@ pagas, e o projetado do gráfico é R$ 5.181,36.
 
 ## 2. Avisar de conexão parada e de consentimento perto de vencer
 
-**PR:** #6274 ou PR novo. **Prioridade:** média.
+**PR:** #6274 (core). **Prioridade:** média. **Feito em 2026-12-09**, só local,
+sem push.
+
+Commits: `pluggy-core` e1ea06be2; `pluggy-investments` d288519f2;
+`pluggy-card-payment` f2453e924; `chaves` 270c0338d; `pluggy` 3e6a28116
+(merge). A migração (`20261209120000`) só acrescenta duas colunas a
+`pluggy_items`, sem dados. Os valores entram na primeira sync depois do
+deploy.
+
+Como ficou: `PluggyItem#connection_warning` (consentimento a 14 dias ou
+menos, banco sem atualização há 3 dias ou mais; `requires_update` tem
+precedência). O aviso aparece na linha de atenção do card, nos detalhes de
+saúde da sync e em Configurações → Bank sync (`pluggy_summary`, que agora
+também mostra quando uma conexão Pluggy precisa do usuário). O log registra
+o aviso e o `requires_update` só quando começam.
+
+No live em 2026-12-09 (`pluggy-check.sh`): as quatro conexões estavam
+`UPDATED`, com a última atualização do banco entre 14 h e 23 h antes, e
+consentimento até 11/05/2027. O limite de 3 dias vale até haver histórico
+nas colunas novas.
 
 Hoje só tratamos o consentimento já vencido, e `LOGIN_ERROR`,
 `WAITING_USER_INPUT` e as execuções que pedem o usuário
