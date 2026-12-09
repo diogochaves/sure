@@ -1,30 +1,57 @@
 # Pluggy: bugs e ideias de melhoria
 
 Lista de trabalho da integração Pluggy, para os testes manuais com mais de uma
-conexão. Nada daqui foi decidido. Cada item diz o problema, como resolver do
-jeito do Sure (kit de provedores e padrões dos outros adapters) e o que
-verificar antes.
+conexão. Cada item diz o problema, o desenho no padrão do Sure (kit de
+provedores e o que os outros adapters já fazem), os arquivos, os testes que
+servem de modelo e o que conferir antes. As referências `arquivo:linha` são da
+`main` em `e4024fe86` (2026-12-09), salvo quando dizem "nosso".
 
-Regras da casa: um item vira commit novo na branch do PR a que pertence
+Regras da casa: cada item vira commit novo na branch do PR a que pertence
 (`pluggy-core` → #6274, `pluggy-investments` → #6275, `pluggy-card-payment` →
 #6302), com cherry-pick para as outras e para `pluggy`, sem push até o Diogo
-liberar. O que não cabe num PR aberto vira PR novo depois que esses entrarem.
+liberar. Os PRs estão em draft até essa rodada terminar. O que não cabe num PR
+aberto vira PR novo depois.
+
+Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7.
+
+## 0. A `main` mudou o kit e quebra a nossa integração
+
+**PRs:** os três. **Prioridade:** antes de tudo.
+
+As branches dos PRs estão 586 commits atrás da `main`.
+
+- **f713c6f3e:** o `indexed_accounts` do kit passou a receber `accountable_type`
+  (`provider_item/account_flow.rb:508`, chamado em `:190` e `:239`). O nosso
+  `PluggyItem::AccountFlow#indexed_accounts` não recebe argumento e guarda um
+  valor só em cache (nosso `pluggy_item/account_flow.rb:28-30`), então dá
+  `ArgumentError` depois do merge. Correção: receber o tipo e guardar o cache
+  por tipo. O mesmo commit adicionou `account_type_options_by_account:` ao
+  `AccountSetupComponent` e hooks opcionais novos: ver se algum serve para nós.
+- **14b20116b:** `CardComponent.whole_connection_visible?` virou método de
+  classe e `all_accounts_visible?` saiu. Isso dá conflito de texto com a nossa
+  linha `attention` no card (nosso `card_component.rb:76-86`,
+  `.html.erb:29-37`).
+- **e0d09863f** tirou `variant: :classic` dos componentes do kit. Não usamos.
+- O resto do que chamamos não mudou: `import_transaction`, `import_trade`,
+  `import_holding`, `find_or_create_merchant`, `set_current_balance`,
+  `declares_connection`, `ProviderItem::Syncer`. O `import_trade` agora mantém
+  um rótulo que o usuário editou; o `import_holding` grava
+  `price_at_parity: false`. Nenhum dos dois muda nossas chamadas.
+
+**Como fazer:** fazer merge da `main` em `pluggy-core`, corrigir o
+`indexed_accounts`, rodar a suíte inteira, e repetir em `pluggy-investments` e
+`pluggy-card-payment`. Merge, não rebase, para não reescrever o que já foi
+revisado.
 
 ## 1. Bug: parcelas futuras somam ao saldo passado do cartão
 
 **PR:** #6274 (core). **Prioridade:** alta.
 
 O saldo de cartão que a Pluggy informa é o limite usado. Ele já inclui as
-parcelas cobradas nas faturas dos próximos meses. Essas parcelas vêm como
-transações datadas no mês da fatura delas, mesmo sem `dateTo`, e nós as
-importamos como lançamentos agendados (não pendentes, porque já têm
+parcelas cobradas nas faturas dos próximos meses. A Pluggy devolve essas
+parcelas como transações datadas no mês da fatura delas, mesmo sem `dateTo`, e
+nós as importamos como lançamentos agendados (não pendentes, porque já têm
 `billPostDate`).
-
-O `Balance::ReverseCalculator` parte da âncora de hoje e volta no tempo, e
-lançamentos com data futura não entram no cálculo
-(`Balance::ForwardCalculator#calc_end_date`). Como a âncora é o saldo cheio da
-Pluggy, todo dia passado fica devendo também as parcelas futuras, e nenhuma
-fatura paga fecha em zero.
 
 Medido no live em 2026-12-09, Nubank Ultravioleta:
 
@@ -34,68 +61,165 @@ Medido no live em 2026-12-09, Nubank Ultravioleta:
 | Lançamentos com data futura (47, até 2027-08-23) | R$ 2.922,31 |
 | Devido até hoje | R$ 2.259,05 |
 
-**Como resolver:** em `PluggyAccount::Processor#upsert_balance`, para cartão,
-ancorar o saldo da Pluggy menos a soma líquida (cobranças menos créditos) dos
-lançamentos do snapshot datados depois de hoje que não estão pendentes. Os
-lançamentos futuros continuam importados, como agendados, e cada um entra no
-saldo quando chega a data dele. Não importá-los até a data (outra saída
-possível) esconderia do usuário as parcelas que ele já sabe que vêm.
+**Como o Sure trata lançamentos futuros:**
+- `Entry#scheduled?` é `date > Date.current` (`entry.rb:568`). O cálculo de
+  saldo os deixa de fora: `Balance::SyncCache` os descarta (`sync_cache.rb:125`),
+  `ForwardCalculator#calc_end_date` para em hoje (`forward_calculator.rb:141`)
+  e o `Materializer` ignora linhas de saldo futuras (`materializer.rb:178`).
+- O `ReverseCalculator` volta no tempo a partir da âncora
+  (`reverse_calculator.rb:5-17`), então a âncora precisa ser o saldo do fim do
+  próprio dia.
+- `Account#projected_balance_money` (`account.rb:68-84, 1039-1071`) soma o
+  saldo aos lançamentos agendados para o valor "projetado" do gráfico. Hoje
+  ele conta as parcelas duas vezes.
+- Orçamento, demonstrativo e relatórios já deixam agendados de fora
+  (`excluding_scheduled`). Nada a mudar lá.
 
-**Cuidados:**
-- Usar o mesmo valor que o lançamento recebe (`amountInAccountCurrency` em
-  compra no exterior) e a mesma regra de sinal do processor.
-- "Hoje" é o dia da família (`Time.zone`), o mesmo que `parse_date` usa.
-- Teste: cartão com uma parcela futura e um estorno futuro, com âncora e
-  histórico conferidos.
-- Depois do deploy, conferir que o histórico do Ultravioleta fecha as faturas
-  pagas.
+Nenhum outro adapter recebe linhas futuras do provedor, e a `main` não tem
+mecanismo que tire agendados de um saldo de provedor. A subtração é nossa.
+
+**Desenho:** em `PluggyAccount::Processor`, seguindo o ajuste de pendentes do
+Enable Banking (`enable_banking_item/importer.rb:504-541`,
+`enable_banking_account/processor.rb:22-87`):
+
+1. **Ancorar depois das transações.** Plaid (`plaid_account/processor.rb:19-29,
+   118-140`), Redbark e Enable Banking importam primeiro e depois chamam
+   `set_current_balance(…, reuse_explained_anchor: transactions_ok)`. O nosso
+   ancora antes (nosso `processor.rb:27-28`) e não passa esse argumento.
+2. **Somar as parcelas futuras a partir do snapshot, não do banco.**
+   `scheduled_entries_total_money` contaria também lançamentos futuros
+   digitados à mão. Usar o mesmo valor e sinal que o lançamento recebe
+   (`parse_transaction_amount` e `foreign_operation` do processor), sem copiar
+   a regra, e pular as pendentes. Sem snapshot, não gravar âncora nenhuma em
+   vez de gravar o saldo cheio.
+3. **Âncoras antigas.** As âncoras de syncs anteriores viraram pontos de
+   conferência (`current_balance_manager.rb:178-191`) com o saldo inflado, e o
+   cálculo reinicia nelas. Conferir `valuations` de reconciliação do
+   Ultravioleta no live e decidir se a correção as recalcula ou se elas saem
+   com a próxima sync.
+
+Os lançamentos futuros continuam importados: o usuário vê as parcelas que já
+sabe que vêm, e cada uma entra no saldo na data dela, na sync seguinte.
+
+**Testes de modelo:** `test/models/enable_banking_item/importer_pending_balance_test.rb`,
+`test/models/account_test.rb:1078-1175`,
+`test/models/balance/forward_calculator_test.rb:89`,
+`test/models/balance/materializer_test.rb:175`,
+`test/models/plaid_account/processor_test.rb`. Um bom teste: depois da sync,
+o projetado é igual ao saldo da Pluggy, e o saldo de hoje é ele menos as
+parcelas.
+
+**Conferir depois do deploy:** o histórico do Ultravioleta fecha as faturas
+pagas, e o projetado do gráfico é R$ 5.181,36.
 
 ## 2. Avisar de conexão parada e de consentimento perto de vencer
 
 **PR:** #6274 ou PR novo. **Prioridade:** média.
 
-Hoje só tratamos o consentimento já vencido (`PluggyItem.attention_reason`).
-Faltam dois casos:
+Hoje só tratamos o consentimento já vencido, e `LOGIN_ERROR`,
+`WAITING_USER_INPUT` e as execuções que pedem o usuário
+(`PluggyItem.attention_reason`). Faltam:
 
 - **Conexão parada.** Uma conexão do Meu Pluggy pode parar de atualizar e
-  continuar respondendo `UPDATED`. O sinal é `lastUpdatedAt` antigo (mais de
-  3 dias, por exemplo). O Sure não tem como forçar a atualização, então o
-  usuário precisa saber que os dados pararam.
-- **Consentimento vencendo.** `consentExpiresAt` a menos de 14 dias. Quando
-  vence, a Pluggy devolve listas vazias e não erro, então avisar antes evita
-  um buraco nos dados.
+  continuar respondendo `UPDATED`. O sinal é `lastUpdatedAt` antigo. O Sure
+  não consegue forçar a atualização.
+- **Consentimento vencendo.** `consentExpiresAt` a menos de 14 dias. Vencido,
+  a Pluggy devolve listas vazias, não erro.
 
-**Como resolver:** um estado de aviso, não `requires_update`, porque os dados
-ainda chegam. Seguir o que o kit já mostra para o status da conexão e o padrão
-do Enable Banking com `session_expires_at`. Registrar no `DebugLogEntry` só
-quando o aviso aparece pela primeira vez, não em toda sync. Textos em `t()`,
-com pt-BR.
+São avisos: os dados ainda chegam, então não viram `requires_update`, não
+impedem a limpeza de contas e não mudam o status da conexão.
 
-**Verificar:** qual o intervalo normal de `lastUpdatedAt` nas conexões do
-live (Meu Pluggy atualiza mais ou menos uma vez por dia), para escolher o
-limite.
+**Como o kit mostra isso:** não há estado "parado" ou "vencendo"; os itens são
+`good` ou `requires_update`. Avisos não fatais vão nas estatísticas da sync,
+via `SyncStats::Collector#collect_data_quality_stats(sync, warnings:, details:)`
+(`concerns/sync_stats/collector.rb:174-190`), e o `ProviderSyncSummary` os
+mostra em "Health" (`provider_sync_summary.rb:236-252`), com textos em
+`provider_warnings.*`. A lista em Configurações → Bank sync vem de
+`SettingsHelper#provider_summary` (`settings_helper.rb:56-75`), onde `:warn`
+conta como "precisa de atenção". A Pluggy cai no resumo genérico, e uma
+conexão Pluggy que precisa de atualização aparece como ok lá hoje.
+
+**Quem já faz:**
+- **TrueLayer, o modelo mais próximo:** coluna `consent_expires_at`,
+  `consent_expiring_soon?(within: 14.days)` (`truelayer_item.rb:59`), aviso no
+  card com botão de reconectar (`_truelayer_item.html.erb:48-60`) e no painel,
+  e resumo próprio em Configurações (`settings_helper.rb:241-266`).
+- **Enable Banking:** `session_expires_at`, aviso em Configurações e no painel
+  a menos de 7 dias (`settings_helper.rb:189-223`).
+- **SimpleFIN:** `stale_sync_status` calculado na hora (`simplefin_item.rb:393-441`),
+  mais de 3 dias sem sync ou 14 sem transação nova.
+
+**Desenho:**
+- **Guardar:** duas colunas `datetime` em `pluggy_items`,
+  `consent_expires_at` e `upstream_updated_at` (de `lastUpdatedAt`), gravadas
+  pelo importer depois do `get_item`. Hoje o payload do item não é guardado.
+- **Calcular no modelo, na hora**, como TrueLayer e SimpleFIN:
+  `consent_expiring_soon?` (14 dias), `upstream_stale?` e
+  `connection_warning`, que devolve um dos dois ou nil. `requires_update` tem
+  precedência.
+- **Mostrar:**
+  - no card, a linha `attention` cai para `connection_warning` quando não há
+    `requires_update`, com `pluggy_items.pluggy_item.warnings.*`;
+  - no resumo da sync, um `PluggyItem::Syncer#perform_sync` que chama `super`
+    e depois `collect_data_quality_stats` com `provider_warnings.pluggy_*`. O
+    hook `collect_processing_warnings` não serve porque só roda com contas
+    ligadas;
+  - em Configurações, um `pluggy_summary` no molde do `truelayer_summary`,
+    reusando `meta.reconsent_needed` e `meta.reconsent_required`, mais um
+    `meta.no_recent_bank_update`.
+- **Registrar uma vez:** nenhum adapter faz isso hoje. Pôr um `code` em cada
+  aviso e só chamar `DebugLogEntry.capture` quando a sync anterior não tinha
+  esse código. Aproveitar e registrar o `requires_update` só quando o status
+  muda (`saved_change_to_status?`), não em toda sync como hoje (nosso
+  `importer.rb:122-140`).
+- Textos em en e pt-BR.
+
+**Testes de modelo:** `test/helpers/settings_helper_test.rb:102-150`,
+`test/models/truelayer_item_test.rb:77-120`,
+`test/models/lunchflow_item/lifecycle_test.rb:13-19`, o nosso
+`test/models/pluggy_item/importer_test.rb:53-95` e
+`test/components/provider_item/card_component_test.rb`.
+
+**Conferir antes:** o intervalo normal de `lastUpdatedAt` nas conexões do
+live, para escolher o limite (3 dias é o ponto de partida).
 
 ## 3. Reaplicação automática de renda fixa
 
 **PR:** #6275 (investments). **Prioridade:** média.
 
 Quando um CDB vence e o banco reaplica no mesmo dia, a Pluggy manda um SELL da
-posição antiga e um BUY de outra posição, com o mesmo valor líquido. Hoje
-lançamos uma retirada e um aporte na conta de investimentos que nunca casam
-com nada na conta corrente e ficam como transferências sem par.
+posição antiga e um BUY de outra, com o mesmo valor. Hoje lançamos uma
+retirada e um aporte na conta de investimentos que nunca casam com nada no
+banco.
 
-**Como resolver:** detectar o par (mesmo dia, posições diferentes, BUY igual
-ao `netAmount` do SELL) no `ActivitiesProcessor`. Manter os trades, que
-reconstroem o histórico das posições. Não lançar o par de caixa, ou lançá-lo
-como `funds_movement` interno que se anula. Rodar a detecção sobre o histórico
-lido inteiro, não só a janela.
+**Como os outros fazem:** quem tem caixa próprio (Plaid, SnapTrade, Questrade)
+lança reinvestimento como trade "Reinvestment", que o `FlowClassifier` trata
+como interno (`portfolio/flow_classifier.rb:72-81`). Entre as contas sem
+caixa, como a nossa, o Sharesight soma os dois lados num movimento só e não
+lança contrapartida quando ele dá zero (`sharesight/cash_router.rb:62`). É o
+padrão a seguir.
 
-**Cuidado:** um resgate de verdade seguido de uma aplicação de mesmo valor no
-mesmo dia seria lido como reaplicação. É raro, e o efeito é só não sugerir
-transferência para os dois.
+**Desenho** (no `ActivitiesProcessor`):
+- **Parear:** o líquido do SELL com o bruto do BUY, mesmo dia e moeda,
+  posições diferentes, diferença de até R$ 0,01, um para um, e só quando cada
+  lado é o único candidato do outro (regra do Redbark). Para cortar falsos
+  positivos: só renda fixa, e a posição vendida zerada.
+- **Lançar:** manter os dois trades e não chamar `import_cash` para o par. O
+  BUY pode ganhar o rótulo "Reinvestment".
+- **Rodar sobre o payload inteiro de cada sync**, não só a janela.
+- **Limpar** a retirada e o aporte que syncs anteriores já lançaram para o
+  par, salvo se protegidos ou em transferência.
+- **Não** lançar o par como `funds_movement`: assim ele ainda seria casado
+  automaticamente com a conta corrente.
 
-**Verificar:** se há reaplicações nos dados do live (Nubank, C6) antes de
-implementar.
+**Risco:** um resgate de verdade e uma aplicação de mesmo valor no mesmo dia
+seriam lidos como reaplicação. Com as restrições acima é raro, e o efeito é só
+não sugerir transferência para eles.
+
+**Testes de modelo:** `test/models/sharesight/cash_router_test.rb:84,160` e os
+nossos testes do `ActivitiesProcessor`.
+
+**Conferir antes:** se há reaplicações nos dados do live (Nubank, C6).
 
 ## 4. Aplicação que a Pluggy não manda
 
@@ -103,87 +227,217 @@ implementar.
 
 Algumas posições de renda fixa (visto no Nubank) vêm sem nenhum BUY no
 histórico, embora tragam `purchaseDate` ou `issueDate` e o valor aplicado
-(`amountOriginal`). Sem o BUY, o histórico da posição começa na primeira sync
-e o aporte não aparece para casar com a saída da conta corrente.
+(`amountOriginal`). Sem o BUY, o aporte não aparece para casar com a saída da
+conta corrente.
 
-**Como resolver:** quando o histórico da posição foi lido inteiro e não tem
-BUY, criar um a partir da posição, com external id próprio
-(`synthetic-<investment id>`) e marca em `extra["pluggy"]`. Se o BUY real
-chegar depois, ele assume o lugar do sintético e herda edições e
-transferência. Ver como isso conversa com o `FixedIncomePricer`, que já lê
-`amountOriginal` e `issueDate`.
+**Como os outros fazem:** nenhum adapter cria trade de abertura, e não há
+helper para isso. O cálculo reverso leva as unidades de hoje até
+`account.start_date` (`account.rb:880`), e as unidades que nenhum trade
+explica viram um lote de abertura custeado pelo `cost_basis` da posição
+(`holding/materializer.rb:66-75, 155-160`). Para trocar um lançamento
+provisório pelo real mantendo edições e transferência, o padrão é trocar o
+`external_id`: `TransactionIdRotation#rekey_entries!` do SimpleFIN
+(`simplefin_account/transaction_id_rotation.rb:38-50`).
 
-**Verificar:** quantas posições do live estão sem BUY (Nubank e Itaú, que já
-sabemos reportar menos movimentos).
+**Desenho:**
+- **Saber o que foi lido inteiro.** O importer passa a registrar quais
+  investimentos tiveram o histórico lido inteiro nesta sync. Hoje isso só se
+  deduz de `date_from.nil?` (nosso `importer.rb:232`), e o payload é
+  substituído a cada sync.
+- **Quando criar:** só renda fixa, histórico lido inteiro, nenhum BUY e nenhum
+  trade da Pluggy para o título. Data de `purchaseDate` (ou `issueDate`),
+  `amountOriginal` maior que zero.
+- **Primeira versão:** pular posições com qualquer SELL ou amortização no
+  histórico, para não ficar com unidades negativas antes da compra.
+- **Como lançar:** pelo `import_buy` que já temos, com ids `synthetic-<id>` e
+  `synthetic-<id>:in` e `extra["pluggy"]["synthetic"]` no trade e no caixa.
+- **Quando o BUY real chegar:** trocar o `external_id` dos dois lançamentos
+  para o id real e então importar normalmente. Só o primeiro BUY real assume
+  o lugar. Não mudar o valor de um caixa já ligado a transferência: registrar
+  no log.
+- **Cuidado:** o `import_trade` não protege o trade como o `import_transaction`
+  protege a transação. Ele reescreve quantidade, preço, valor e data em toda
+  sync (`provider_import_adapter.rb:760-763`).
+- **`FixedIncomePricer`:** ele usa o preço de compra só quando o título não
+  tem trades (nosso `fixed_income_pricer.rb:62-75`). Um trade sintético com a
+  mesma data e preço dá o mesmo ponto de partida: os dois devem usar um helper
+  comum.
+
+**Correção pequena à parte:** o `HoldingsProcessor` nunca passa `cost_basis:`
+(nosso `holdings_processor.rb:125`). Passar `amountOriginal / quantity` dá
+custo ao lote de abertura das posições sem histórico, mesmo sem o sintético.
+
+**Testes de modelo:** `test/models/sharesight/processor_test.rb:197,292,309`,
+`test/models/simplefin_item/importer_rotated_ids_test.rb:65`,
+`test/models/account/provider_import_adapter_test.rb`, e os nossos testes do
+`ActivitiesProcessor` e do pricer.
+
+**Conferir antes:** quantas posições do live estão sem BUY (Nubank e Itaú).
 
 ## 5. Classificar pelo código de categoria da Pluggy
 
-**PR:** #6302 (card payment) e #6274. **Prioridade:** média.
+**PRs:** #6302 (card payment) e #6274. **Prioridade:** média.
 
-O `PluggyAccount::CardPayment` compara o texto em inglês da categoria
-(`"Credit card payment"`). O `categoryId` é estável e mais preciso:
+O `categoryId` da Pluggy tem 8 dígitos; os dois primeiros são o grupo. Os que
+importam aqui:
 
-- `05100000`: pagamento de fatura de cartão.
-- `04xxxxxx`: transferência entre contas do mesmo titular.
-- `03xxxxxx`, menos `0306xxxx` (juros e dividendos, que são receita):
-  aplicação e resgate de investimento.
+- `05100000`: pagamento de fatura de cartão;
+- `04xxxxxx`: transferência entre contas do mesmo titular;
+- `03xxxxxx`, menos `0306xxxx`: aplicação e resgate de investimento;
+- `0306xxxx`: juros e dividendos, que são receita.
 
-**Como resolver:** trocar a comparação de texto pelo código no `CardPayment`.
-Para transferência e investimento, seguir o Up (`kind: funds_movement` em
-movimento interno) e o Brex (`cc_payment`): marcar o `kind` pelo código, de
-modo que uma transferência sem par no Sure (conta de outro banco não
-conectado) já fique fora do orçamento. O `Family#auto_match_transfers!`
-continua pareando quando a outra ponta existe, e a sugestão só vale depois de
-confirmada.
+Hoje o `CardPayment` compara o texto em inglês da categoria (nosso
+`card_payment.rb:16, 37-44`), e o `extra["pluggy"]` não guarda o `categoryId`
+(nosso `processor.rb:152-161`).
 
-**Cuidado:** não marcar `investment_contribution` só pelo código, porque esse
-kind conta como despesa no orçamento conforme a preferência do usuário. Ver
-qual kind os outros adapters dão a aplicações sem par.
+**Como os outros fazem:** o adapter passa `kind:` ao `import_transaction`
+como sugestão (`provider_import_adapter.rb:260-299`). Regras de rótulo e de
+empréstimo e uma transferência confirmada vencem a sugestão. Linhas editadas
+pelo usuário, travadas ou excluídas não são tocadas (`:74-118`), e passar nil
+nunca desfaz um kind anterior. O Up marca `funds_movement` quando há conta de
+contrapartida (`up_entry/processor.rb:127-133`), e o Brex marca `cc_payment` só
+na entrada do cartão (`brex_entry/processor.rb:89`). O casamento automático
+não filtra por kind (`auto_transfer_matchable.rb:568-640`), e o
+`Transfer#confirm!` define os kinds finais (`transfer.rb:225`). O único efeito
+de marcar antes é que a dica "Transferência?" pula essas linhas (`:245`); o
+diálogo manual continua mostrando.
+
+**Desenho:**
+- Guardar `category_id` no `extra["pluggy"]`.
+- `CardPayment` casa por `05100000`, com o texto em inglês como reserva para
+  linhas antigas que a Pluggy não manda mais.
+- `04xxxxxx` e `03xxxxxx` (menos `0306`) passam `kind: "funds_movement"`.
+  Uma transferência sem contrapartida no Sure (conta de outro banco) já fica
+  fora do orçamento. Com contrapartida, casar e confirmar continua funcionando
+  e o `confirm!` dá o kind final.
+- **Não** usar `investment_contribution` só pelo código: sem categoria, ele cai
+  em "Sem categoria", e conta ou não como gasto conforme a preferência da
+  família. Quando a conta de investimento está no Sure, casar e confirmar já
+  dá esse kind respeitando a preferência.
+- **Não** marcar `cc_payment` na saída da conta corrente: ela pode pagar um
+  cartão que não está no Sure.
+- Opcional, como o Brex: `cc_payment` na entrada do cartão. Acaba com o
+  "conta como receita até confirmar" (nosso `docs/providers/pluggy.md:156`),
+  mas o `CardPayment` passa a aceitar `cc_payment?` além de `standard?`.
+
+**Testes de modelo:** os do Up e do Brex para kind, e os nossos do
+`CardPayment`.
 
 ## 6. Sugerir categoria a partir da Pluggy
 
 **PR novo.** **Prioridade:** baixa.
 
-Hoje não sugerimos categoria nenhuma; só guardamos a da Pluggy em
-`extra["pluggy"]["category"]`.
+Hoje não sugerimos categoria.
 
-**Como resolver:** seguir Monobank e Redbark: um
-`PluggyAccount::Transactions::CategoryTaxonomy` que liga os grupos da Pluggy
-(dois primeiros dígitos do `categoryId`) às categorias padrão do Sure, e um
-`CategoryMatcher` com `Transactions::LocaleAwareCategoryMatching`, que compara
-com os nomes no idioma da família. Respeitar `enable_category_matcher` e
-incluir `PluggyAccount` em `Account::Linkable::CATEGORY_MATCHER_PROVIDER_TYPES`.
-Nada de categoria nos itens do ponto 5. Isso é melhor que casar o nome do
-grupo em português por igualdade, que só funciona quando o usuário criou a
-categoria com o nome exato da Pluggy.
+**Como os outros fazem:** o modelo é o Redbark. Uma taxonomia
+(`redbark_account/transactions/category_taxonomy.rb`,
+`CATEGORY_GROUPS = { código => { key:, aliases: } }`) liga os códigos do
+provedor às chaves das categorias padrão do Sure. Um `CategoryMatcher` com
+`Transactions::LocaleAwareCategoryMatching`
+(`concerns/transactions/locale_aware_category_matching.rb`) procura entre as
+categorias da família pelo nome padrão no idioma dela, depois no padrão, depois
+nos aliases. O processor (`redbark_account/transactions/processor.rb:143-171`)
+nunca cria categorias, respeita `enable_category_matcher?` e passa
+`category_id:` ao `import_transaction`, que aplica por `enrich_attribute` e
+respeita travas. Na dúvida, o código fica sem mapeamento: categoria errada é
+pior que nenhuma.
+
+**Desenho:**
+- `PluggyAccount::Transactions::CategoryTaxonomy` e `CategoryMatcher`, no
+  molde do Redbark, resolvendo pelo prefixo mais específico (8, 6, 4, depois
+  2 dígitos).
+- Sem mapeamento para os grupos do item 5 (transferência, investimento,
+  pagamento de cartão) nem para os genéricos.
+- Incluir `PluggyAccount` em `Account::Linkable::CATEGORY_MATCHER_PROVIDER_TYPES`
+  (`account/linkable.rb:83`).
+- Aliases em português (alimentação, restaurantes, mercado, moradia, educação,
+  lazer…).
+- A categoria da Pluggy vem antes da IA, que só pega linhas sem categoria
+  (`auto_categorizer.rb:196`), e não trava nada, então o nosso reconciler não
+  muda.
+
+**Chaves padrão do Sure** (`category.rb:119`): income, food_and_drink,
+groceries, shopping, transportation, travel, entertainment, healthcare,
+personal_care, home_improvement, mortgage_rent, utilities, subscriptions,
+insurance, sports_and_fitness, gifts_and_donations, taxes, loan_payments,
+services, fees, savings_and_investments.
+
+**Antes de escrever a taxonomia:** baixar a árvore real com `GET /categories`
+da Pluggy e fixá-la num teste, como o Redbark faz. A `main` não tem nomes
+padrão de categoria em pt-BR (só pt-PT); o nosso commit `b49e6fe9e` adiciona e
+ainda não está upstream. Sem ele, uma família pt-BR casa pelos nomes em
+inglês ou pelos aliases.
+
+**Testes de modelo:**
+`test/models/redbark_account/transactions/category_matcher_test.rb` (`:57`
+nomes traduzidos, `:127` fixa os códigos), Monobank
+`processor_test.rb:23,38,49`, `test/models/account/linkable_test.rb:66-83`.
 
 ## 7. Estabelecimento, contraparte e parcela
 
 **PR novo.** **Prioridade:** baixa.
 
-- **Estabelecimento.** Quando a Pluggy manda `merchant`, criar o
-  `ProviderMerchant` com `import_adapter.find_or_create_merchant`, como o
-  Plaid. O CNPJ do estabelecimento, quando vier, é um bom
-  `provider_merchant_id`.
-- **Contraparte de Pix e TED.** `paymentData.payer` e `paymentData.receiver`
-  trazem o nome de quem pagou ou recebeu. Muitas vezes é pessoa física, então
-  não vira merchant: guardar em `extra["pluggy"]`, onde regras podem usá-lo.
-- **Parcela.** `creditCardMetadata.installmentNumber` e `totalInstallments`
-  em `extra["pluggy"]["installment"]` (`3/10`), e talvez no nome. Hoje o nome
-  é só o texto do banco.
+**Como os outros fazem:** `ProviderMerchant` é uma tabela só, compartilhada
+entre todas as famílias. O Plaid usa o `merchant_entity_id` do provedor, com
+site e logo; os outros usam um hash do nome (`"<fonte>_merchant_<hash>"`).
+Contrapartes e a descrição original ficam em `extra["plaid"]`, substituído a
+cada sync (`plaid_entry/processor.rb:98-110`), e as regras alcançam o extra
+pelo `TransactionDetails`. A detecção de estabelecimento por IA
+(`auto_merchant_detector.rb:29-53`) só preenche o site de um merchant do
+provedor, então ela soma, não briga.
+
+**Desenho:**
+- **Estabelecimento:** só a partir de `merchant` da Pluggy, por
+  `find_or_create_merchant`, com id `pluggy_cnpj_<dígitos>` quando houver CNPJ
+  e hash do nome como reserva.
+- **Contraparte de Pix e TED:** nunca vira merchant, porque costuma ser pessoa
+  física e a tabela é compartilhada. Vai para `extra["pluggy"]["payment"]`:
+  método e nomes de pagador e recebedor, sem CPF.
+- **Parcela:** `extra["pluggy"]["installment"]` com número e total, e
+  `bill_post_date`.
+- **Também no extra:** `description_raw` e `merchant` como hash (nome, razão
+  social, CNPJ, categoria).
+- **Não pôr nada em notes:** o reconciler trata qualquer nota como trabalho do
+  usuário (nosso `reconciler.rb:94`), e essas linhas nunca seriam limpas.
+- **Não mudar o `name` agora:** ele é regravado em toda linha Pluggy sem trava
+  na sync seguinte e quebra regras de `=`/`!=` (`docs/llm-guides/providers.md:114-135`).
+- **Ajuste no reconciler:** a IA trava `merchant_id` quando preenche o site,
+  sem registro de enriquecimento. O nosso reconciler só considera automáticas
+  as travas de `ai` e `similar` (nosso `reconciler.rb:60-63`), então leria
+  essas linhas como editadas pelo usuário. Incluir `pluggy` na lista.
 
 Não fazer limpeza de nomes com listas fixas de lojas e frases em português no
 código: isso é papel das regras e da IA do Sure.
 
 ## 8. Pequenos
 
-- **Segredo vencido.** O segredo do cliente Pluggy vence em 180 dias. O
-  `/auth` responde `CLIENT_SECRET_EXPIRED`; mostrar uma mensagem própria
-  ("gere um novo segredo no painel da Pluggy") em vez de "credenciais
-  inválidas".
-- **Centavos.** A Pluggy manda floats como `55.900000000001`. Arredondar a
-  duas casas ao ler valores em `PluggyAccount::DataHelpers#parse_decimal`.
-- **Sinal pelo `type`.** Hoje o sinal vem do tipo de conta (cartão mantém,
-  banco inverte). Ler a direção de `type` (`DEBIT`/`CREDIT`) com o valor
-  absoluto é mais robusto. Verificar no live se algum lançamento tem sinal e
-  `type` em desacordo antes de mudar.
+**PR:** #6274 (core). **Prioridade:** baixa, mas rápidos.
+
+- **Segredo vencido.** O segredo do cliente Pluggy vence em 180 dias, e o
+  `/auth` responde `CLIENT_SECRET_EXPIRED`. Hoje todo 400/401/403 do `/auth`
+  vira `:invalid_credentials` sem ler o corpo (nosso `provider/pluggy.rb:79-82`).
+  O syncer do kit só tem duas mensagens, `credentials_invalid` e `failed`
+  (`provider_item/syncer.rb:163-170`); o Wise sobrescreve
+  `user_safe_error_message` para ter uma terceira (`wise_item/syncer.rb:175-181`).
+  Desenho: ler o corpo do `/auth` e, com `CLIENT_SECRET_EXPIRED`, levantar
+  `AuthenticationError` do tipo `:client_secret_expired` com mensagem própria
+  ("gere um novo segredo no painel da Pluggy"); sobrescrever
+  `user_safe_error_message` no `PluggyItem::Syncer` como o Wise; um ramo igual
+  em `PluggyItem#upstream_item_problem`. Continuar `AuthenticationError`
+  mantém o fluxo de `requires_update` e reconectar. **Conferir antes** o
+  status e o corpo reais da resposta, para o fixture do teste.
+- **Centavos.** A Pluggy manda floats como `55.900000000001`. Nenhum adapter
+  arredonda; a coluna é decimal(19,4), então o que é gravado já sai 55,9000. O
+  risco é antes de gravar: a busca de duplicata compara o valor sem
+  arredondar (`provider_import_adapter.rb:840-857`), e a soma do item 1
+  também. Arredondar só valores em dinheiro, pela precisão da moeda
+  (`.round(Money::Currency.new(c).default_precision)`, como `vehicle.rb:105`),
+  num helper ao lado do `parse_decimal`. Quantidades e preços de investimento
+  ficam como vêm.
+- **Sinal.** Manter a regra atual (cartão mantém o sinal da Pluggy, banco
+  inverte). O TrueLayer tem DEBIT/CREDIT e faz igual, guardando o tipo só como
+  metadado (`truelayer_entry/processor.rb:82-86, 106`). O Enable Banking usa
+  valor absoluto mais indicador só porque seus valores vêm sem sinal, e
+  precisa de remendo para bancos que mandam o indicador errado. Registrar com
+  `DebugLogEntry.capture` quando sinal e `type` discordarem, e só mudar se o
+  live mostrar que o sinal é que está errado.
