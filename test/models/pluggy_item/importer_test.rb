@@ -354,6 +354,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
         "bankData" => { "transferNumber" => "341/0001/12345-6" } }
     ])
     @provider.expects(:get_investments).returns([])
+    @provider.stubs(:get_bills).returns([])
     @provider.stubs(:get_account_transactions).returns([])
 
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
@@ -767,6 +768,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   end
 
   test "a card's bills are read with its transactions; a bank account's are not" do
+    @provider.expects(:get_investments).returns([])
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_accounts).returns([
       { "id" => "card-1", "name" => "Cartão", "type" => "CREDIT", "currencyCode" => "BRL", "balance" => 10.0 },
@@ -784,6 +786,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   test "a card whose bills cannot be read still imports and keeps the bills last read" do
     card = @pluggy_item.pluggy_accounts.create!(account_id: "card-1", name: "Cartão", account_type: "CREDIT", currency: "BRL",
                                                 raw_bills_payload: [ { "id" => "old-bill" } ])
+    @provider.expects(:get_investments).returns([])
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_accounts).returns([ { "id" => "card-1", "name" => "Cartão", "type" => "CREDIT", "currencyCode" => "BRL", "balance" => 10.0 } ])
     @provider.expects(:get_account_transactions).returns([ { "id" => "tx-1" } ])
