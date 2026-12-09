@@ -8,8 +8,9 @@ servem de modelo e o que conferir antes. As referências `arquivo:linha` são da
 
 Regras da casa: cada item vira commit novo na branch do PR a que pertence
 (`pluggy-core` → #6274, `pluggy-investments` → #6275, `pluggy-card-payment` →
-#6302), com cherry-pick para as outras e para `pluggy`, sem push até o Diogo
-liberar. Os PRs estão em draft até essa rodada terminar. O que não cabe num PR
+#6302), com cherry-pick para as outras, para `chaves` (a branch pessoal, que vai
+para o deploy) e para `pluggy` (a de integração: `main` + todas as PRs da Pluggy,
+para quem testa). Push só quando o Diogo liberar. Os PRs estão em draft até essa rodada terminar. O que não cabe num PR
 aberto vira PR novo depois.
 
 Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
@@ -21,11 +22,11 @@ Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
 conflitos, suíte inteira verde (só a `ReleaseWorkflowTest`, que falha nesta
 máquina pelo `tag.gpgSign`), rubocop limpo nos arquivos da Pluggy.
 
-**Falta no fork (`pluggy`):** o f713c6f3e fez o `indexed_accounts` do kit
+**Falta na `chaves`:** o f713c6f3e fez o `indexed_accounts` do kit
 receber `accountable_type` (`provider_item/account_flow.rb:508`) e filtrar as
 contas pelo tipo ao vincular (`:195`, `:240`). O nosso commit só do fork
 0ee21f930 sobrescreve `indexed_accounts` sem argumento e faz esse mesmo filtro
-à mão, então quebra com `ArgumentError` quando a `main` entrar na `pluggy`. Ao
+à mão, então quebra com `ArgumentError` quando a `main` entrar na `chaves`. Ao
 fazer esse merge, provavelmente dá para apagar a sobrescrita em vez de
 consertá-la; conferir que a vinculação continua oferecendo só contas do tipo
 certo.
@@ -482,7 +483,7 @@ excluída com `Entry.auto_exclude_stale_pending(mark: true)` (como SimpleFIN e
 Enable Banking), e volta se a Pluggy lançar com o mesmo id.
 
 Commits: `pluggy-core` 772c79090 + 1fdd6cae9; `pluggy-investments` d561a29f6 +
-341af9818; `pluggy-card-payment` 93f73a11b + d26cefca7; `pluggy` 8781fc765 +
+341af9818; `pluggy-card-payment` 93f73a11b + d26cefca7; `chaves` 8781fc765 +
 5de69e28c.
 
 **Ligação com o item 1:** a parcela movida para a frente pode cair no futuro.
