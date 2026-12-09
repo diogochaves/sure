@@ -1087,6 +1087,27 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "Live bill", response.body
   end
 
+  # next_expected_date is a cached hint that settling a cycle early does not
+  # advance, so the table reads the open occurrences instead: a bill paid
+  # ahead of its due day shows and sorts by the cycle it is waiting for now.
+  test "the all view shows and sorts bills by their next open occurrence" do
+    travel_to Date.new(2026, 12, 8)
+
+    school_fee = create_bill(name: "School fee", amount: 30, next_expected_date: Date.new(2026, 12, 10))
+    set_occurrences(school_fee, [ Date.new(2026, 12, 10), "paid" ], [ Date.new(2027, 1, 10), "scheduled" ])
+
+    water_bill = create_bill(name: "Water bill", amount: 40, next_expected_date: Date.new(2026, 12, 20))
+    set_occurrences(water_bill, [ Date.new(2026, 12, 20), "scheduled" ])
+
+    get bills_url(view: "all")
+    assert_response :success
+
+    body = response.body
+    assert_operator body.index("Water bill"), :<, body.index("School fee")
+    assert_select "td", text: I18n.l(Date.new(2027, 1, 10), format: :short_with_year)
+    assert_select "td", text: I18n.l(Date.new(2026, 12, 10), format: :short), count: 0
+  end
+
   # With only tombstones left, the default list is empty. The empty state must
   # point at the filter that shows them instead of telling the user to clear a
   # filter they never set.
@@ -3167,6 +3188,14 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     # What the drawer's lazy frame fetches once it is scrolled to.
     def get_bill_history(bill)
       get bill_url(bill, display: "history"), headers: { "Turbo-Frame" => ActionView::RecordIdentifier.dom_id(bill, :history) }
+    end
+
+    def set_occurrences(bill, *dates_and_statuses)
+      bill.recurring_occurrences.delete_all
+      dates_and_statuses.each do |due_on, status|
+        occurrence = bill.recurring_occurrences.create!(family: @family, original_due_on: due_on, due_on: due_on, currency: bill.currency)
+        occurrence.close!(status, source: "auto") unless status == "scheduled"
+      end
     end
 
     def create_bill(name:, amount:, **overrides)
