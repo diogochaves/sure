@@ -482,13 +482,13 @@ Sure, porque a Pluggy continua informando e o reconciler a mantém. Agora ela é
 excluída com `Entry.auto_exclude_stale_pending(mark: true)` (como SimpleFIN e
 Enable Banking), e volta se a Pluggy lançar com o mesmo id.
 
-Commits: `pluggy-core` 772c79090 + 1fdd6cae9; `pluggy-investments` d561a29f6 +
-341af9818; `pluggy-card-payment` 93f73a11b + d26cefca7; `chaves` 8781fc765 +
-5de69e28c.
+Commits: `pluggy-core` d3b567cbe + a20bac137; `pluggy-investments` d561a29f6 +
+341af9818; `pluggy-card-payment` 1128520d1 + eff4cc4f8; `chaves` 8781fc765 +
+5de69e28c. Enviados em 2026-12-09.
 
 **Ligação com o item 1:** a parcela movida para a frente pode cair no futuro.
 A soma das parcelas futuras do item 1 precisa usar a data ajustada
 (`installment_date`), não a data crua da Pluggy.
 
 **Falta:** fechar o PR #1 com o comentário em
-`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`, depois do push.
+`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`.
