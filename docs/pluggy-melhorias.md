@@ -37,7 +37,27 @@ conflito), e e0d09863f tirou `variant: :classic` (não usamos).
 
 ## 1. Bug: parcelas futuras somam ao saldo passado do cartão
 
-**PR:** #6274 (core). **Prioridade:** alta.
+**PR:** #6274 (core). **Prioridade:** alta. **Feito em 2026-12-09**, só local,
+sem push.
+
+Commits: `pluggy-core` d80c2eebc; `pluggy-investments` 820e6abd8;
+`pluggy-card-payment` 5291c3526; `chaves` 5ea6e4ba0; `pluggy` pelo
+merge da `pluggy-investments`. Suíte inteira verde nas cinco.
+
+Ensaio na cópia do live (2026-12-09): depois de apagar os 8 pontos de
+conferência do Ultravioleta e sincronizar, a âncora ficou em R$ 2.259,05, o
+projetado em R$ 5.181,36, e o saldo no fechamento de cada fatura (dia 1º) bate
+com o pagamento seguinte. Antes da correção, a diferença era de ≈ R$ 3 mil.
+Ainda falta:
+
+- **Deploy:** rodar `~/code/prumo/gestao/.local/sure/limpa-conferencias-ultravioleta.rb`
+  no live depois da imagem nova e antes de sincronizar o Nubank. As fotos mudam
+  no Ultravioleta e, pelo item 10 (que ainda não está no live), em outubro e
+  novembro (−R$ 35,97 cada, Amazon 3/4 e 4/4).
+- **Resíduo de ≈ R$ 29:** no fechamento, o saldo fica ≈ R$ 29,24 acima da
+  fatura paga em quase todos os meses desde 06/2025 (em alguns, entre 6 e 27).
+  Esse resíduo já existia antes da correção, somado às parcelas. Falta descobrir
+  que lançamento a âncora conta e a fatura não.
 
 O saldo de cartão que a Pluggy informa é o limite usado. Ele já inclui as
 parcelas cobradas nas faturas dos próximos meses. A Pluggy devolve essas
