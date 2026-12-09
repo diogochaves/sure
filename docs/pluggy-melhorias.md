@@ -564,11 +564,26 @@ A soma das parcelas futuras do item 1 precisa usar a data ajustada
 
 **PR:** #6274 (core). **Prioridade:** alta. Achado no ensaio do item 5 e
 **feito em 2026-12-09**, enviado e no ar (imagem 5c02242bb), com releitura
-completa das contas Pluggy no deploy. **Aguardando** a revisão da regra por
-uma sessão Fable: ver se "várias parcelas no mesmo dia, cada uma numa fatura"
-é o melhor critério. Commits: `pluggy-core`
+completa das contas Pluggy no deploy. Commits: `pluggy-core`
 319977eb0; `pluggy-investments` c49b5d19d; `pluggy-card-payment` 477554812;
 `chaves` cde8f3dca; `pluggy` d7844516c (merge).
+
+**Regra revista em 2026-12-09** (veredito da sessão Fable,
+`gestao/.local/sure/pesquisa-pluggy/H-veredito-parcelas-e-endpoints.md`),
+ainda **sem push nem deploy**. Commits: `pluggy-core` e04ce8228;
+`pluggy-investments`, `pluggy-card-payment` e `chaves` por cherry-pick;
+`pluggy` 5e8f00ebc (merge). O período de cada `billId` vem das linhas do
+snapshot que não são parcela 2+, e a parcela só vai para compra + (n−1) meses
+quando tem `billId`, não tem `billPostDate` e a data cai fora do período da
+própria fatura. Sem `billId`, ou de fatura sem período conhecido, fica. Saíram
+a janela de 7 dias e o agrupamento. No export do Ultravioleta (2.047 linhas,
+19 faturas, 317 candidatas) move 0, inclusive as 2 Amazon PENDING sem `billId`
+que a regra anterior moveria. Na XP é inferência: falta o Igor rodar no cartão
+dele. Com `/bills`, as faturas viram a primeira fonte do período (cobre a sync
+com janela, que pode trazer só parcelas de uma fatura).
+
+**Conferir antes do deploy:** releitura completa numa cópia do live, que deve
+ficar igual ao live (0 movidas, fechamentos iguais).
 
 Uma releitura completa do Ultravioleta mudava a data de 99 lançamentos
 antigos, e o saldo no fechamento deixava de bater com a fatura paga (até
@@ -598,4 +613,4 @@ paga. Coincide com as antecipações de maio e junho. Falta ver como o
 
 O rascunho de fechamento do PR do Igor
 (`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`) precisa mencionar
-esse ajuste na regra dele.
+a regra por período da fatura no lugar da regra dele.
