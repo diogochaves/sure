@@ -1,0 +1,61 @@
+[
+  {
+    "id": "6a1c3b52-0000-4000-8000-000000000001",
+    "contractNumber": "100200300",
+    "productName": "Crédito pessoal",
+    "type": "CREDITO_PESSOAL_SEM_CONSIGNACAO",
+    "kind": "LOAN",
+    "contractDate": "2025-03-10T00:00:00.000Z",
+    "contractAmount": 12000,
+    "currencyCode": "BRL",
+    "installmentPeriodicity": "MENSAL",
+    "interestRates": [
+      { "interestRateType": "COMPOUND", "taxType": "EFFECTIVE", "taxPeriodicity": "MONTHLY",
+        "referentialRateIndexerType": "PRE_FIXADO", "preFixedRate": 0.015, "postFixedRate": 0 }
+    ],
+    "installments": { "typeNumberOfInstallments": "MONTH", "totalNumberOfInstallments": 24,
+                      "paidInstallments": 9, "dueInstallments": 15, "pastDueInstallments": 0 },
+    "payments": { "contractOutstandingBalance": 8450.37, "releases": [] }
+  },
+  {
+    "id": "6a1c3b52-0000-4000-8000-000000000002",
+    "contractNumber": "400500600",
+    "productName": "Financiamento de veículo",
+    "type": "FINANCIAMENTO_VEICULO",
+    "kind": "FINANCING",
+    "contractDate": "2024-08-01T00:00:00.000Z",
+    "contractAmount": 60000,
+    "currencyCode": "BRL",
+    "interestRates": [
+      { "interestRateType": "COMPOUND", "taxType": "EFFECTIVE", "taxPeriodicity": "YEARLY",
+        "referentialRateIndexerType": "POS_FIXADO", "referentialRateIndexerSubType": "CDI", "preFixedRate": 0.04, "postFixedRate": 1 }
+    ],
+    "installments": { "typeNumberOfInstallments": "MONTH", "totalNumberOfInstallments": 48 },
+    "payments": { "contractOutstandingBalance": 41000, "releases": [] }
+  },
+  {
+    "id": "6a1c3b52-0000-4000-8000-000000000003",
+    "productName": "CEP DIAS SEM JUROS",
+    "type": "CHEQUE_ESPECIAL",
+    "kind": "LOAN",
+    "contractAmount": 999,
+    "currencyCode": "BRL",
+    "payments": { "contractOutstandingBalance": 120.5 }
+  },
+  {
+    "id": "6a1c3b52-0000-4000-8000-000000000004",
+    "productName": "Adiantamento",
+    "type": "ADIANTAMENTO_A_DEPOSITANTES",
+    "kind": "UNARRANGED_ACCOUNT_OVERDRAFT",
+    "currencyCode": "BRL",
+    "payments": { "contractOutstandingBalance": 0 }
+  },
+  {
+    "id": "6a1c3b52-0000-4000-8000-000000000005",
+    "productName": "Crédito quitado",
+    "type": "CREDITO_PESSOAL_SEM_CONSIGNACAO",
+    "kind": "LOAN",
+    "currencyCode": "BRL",
+    "payments": { "contractOutstandingBalance": 0 }
+  }
+]

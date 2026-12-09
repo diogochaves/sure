@@ -269,6 +269,11 @@ class Provider::Pluggy
       paged("/investments", query_extra: { itemId: item_id }, client_id:, client_secret:)
     end
 
+    # The connection's loans and financings (item-scoped, as investments).
+    def get_loans(item_id:, client_id:, client_secret:)
+      paged("/loans", query_extra: { itemId: item_id }, client_id:, client_secret:)
+    end
+
     def paged(path, query_extra:, client_id:, client_secret:)
       results = []
       page = 1
