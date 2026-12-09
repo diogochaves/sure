@@ -525,6 +525,20 @@ class RecurringTransaction < ApplicationRecord
   scope :for_family, ->(family) { where(family: family) }
   scope :expected_soon, -> { active.where("next_expected_date <= ?", 1.month.from_now) }
 
+  # Active series still expecting a payment between `from` and `to`: an open
+  # occurrence due in that window or, for a series with no occurrences yet,
+  # its next_expected_date. A cycle the matcher already settled leaves the
+  # stored hint behind, so the hint alone would list a bill that is paid.
+  scope :expecting_payment_between, ->(from, to) {
+    own = "recurring_occurrences.recurring_transaction_id = recurring_transactions.id"
+    open_in_window = RecurringOccurrence.open_status.where(own)
+      .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", from, to)
+    any_occurrence = RecurringOccurrence.where(own)
+
+    active.where(open_in_window.arel.exists)
+          .or(active.where(any_occurrence.arel.exists.not).where(next_expected_date: from..to))
+  }
+
   # An active recurring expense you owe someone: transfers are internal moves and
   # income is not owed, so neither belongs on a list of things to pay. No minimum
   # amount, since any threshold is wrong in some currency; pause handles the rest.
@@ -567,6 +581,26 @@ class RecurringTransaction < ApplicationRecord
     return nil unless typed_installment? && end_after_count.present?
 
     [ recurring_occurrences.paid.count, end_after_count ]
+  end
+
+  UpcomingPayment = Data.define(:due_on, :amount)
+
+  # The payment the series expects between `from` and `to`, signed like
+  # `amount`: the earliest open occurrence there, for what is still left to
+  # pay, or the stored hint when no occurrence exists yet. nil when neither
+  # falls in the window.
+  def upcoming_payment(from, to)
+    occurrence = recurring_occurrences.open_status
+      .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", from, to)
+      .order(Arel.sql(RecurringOccurrence::EFFECTIVE_DUE_ON_SQL))
+      .first
+
+    if occurrence
+      remaining = occurrence.remaining_amount
+      UpcomingPayment.new(due_on: occurrence.effective_due_on, amount: amount.negative? ? -remaining : remaining)
+    elsif recurring_occurrences.none? && next_expected_date&.between?(from, to)
+      UpcomingPayment.new(due_on: next_expected_date, amount: manual? && expected_amount_avg.present? ? expected_amount_avg : amount)
+    end
   end
 
   # The occurrence the user most needs to see: the earliest still-open one
