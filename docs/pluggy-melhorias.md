@@ -562,12 +562,37 @@ A soma das parcelas futuras do item 1 precisa usar a data ajustada
 
 ## 11. Datas do cartão numa leitura completa
 
-**PR:** #6274 (core). **Prioridade:** alta. Achado no ensaio do item 5
-(2026-12-09).
+**PR:** #6274 (core). **Prioridade:** alta. Achado no ensaio do item 5 e
+**feito em 2026-12-09**, só local, sem push. Commits: `pluggy-core`
+319977eb0; `pluggy-investments` c49b5d19d; `pluggy-card-payment` 477554812;
+`chaves` cde8f3dca; `pluggy` d7844516c (merge).
 
-Uma releitura completa do Ultravioleta muda a data de 99 lançamentos antigos:
-≈ 36 parcelas que a regra do item 10 manda de 1 a 6 meses para a frente, e
-≈ 62 que a Pluggy hoje informa com outra data, no mesmo mês. Com isso, o saldo
-no fechamento deixa de bater com a fatura paga. Em investigação (subagente,
-sobre um export da cópia).
+Uma releitura completa do Ultravioleta mudava a data de 99 lançamentos
+antigos, e o saldo no fechamento deixava de bater com a fatura paga (até
+R$ 900 por mês). Subagente, sobre um export da cópia:
 
+- **52 eram da regra do item 10**, e no Nubank a data do live era a certa em
+  todos: 34 parcelas antecipadas (as parcelas 2..n vêm datadas no dia da
+  antecipação, todas na mesma fatura, ao lado de um "Desconto Antecipação")
+  e 18 parcelas 2 de compras de fim de mês (já datadas no início da fatura
+  seguinte, a menos de 7 dias da compra).
+- **47 mudavam um dia**, pela leitura das datas `T00:00:00.001Z` "como
+  escritas". Ali a data nova é a certa: bate com o `billPostDate` e põe cada
+  "IOF de volta" no dia do IOF.
+- `billPostDate` não serve para datar: em 324 linhas é o dia seguinte à
+  compra.
+
+Correção: a regra só move parcelas quando várias da mesma compra vêm no mesmo
+dia, cada uma numa fatura (`billId`) diferente, que é o caso da XP do Igor, ou
+quando não têm `billId`. Recalculada na cópia, a releitura completa fica igual
+ao live, mês a mês, e a foto só muda no gasto estimado dos orçamentos (as 10
+aplicações do item 5 deixam de ser gasto).
+
+Ainda em aberto, e não por causa disso: no live, o fechamento de 03/2026
+(+117,73), 05/2026 (−2.578,42) e 06/2026 (+607,75) não bate com a fatura
+paga. Coincide com as antecipações de maio e junho. Falta ver como o
+"Desconto Antecipação" e o pagamento antecipado entram nas faturas.
+
+O rascunho de fechamento do PR do Igor
+(`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`) precisa mencionar
+esse ajuste na regra dele.
