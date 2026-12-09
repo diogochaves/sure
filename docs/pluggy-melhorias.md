@@ -460,3 +460,34 @@ repete nenhum helper compartilhado. Ficaram três pontos:
   estimativa da outra. Para Tesouro o preço unitário é o mesmo de mercado, então
   o erro deve ser pequeno, mas é preciso medir. CDBs usam o id da Pluggy e não
   são afetados.
+
+## 10. Cartão: autorização pendente velha e parcelas antigas (contribuição do Igor)
+
+**PR:** #6274 (core). **Feito em 2026-12-09**, só local, sem push.
+
+O Igor Oliveira abriu diogochaves/sure#1 com um cartão XP Visa pelo Meu
+Pluggy. O PR em si tinha conflito (partiu de uma `pluggy-core` reconstruída
+depois), então o commit dele entrou por cherry-pick, com ele como autor:
+
+- **Compra parcelada contada duas vezes.** A XP deixa o valor total da compra
+  `PENDING`, sem fatura, por meses, ao lado das parcelas lançadas. Autorização
+  de cartão pendente, sem fatura, com mais de 30 dias deixa de ser importada.
+- **Parcelas antigas no mês da compra.** Em dados de antes de meados de 2025,
+  a parcela *n* datada a até 7 dias da compra e sem `billPostDate` vai para
+  *n* − 1 meses depois da compra.
+
+Ajuste nosso por cima: a autorização importada enquanto era recente ficava no
+Sure, porque a Pluggy continua informando e o reconciler a mantém. Agora ela é
+excluída com `Entry.auto_exclude_stale_pending(mark: true)` (como SimpleFIN e
+Enable Banking), e volta se a Pluggy lançar com o mesmo id.
+
+Commits: `pluggy-core` 772c79090 + 1fdd6cae9; `pluggy-investments` d561a29f6 +
+341af9818; `pluggy-card-payment` 93f73a11b + d26cefca7; `pluggy` 8781fc765 +
+5de69e28c.
+
+**Ligação com o item 1:** a parcela movida para a frente pode cair no futuro.
+A soma das parcelas futuras do item 1 precisa usar a data ajustada
+(`installment_date`), não a data crua da Pluggy.
+
+**Falta:** fechar o PR #1 com o comentário em
+`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`, depois do push.
