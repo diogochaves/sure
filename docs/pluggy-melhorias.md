@@ -570,7 +570,7 @@ completa das contas Pluggy no deploy. Commits: `pluggy-core`
 
 **Regra revista em 2026-12-09** (veredito da sessão Fable,
 `gestao/.local/sure/pesquisa-pluggy/H-veredito-parcelas-e-endpoints.md`),
-ainda **sem push nem deploy**. Commits: `pluggy-core` e04ce8228;
+enviada e no ar desde 2026-12-10 (imagem 75bc2379a). Commits: `pluggy-core` e04ce8228;
 `pluggy-investments`, `pluggy-card-payment` e `chaves` por cherry-pick;
 `pluggy` 5e8f00ebc (merge). O período de cada `billId` vem das linhas do
 snapshot que não são parcela 2+, e a parcela só vai para compra + (n−1) meses
@@ -617,7 +617,7 @@ a regra por período da fatura no lugar da regra dele.
 
 ## 12. Faturas (`/bills`) e empréstimos (`/loans`)
 
-**Feito em 2026-12-09, local (sem push nem deploy).** Veredito em
+**Feito em 2026-12-09; enviado e no ar em 2026-12-10 (imagem 75bc2379a).** Veredito em
 `gestao/.local/sure/pesquisa-pluggy/H-veredito-parcelas-e-endpoints.md`;
 decisões do Diogo: período só por `billClosingDate` por ora (o `dueDate` espera
 dados da XP), a fatura preenche pagamento mínimo e dias do cartão, cheque
@@ -645,9 +645,11 @@ vazios. Testes no formato da API (`test/fixtures/files/pluggy/loans.json`).
 Pluggy com sinal; a primeira sync acerta). No Itaú real: os 2 contratos ficam
 de fora, nenhuma conta nova.
 
-**Antes do deploy:** rodar `bin/rails security:backfill_encryption` depois da
-migração (versão 15), ou o fallback de texto puro fica ligado; ensaio numa cópia
-do live (cartões com faturas: mínimo e dias aparecem; parcelas não mudam).
-**Em aberto:** se viram PRs; `pluggy` (integração) ainda não tem nenhum dos dois.
+**Ensaio e deploy (2026-12-10):** releitura completa numa cópia do live sem
+nenhum lançamento mudado e fotos iguais; Ultravioleta com 19 faturas, mínimo
+1.460,49, dias 10 e 3. O live já guardava `encryption_backfill_completed_version`
+15 (de um commit do fork de 01/12) e o backfill em seco não acha nada para
+cifrar, então não foi preciso rodá-lo.
+**Decidido (Diogo, 2026-12-10):** viram PRs em draft quando os três saírem do draft (textos em `gestao/.local/sure/rascunho-respostas-pluggy-6.md`); `pluggy` tem os dois (empréstimos por merge, faturas por cherry-pick, como o card-payment).
 Conferência de fechamento contra `totalAmount` e âncora por fatura (item 1)
 ficam para depois de ver o resíduo de ≈ R$ 29.
