@@ -730,10 +730,23 @@ quando não têm `billId`. Recalculada na cópia, a releitura completa fica igua
 ao live, mês a mês, e a foto só muda no gasto estimado dos orçamentos (as 10
 aplicações do item 5 deixam de ser gasto).
 
-Ainda em aberto, e não por causa disso: no live, o fechamento de 03/2026
-(+117,73), 05/2026 (−2.578,42) e 06/2026 (+607,75) não bate com a fatura
-paga. Coincide com as antecipações de maio e junho. Falta ver como o
-"Desconto Antecipação" e o pagamento antecipado entram nas faturas.
+**Fechamento das faturas: resolvido em 2026-12-10 (não era erro).** As linhas de cada `billId` (sem o
+"Pagamento recebido", que a Pluggy põe na fatura seguinte), aos valores em reais com que o Sure as lança,
+somam o `totalAmount` de `/bills` ao centavo em 18 das 19 faturas do Ultravioleta (a primeira, 06/2025,
+começa antes do histórico). As diferenças no "fechamento" vinham da medição por data: o saldo no dia 1º
+contra o total da fatura. Com o saldo diário do live, decompondo a diferença em linhas da fatura datadas
+depois do corte e linhas de faturas seguintes datadas até o corte, sobra **zero ao centavo** em todas as
+faturas fechadas:
+- 03/2026 (+88,49): uma compra de 01/03 que entrou na fatura de abril.
+- 05/2026 (−2.607,66): a antecipação de 02/05 (43 parcelas futuras + 11 "Desconto Antecipação", todas
+  com o `billId` de maio, fechamento em 04/05). A antecipação entra certa: parcelas datadas no dia dela,
+  na fatura corrente, com o desconto como crédito.
+- 06/2026 (+578,51): uma compra de 01/06 que foi para a fatura de julho.
+
+Nenhum corte por data reproduz a fatura: toda fatura tem compras datadas 1 a 3 dias antes do fechamento
+que caem na seguinte (o banco processa depois do corte; parcelas 2+ datadas no próprio dia do
+fechamento). Os números antigos (+117,73, −2.578,42, +607,75) eram da mesma medição, antes das
+correções de data dos itens 10 e 11.
 
 O rascunho de fechamento do PR do Igor
 (`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`) precisa mencionar
@@ -777,5 +790,14 @@ nenhum lançamento mudado e fotos iguais; Ultravioleta com 19 faturas, mínimo
 15 (de um commit do fork de 01/12) e o backfill em seco não acha nada para
 cifrar, então não foi preciso rodá-lo.
 **Decidido (Diogo, 2026-12-10):** viram PRs em draft quando os três saírem do draft (textos em `gestao/.local/sure/rascunho-respostas-pluggy-6.md`); `pluggy` tem os dois (empréstimos por merge, faturas por cherry-pick, como o card-payment).
-Conferência de fechamento contra `totalAmount` e âncora por fatura (item 1)
-ficam para depois de ver o resíduo de ≈ R$ 29.
+**Conferência contra `totalAmount`: feita em 2026-12-10** (`pluggy-card-bills` ed796c183, cherry-pick
+na `chaves` a89a6dcc5 e na `pluggy` 80faf4cb0). A cada sync de cartão, a fatura fechada que o snapshot
+cobre por inteiro e cujas linhas não somam o total vira um `DebugLogEntry` (fatura e diferença); nada é
+alterado. No live: nenhuma. **Âncora por fatura: descartada**: o histórico já fecha, e ancorar o dia do
+fechamento no total levaria as compras de borda para o mês errado.
+
+**Resíduo de ≈ R$ 29 (item 1): explicado.** O "≈ 29,24" era uma compra (Ifd, 29,24) que o Nubank já
+contava no limite e a Pluggy só listou em 08/12. Hoje sobra 24,28 no ciclo aberto, do mesmo tipo: o
+saldo da Pluggy (5.181,36 − 2.922,31 de parcelas futuras = 2.259,05) é 24,28 maior que todas as linhas
+que ela lista até hoje (2.234,77), e todas estão no Sure. Está do lado da Pluggy; deve sumir quando a
+compra aparecer. Nada a mudar no Sure.
