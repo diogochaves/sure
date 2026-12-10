@@ -188,6 +188,7 @@ en:
       widget_button: Open Pluggy Connect
       widget_error: Pluggy Connect could not be opened
       widget_help: With a commercial Pluggy plan, you can connect a bank through Pluggy Connect instead.
+    loan_name: Loan
     reserved_balance_name: "%{account} · reserved"
     select_accounts:
       accounts_selected: accounts selected

@@ -8,8 +8,12 @@ class PluggyAccount < ProviderAccount
   DEFAULT_CURRENCY = "BRL"
 
   RESERVED_ID_PREFIX = "reserved-"
+  # A loan (PluggyItem::Importer#import_loans!) is kept under this prefix and
+  # its Pluggy id.
+  LOAN_ID_PREFIX = "loan-"
 
   scope :reserved_balances, -> { where("pluggy_accounts.account_id LIKE ?", "#{RESERVED_ID_PREFIX}%") }
+  scope :loans, -> { where("pluggy_accounts.account_id LIKE ?", "#{LOAN_ID_PREFIX}%") }
 
   include CurrencyNormalizable, Encryptable
   include PluggyAccount::DataHelpers
