@@ -20,6 +20,11 @@ categoria do item 6 **desligada nas contas Pluggy dele** (toggle `enable_categor
 dele é mais fina que a da Pluggy e a IA só categoriza linha sem categoria. Achados: upstream#305 `keep`,
 #306 `drop`.
 
+**Divisão dos PRs novos (Diogo, 2026-12-10, à tarde):** dois, não quatro. Faturas (item 12) entram no #6302,
+que vira o PR do cartão; empréstimos ficam num PR próprio (sem empréstimo real para testar, fora do #6275);
+categorias (item 6) e estabelecimentos (item 7) viram um PR só, branch `pluggy-enrichment`. A `main`
+67f185443 entrou nas três branches dos PRs, na `pluggy` e, pelas bases, nas outras.
+
 Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
 (feito: o do #6302).
 
@@ -785,7 +790,7 @@ nenhum lançamento mudado e fotos iguais; Ultravioleta com 19 faturas, mínimo
 1.460,49, dias 10 e 3. O live já guardava `encryption_backfill_completed_version`
 15 (de um commit do fork de 01/12) e o backfill em seco não acha nada para
 cifrar, então não foi preciso rodá-lo.
-**Decidido (Diogo, 2026-12-10):** viram PRs em draft quando os três saírem do draft (textos em `gestao/.local/sure/rascunho-respostas-pluggy-6.md`); `pluggy` tem os dois (empréstimos por merge, faturas por cherry-pick, como o card-payment).
+**Decidido (Diogo, 2026-12-10):** as faturas entram no #6302 (`pluggy-card-bills` mesclada na `pluggy-card-payment`), e os empréstimos viram PR novo em draft quando os três saírem do draft (textos em `gestao/.local/sure/rascunho-respostas-pluggy-6.md`); `pluggy` tem os dois.
 **Conferência contra `totalAmount`: feita em 2026-12-10** (`pluggy-card-bills` ed796c183, cherry-pick
 na `chaves` a89a6dcc5 e na `pluggy` 80faf4cb0). A cada sync de cartão, a fatura fechada que o snapshot
 cobre por inteiro e cujas linhas não somam o total vira um `DebugLogEntry` (fatura e diferença); nada é
