@@ -127,8 +127,7 @@ class PluggyAccount::Transactions::Processor
         # A hint only: a confirmed transfer, an edited row and an account
         # type's own kind win over it (Account::ProviderImportAdapter).
         kind: kind_hint(data),
-        # A suggestion too: a category the user set or locked wins.
-        category_id: matched_category_id(data),
+        category_id: matched_category_id(data, external_id),
         # The snapshot is all of Pluggy's metadata, so a field it no longer
         # sends (say, fx_from) is dropped instead of kept from an older sync.
         replace_extra_namespaces: [ "pluggy" ]
@@ -296,11 +295,22 @@ class PluggyAccount::Transactions::Processor
     end
 
     # The family's category for Pluggy's category code, or nil when the
-    # account has category matching switched off or nothing maps.
-    def matched_category_id(data)
+    # account has category matching switched off, nothing maps, or the row
+    # already has a category. Unlike a lock, that last check also keeps what
+    # a rule, the AI or a classifier chose: Pluggy's categories are coarser
+    # ("Transporte" for a toll), and rules only run again on the family's
+    # sync, so re-suggesting on every import would undo them in between.
+    def matched_category_id(data, external_id)
       return nil unless account.respond_to?(:enable_category_matcher?) && account.enable_category_matcher?
+      return nil if categorised_external_ids.include?(external_id)
 
       category_matcher.match(data[:categoryId])&.id
+    end
+
+    def categorised_external_ids
+      @categorised_external_ids ||= Entry.where(account_id: account.id, source: "pluggy", entryable_type: "Transaction")
+        .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
+        .where.not(transactions: { category_id: nil }).pluck(:external_id).to_set
     end
 
     # Built once per import from the family's categories; none are created.
