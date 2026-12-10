@@ -397,6 +397,34 @@
             ) %>
           </div>
         <% end %>
+        <% if preview_features_enabled? && Goal::ExtraDistribution.distributable?(@entry) %>
+          <% extra_stamp = Goal::ExtraDistribution.stamp_for(@entry) %>
+          <div class="flex items-center justify-between gap-4 p-3">
+            <div class="text-sm space-y-1">
+              <h4 class="text-primary"><%= t(".extra_distribution_title") %></h4>
+              <p class="text-secondary"><%= t(extra_stamp ? ".extra_distribution_done" : ".extra_distribution_description") %></p>
+            </div>
+            <% if extra_stamp %>
+              <%= render DS::Button.new(
+                text: t(".extra_distribution_undo"),
+                icon: "undo-2",
+                variant: "outline",
+                href: transaction_extra_distribution_path(@entry),
+                method: :delete,
+                confirm: CustomConfirm.new(title: t(".extra_distribution_undo_title"), body: t(".extra_distribution_undo_body"), btn_text: t(".extra_distribution_undo")),
+                frame: "_top"
+              ) %>
+            <% else %>
+              <%= render DS::Link.new(
+                text: t(".extra_distribution_button"),
+                icon: "split",
+                variant: "outline",
+                href: new_transaction_extra_distribution_path(@entry),
+                frame: :modal
+              ) %>
+            <% end %>
+          </div>
+        <% end %>
         <% unless @entry.split_child? %>
           <div class="flex items-center justify-between gap-4 p-3">
             <div class="text-sm space-y-1">

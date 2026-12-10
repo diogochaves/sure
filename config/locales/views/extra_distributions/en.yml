@@ -1,0 +1,29 @@
+---
+en:
+  transactions:
+    extra_distributions:
+      new:
+        title: Distribute extra income
+        intro_html: "%{amount} came into %{account}. By the extra income rule, it goes like this:"
+        no_rule: No goal has a refill or a percentage. Set the extra income rule first.
+        refill: Refill to target
+        share: "%{percent}% of the rest"
+        full: already at target
+        blocked:
+          whole_account: Already counts this whole account
+          missing_exchange_rate: No exchange rate
+        unassigned: Stays ready to assign
+        explanation: No money moves. Each goal earmarks its part on this account; what goes to investment goals shows as "to invest" until you move it.
+        edit_rule: Edit rule
+        cancel: Cancel
+        confirm: Distribute
+      create:
+        success: Extra income distributed to goals.
+      destroy:
+        success: Distribution undone.
+      refused:
+        not_distributable: This transaction is not income into a cash account.
+        already_distributed: This income has already been distributed.
+        nothing_to_assign: No goal gets anything from this income.
+        not_distributed: This income has not been distributed.
+        not_allowed: You cannot edit this account.

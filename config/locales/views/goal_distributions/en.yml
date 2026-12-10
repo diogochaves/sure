@@ -1,0 +1,22 @@
+---
+en:
+  goals:
+    distributions:
+      edit:
+        title: Extra income rule
+        subtitle: How to share out money beyond the month's planned income
+        explanation: Goals with a refill position are first topped up to their target, in that order. The rest is split by the percentages. Whatever no goal takes stays ready to assign.
+        no_goals: No active goals.
+        goal_column: Goal
+        refill_column: Refill to target
+        share_column: "% of the rest"
+        refill_none: "—"
+        refill_position: "#%{position}"
+        refill_label: Refill order for %{goal}
+        share_label: Percentage for %{goal}
+        unassigned: "Unassigned (stays ready to assign): %{percent}%"
+        cancel: Cancel
+        save: Save rule
+      update:
+        success: Extra income rule saved.
+        over_hundred: The percentages add up to %{total}%, more than 100%.

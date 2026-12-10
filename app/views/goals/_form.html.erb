@@ -9,6 +9,9 @@
      data-goal-form-require-account-value="<%= !goal.persisted? %>"
      data-goal-form-suggested-with-date-value="<%= t("goals.form.suggested_with_date") %>"
      data-goal-form-suggested-no-date-value="<%= t("goals.form.suggested_no_date") %>"
+     data-goal-form-locale-value="<%= I18n.locale %>"
+     data-goal-form-accounts-one-value="<%= t("goals.form.suggested_accounts_one") %>"
+     data-goal-form-accounts-other-value="<%= t("goals.form.suggested_accounts_other") %>"
      data-goal-kind-amount-label-value="<%= t("goals.form.fields.target_amount") %>"
      data-goal-kind-balance-label-value="<%= t("goals.form.fields.target_balance") %>"
      data-goal-kind-derivable-value="<%= goal.months_target_derivable? %>">
@@ -134,7 +137,7 @@
         <% linked_allocation_by_account = goal.goal_accounts.index_by(&:account_id) %>
         <% grouped = linkable_accounts.group_by { |a| a.subtype.to_s.presence || "other" } %>
         <% grouped.each_with_index do |(subtype, accts), group_idx| %>
-          <div class="px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-secondary"><%= t("goals.form.subtypes.#{subtype}", default: subtype.titleize) %></div>
+          <div class="px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-secondary"><%= t("goals.form.subtypes.#{subtype}", default: subtype == "other" ? subtype.titleize : accts.first.short_subtype_label) %></div>
           <div class="bg-container rounded-md <%= "mb-1" if group_idx < grouped.size - 1 %>">
             <% accts.each_with_index do |account, idx| %>
               <% linked_ga = linked_allocation_by_account[account.id] %>
@@ -160,7 +163,7 @@
                   <div class="min-w-0">
                     <p class="text-sm font-medium text-primary truncate"><%= account.name %></p>
                     <% row_subtype = account.subtype.to_s.presence || subtype %>
-                    <p class="text-xs text-secondary tabular-nums privacy-sensitive"><%= t("goals.form.subtypes.#{row_subtype}", default: row_subtype.titleize) %> · <%= Money.new(account.balance, account.currency).format %></p>
+                    <p class="text-xs text-secondary tabular-nums privacy-sensitive"><%= t("goals.form.subtypes.#{row_subtype}", default: account.subtype.present? ? account.short_subtype_label : row_subtype.titleize) %> · <%= Money.new(account.balance, account.currency).format %></p>
                   </div>
                 </label>
                 <%= f.fields_for :allocations do |af| %>

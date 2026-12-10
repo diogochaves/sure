@@ -152,6 +152,13 @@ pt-BR:
         type: Tipo
         website: Site
       transfer_or_debt_payment: Transferência ou pagamento de dívida?
+      extra_distribution_title: Distribuir como dinheiro extra
+      extra_distribution_description: Reparte esta entrada entre as metas pela regra do dinheiro extra.
+      extra_distribution_done: Esta entrada já foi distribuída entre as metas.
+      extra_distribution_button: Distribuir
+      extra_distribution_undo: Desfazer distribuição
+      extra_distribution_undo_title: Desfazer a distribuição?
+      extra_distribution_undo_body: As metas devolvem o que receberam desta entrada, e o valor volta a ficar pronto para destinar.
       open_matcher: Abrir vinculação
       convert: Converter
     activity_labels:

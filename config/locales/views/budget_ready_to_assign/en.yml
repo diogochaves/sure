@@ -1,0 +1,56 @@
+---
+en:
+  budgets:
+    ready_to_assign:
+      heading: Ready to assign
+      subtitle: Every real has a job. It is what is left of the cash once goals, this month's categories and the months already budgeted take their share.
+      goals_link: View goals
+      cash: Cash in accounts
+      cash_hint: Checking and savings balances, today.
+      earmarked: Set aside for goals
+      earmarked_hint: The part of these accounts your goals have earmarked.
+      held: Still in categories
+      held_hint: What the current month's categories still have to spend, with what they carried in.
+      ready: Ready to assign
+      ready_hint: Cash with no job yet. Give it to a category or a goal.
+      overassigned: Overassigned
+      overassigned_hint: The budget has promised more than the cash in your accounts.
+      to_invest: To invest
+      to_invest_hint: Saved for goals, but sitting in accounts that earn no interest.
+      age_of_money: Age of money
+      age_of_money_hint: How many days, on average, the money behind the last 10 spendings had been in the accounts. A month ahead is past 30.
+      age_of_money_days:
+        one: "1 day"
+        other: "%{count} days"
+      assign_to_goal: Assign to a goal
+      cards: Card bills to pay
+      cards_hint: Card purchases already taken from categories and not yet paid (future installments aside).
+      later: Already assigned to later months
+      later_hint: What the following months' budgets have already given their categories.
+      next_month:
+        label: "Next month (%{month})"
+        budgeted_hint: Budgeted. Covered when the cash in hand also pays for this month.
+        estimate_hint: "Not budgeted yet. At this month's plan it will need %{amount}."
+        covered: Covered
+        short: "%{amount} short"
+    goal_assignments:
+      new:
+        title: Assign to a goal
+        subtitle: "Ready to assign: %{amount}"
+        goal: Goal
+        account: Account
+        account_help: Where the money is. The goal earmarks that part of the account.
+        amount: Amount
+        explanation: "No money moves: the goal earmarks the amount on the chosen account and ready to assign drops by as much."
+        cancel: Cancel
+        submit: Assign
+        nothing: There is no ready-to-assign money, active goal or cash account for this.
+      create:
+        success: "Assigned to %{goal}."
+      refused:
+        past_month: Only the current month onward can assign.
+        not_cash: Pick a checking or savings account.
+        non_positive: Enter an amount above zero.
+        more_than_ready: The amount is more than is ready to assign.
+        whole_account: That goal already counts the whole account; pick another.
+        not_active: The goal is not active.

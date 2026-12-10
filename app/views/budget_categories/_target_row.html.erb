@@ -1,0 +1,56 @@
+<%# locals: (budget_category:) %>
+
+<% budget = budget_category.budget %>
+<% progress = budget_category.target_progress %>
+
+<div class="ml-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+  <% if progress %>
+    <%= icon("target", size: "sm") %>
+    <span class="text-secondary privacy-sensitive"><%= category_target_summary(progress) %></span>
+    <%= category_target_status_pill(progress) %>
+    <% unless progress.funded? %>
+      <span class="text-secondary privacy-sensitive"><%= t(".needed", amount: format_money(progress.needed)) %></span>
+    <% end %>
+
+    <div class="ml-auto flex items-center gap-1">
+      <% if progress.shortfall.positive? %>
+        <%= render DS::Button.new(text: t(".fund", amount: format_money(progress.needed)),
+                                  variant: :outline,
+                                  size: :sm,
+                                  href: fund_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                                  method: :post,
+                                  class: "privacy-sensitive") %>
+      <% end %>
+      <%= render DS::Link.new(variant: :icon,
+                              icon: "pencil",
+                              size: :sm,
+                              href: edit_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                              frame: :modal,
+                              title: t(".edit"),
+                              aria: { label: t(".edit") }) %>
+    </div>
+
+    <% unless progress.accumulates? %>
+      <p class="w-full text-subdued"><%= t(".rollover_hint") %></p>
+    <% end %>
+  <% elsif budget_category.category.target %>
+    <%# A target in a currency this budget has no rate for: it can still be edited. %>
+    <span class="text-secondary"><%= t(".unconvertible") %></span>
+    <%= render DS::Link.new(text: t(".edit"),
+                            variant: :ghost,
+                            size: :sm,
+                            href: edit_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                            frame: :modal) %>
+  <% else %>
+    <%# Offered on every row, so on wide screens it waits for the row to be
+        hovered or focused; touch screens have no hover and keep it visible. %>
+    <div class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity">
+      <%= render DS::Link.new(text: t(".set_target"),
+                              variant: :ghost,
+                              size: :sm,
+                              icon: "target",
+                              href: new_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                              frame: :modal) %>
+    </div>
+  <% end %>
+</div>

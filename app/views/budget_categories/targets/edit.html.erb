@@ -1,0 +1,16 @@
+<%= render DS::Dialog.new(width: "md") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: @budget_category.category.display_name) %>
+
+  <% dialog.with_body do %>
+    <div class="space-y-4">
+      <%= render "budget_categories/targets/form", target: @target, budget: @budget, budget_category: @budget_category %>
+
+      <%# Its own form, outside the one above: a button inside it would submit the target. %>
+      <%= render DS::Button.new(text: t(".remove"),
+                                variant: :destructive,
+                                full_width: true,
+                                href: budget_budget_category_target_path(@budget, @budget_category, **budget_owner_query),
+                                method: :delete) %>
+    </div>
+  <% end %>
+<% end %>

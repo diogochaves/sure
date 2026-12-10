@@ -1,0 +1,29 @@
+---
+pt-BR:
+  transactions:
+    extra_distributions:
+      new:
+        title: Distribuir dinheiro extra
+        intro_html: "%{amount} entrou em %{account}. Pela regra do dinheiro extra, fica assim:"
+        no_rule: Nenhuma meta tem reposição ou porcentagem. Defina a regra do dinheiro extra primeiro.
+        refill: Repor ao alvo
+        share: "%{percent}% do resto"
+        full: já no alvo
+        blocked:
+          whole_account: Já conta esta conta inteira
+          missing_exchange_rate: Sem taxa de câmbio
+        unassigned: Fica pronto para destinar
+        explanation: Nenhum dinheiro se move. Cada meta passa a reservar a sua parte nesta conta; o que for para metas de investimento aparece em "a aplicar" até você mover.
+        edit_rule: Editar regra
+        cancel: Cancelar
+        confirm: Distribuir
+      create:
+        success: Dinheiro extra distribuído entre as metas.
+      destroy:
+        success: Distribuição desfeita.
+      refused:
+        not_distributable: Esta transação não é uma entrada numa conta corrente.
+        already_distributed: Esta entrada já foi distribuída.
+        nothing_to_assign: Nenhuma meta recebe nada desta entrada.
+        not_distributed: Esta entrada não foi distribuída.
+        not_allowed: Você não pode editar esta conta.

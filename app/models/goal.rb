@@ -40,6 +40,9 @@ class Goal < ApplicationRecord
   # (#3964).
   PROGRESS_BASES = %w[balance contributions].freeze
   validates :progress_basis, inclusion: { in: PROGRESS_BASES }
+  # The rule for sharing out extra income (Goal::ExtraDistribution).
+  validates :extra_refill_position, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :extra_share_percent, numericality: { greater_than: 0, less_than_or_equal_to: 100 }, allow_nil: true
   # A reserve measured in months is derived, not typed: computing it only in
   # the monthly job would leave a brand-new one wrong until the 1st, so the
   # feature's first impression would be its least convincing moment. Fired on
@@ -715,6 +718,33 @@ class Goal < ApplicationRecord
   # back was to edit the target — falsifying what the user had set out to save.
   def remaining_amount
     @remaining_amount ||= [ target_amount - current_balance - consumed_amount.to_d, 0 ].max
+  end
+
+  class EarmarkRefused < StandardError
+    attr_reader :reason
+
+    def initialize(reason)
+      @reason = reason
+      super(reason.to_s)
+    end
+  end
+
+  # Sets `amount` more aside for this goal on `account` (in the account's
+  # currency), linking the account when the goal has none there. Returns
+  # whether it created the link. A goal that already holds the whole account
+  # counts its money already, so it is refused.
+  def add_earmark!(account, amount)
+    amount = amount.to_d
+    raise EarmarkRefused.new(:non_positive) unless amount.positive?
+    raise EarmarkRefused.new(:not_active) unless active?
+
+    link = goal_accounts.find_or_initialize_by(account: account)
+    raise EarmarkRefused.new(:whole_account) if link.persisted? && link.whole_account?
+
+    created = link.new_record?
+    link.allocated_amount = link.allocated_amount.to_d + amount
+    link.save!
+    created
   end
 
   # Records that `amount` was spent on the thing this goal was for.

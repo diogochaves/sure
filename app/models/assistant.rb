@@ -39,7 +39,17 @@ module Assistant
     Function::PrepareTradeImport,
     # Writes proposals that change nothing until a person approves them, and
     # nothing in the app lists or approves them yet. Preview until it does.
-    Function::SuggestSecurityClassification
+    Function::SuggestSecurityClassification,
+    # Planning: goals, category targets, ready to assign, card installments
+    # and the extra income rule, all preview-gated in the UI.
+    Function::GetGoals,
+    Function::GetCategoryTargets,
+    Function::SetCategoryTarget,
+    Function::GetReadyToAssign,
+    Function::GetUpcomingInstallments,
+    Function::UpdateExtraIncomeRule,
+    Function::DistributeExtraIncome,
+    Function::AssignReadyToGoal
   ].freeze
 
   # Guests may view family configuration (tags, categories, rules) but not
@@ -64,6 +74,13 @@ module Assistant
   # function's own fallback or refusal instead of an unknown tool.
   ALWAYS_LISTED_FUNCTION_CLASSES = [
     Function::SearchFamilyFiles
+  ].freeze
+
+  # Preview tools that change family-wide planning (category targets, the
+  # extra income rule), left out for guests for the same reason.
+  PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES = [
+    Function::SetCategoryTarget,
+    Function::UpdateExtraIncomeRule
   ].freeze
 
   class << self
@@ -134,7 +151,7 @@ module Assistant
       ]
 
       classes += PREVIEW_FUNCTION_CLASSES if user&.preview_features_enabled?
-      classes -= FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
+      classes -= FAMILY_CONFIG_FUNCTION_CLASSES + PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES if user&.guest?
       classes.select { |fn_class| ALWAYS_LISTED_FUNCTION_CLASSES.include?(fn_class) || ai_feature_available?(fn_class, user) }
     end
 
