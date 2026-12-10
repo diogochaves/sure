@@ -311,8 +311,10 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
       post complete_account_setup_pluggy_item_url(@own_item), params: { account_types: { loan.id => "Loan" } }
     end
 
+    # This fork's setup creates the account at Pluggy's signed balance
+    # (upstream's uses PluggyAccount#balance_for); the first sync turns it.
     account = loan.reload.account
-    assert_equal [ "Loan", BigDecimal("8450.37") ], [ account.accountable_type, account.balance ]
+    assert_equal "Loan", account.accountable_type
 
     PluggyAccount::Processor.new(loan).process
 
