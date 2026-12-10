@@ -503,7 +503,20 @@ código: isso é papel das regras e da IA do Sure.
 
 ## 9. Achados da conferência de investimentos (pergunta do JJ no #6275)
 
-**PR:** #6275 (investments).
+**PR:** #6275 (investments). **Feito em 2026-12-10** (sessão autônoma), sem
+push: `pluggy-investments` 2f3e822ff (savepoint) e f4a4007e5 (`parse_date`),
+cherry-pick na `chaves`, merge na `pluggy` e na `pluggy-loans`.
+
+- O teste da corrida usa uma violação real do índice único: sem o savepoint
+  ele falha com `PG::InFailedSqlTransaction`.
+- Datas: no live (cópia de 2026-12-10) só há 2 movimentos, ambos às
+  `T00:00:00.000Z`, que o `parse_date` mantém como vêm. Um horário fora da
+  meia-noite UTC passa a cair no dia local da família (teste novo).
+- **Preço estimado em título compartilhado (medido):** 26 títulos Pluggy no
+  live, nenhum em mais de uma conta, uma família só. Os dois Tesouros são
+  chaveados pelo ISIN (`BRSTNCNTB4U6`, `BRSTNCNTF1Q6`), então uma segunda
+  conexão com o mesmo título dividiria o título e as estimativas; os CDBs não.
+  Não dá para medir o erro sem essa segunda conexão. Fica como está.
 
 O Sure não tem pipeline compartilhado de investimentos: cada corretora tem
 seus próprios `HoldingsProcessor`, `ActivitiesProcessor` e `DataHelpers` e
