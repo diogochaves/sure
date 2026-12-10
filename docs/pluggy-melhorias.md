@@ -629,7 +629,9 @@ especial e adiantamento ficam de fora sempre.
 fatura o que as datas de fechamento dão (do fechamento anterior ao dela, 3 dias
 de folga); 0a1b78300 preenche `minimum_payment` (toda sync) e `due_day` /
 `statement_close_day` (só vazios), respeitando travas. `chaves` 86368a44d +
-19c858982 + 789c3c469 (stubs dos testes do importer, que aqui lê
+19c858982 + 789c3c469 + (2026-12-10) 0aeed6f64 no `pluggy-card-bills`: `available_credit` do
+`creditData.availableCreditLimit` da conta (= o disponível do app do banco, R$ 3.298,64 no
+Ultravioleta), e mínimo/vencimento do `creditData` quando não há faturas (stubs dos testes do importer, que aqui lê
 investimentos). Ultravioleta: as 6 faturas com fechamento contêm o período das
 linhas; a regra continua movendo 0.
 
