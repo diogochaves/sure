@@ -614,3 +614,40 @@ paga. Coincide com as antecipações de maio e junho. Falta ver como o
 O rascunho de fechamento do PR do Igor
 (`~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`) precisa mencionar
 a regra por período da fatura no lugar da regra dele.
+
+## 12. Faturas (`/bills`) e empréstimos (`/loans`)
+
+**Feito em 2026-12-09, local (sem push nem deploy).** Veredito em
+`gestao/.local/sure/pesquisa-pluggy/H-veredito-parcelas-e-endpoints.md`;
+decisões do Diogo: período só por `billClosingDate` por ora (o `dueDate` espera
+dados da XP), a fatura preenche pagamento mínimo e dias do cartão, cheque
+especial e adiantamento ficam de fora sempre.
+
+**Faturas** — branch `pluggy-card-bills` (sobre `pluggy-core`): 38f9d6a9d lê
+`/bills` de cada cartão (coluna criptografada `raw_bills_payload`, migração
+20261210120000, `CURRENT_BACKFILL_VERSION` 14 → 15) e soma ao período de cada
+fatura o que as datas de fechamento dão (do fechamento anterior ao dela, 3 dias
+de folga); 0a1b78300 preenche `minimum_payment` (toda sync) e `due_day` /
+`statement_close_day` (só vazios), respeitando travas. `chaves` 86368a44d +
+19c858982 + 789c3c469 (stubs dos testes do importer, que aqui lê
+investimentos). Ultravioleta: as 6 faturas com fechamento contêm o período das
+linhas; a regra continua movendo 0.
+
+**Empréstimos** — branch `pluggy-loans` (sobre `pluggy-investments`, que já tem
+contas sintéticas, `offered_as?` e as exceções do prune): 46bec65c8. Cada
+empréstimo com saldo devedor (`payments.contractOutstandingBalance`; o
+`totalRemainingAmount` não está documentado) vira a conta `loan-<id>`, oferecida
+só como Loan; cheque especial, adiantamento e `kind`
+UNARRANGED_ACCOUNT_OVERDRAFT ficam de fora; empréstimo que some vai a zero.
+Termos (valor, data, prazo, tipo de taxa, taxa anual se pré-fixada) só em campos
+vazios. Testes no formato da API (`test/fixtures/files/pluggy/loans.json`).
+`chaves` 40980e3fd + 0cf6f8d96 (o setup do fork cria a conta com o saldo da
+Pluggy com sinal; a primeira sync acerta). No Itaú real: os 2 contratos ficam
+de fora, nenhuma conta nova.
+
+**Antes do deploy:** rodar `bin/rails security:backfill_encryption` depois da
+migração (versão 15), ou o fallback de texto puro fica ligado; ensaio numa cópia
+do live (cartões com faturas: mínimo e dias aparecem; parcelas não mudam).
+**Em aberto:** se viram PRs; `pluggy` (integração) ainda não tem nenhum dos dois.
+Conferência de fechamento contra `totalAmount` e âncora por fatura (item 1)
+ficam para depois de ver o resíduo de ≈ R$ 29.
