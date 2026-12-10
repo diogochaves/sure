@@ -19,15 +19,16 @@ class PluggyItem::AccountFlow < ProviderItem::AccountFlow
       raise NoApiTokenError unless item&.credentials_configured? && item.pluggy_item_id.present?
 
       accounts = item.pluggy_provider.get_accounts.map { |account| account.to_h.with_indifferent_access }
-      accounts + local_investment_containers(accounts)
+      accounts + local_accounts(accounts)
     end
 
     # The investment container the importer synthesizes when /accounts lists
-    # no investment account exists only here, so it is offered from its
-    # stored payload.
-    def local_investment_containers(accounts)
+    # no investment account, and the loans it reads from /loans, exist only
+    # here, so they are offered from their stored payload.
+    def local_accounts(accounts)
       listed_ids = accounts.map { |account| account[:id].to_s }
-      item.pluggy_accounts.where("pluggy_accounts.account_id LIKE ?", "synthetic-investment-%")
+      item.pluggy_accounts
+          .where("pluggy_accounts.account_id LIKE ? OR pluggy_accounts.account_id LIKE ?", "synthetic-investment-%", "#{PluggyAccount::LOAN_ID_PREFIX}%")
           .where.not(account_id: listed_ids)
           .filter_map { |container| container.raw_payload.presence&.to_h&.with_indifferent_access }
     end
@@ -40,13 +41,15 @@ class PluggyItem::AccountFlow < ProviderItem::AccountFlow
       offered_as?(provider_account.account_type, accountable_type)
     end
 
-    # Pluggy types an account BANK or CREDIT, and an investment container
-    # INVESTMENT: a card is offered only as a credit card, a container only
-    # as an investment, and a bank account as anything else.
+    # Pluggy types an account BANK or CREDIT, an investment container
+    # INVESTMENT and a loan LOAN: a card is offered only as a credit card, a
+    # container only as an investment, a loan only as a loan, and a bank
+    # account as anything else.
     def offered_as?(pluggy_type, accountable_type)
       case pluggy_type.to_s.downcase
       when "credit" then accountable_type == "CreditCard"
       when "investment" then accountable_type == "Investment"
+      when "loan" then accountable_type == "Loan"
       else !accountable_type.in?(%w[CreditCard Investment])
       end
     end

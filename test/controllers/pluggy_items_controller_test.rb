@@ -305,6 +305,26 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_not @own_item.reload.pluggy_accounts.left_joins(:account_provider).where(account_providers: { id: nil }).exists?
   end
 
+  test "completing the setup of a loan creates a loan owing what Pluggy reports, with its terms" do
+    data = JSON.parse(file_fixture("pluggy/loans.json").read).first
+    loan = @own_item.pluggy_accounts.create!(account_id: "loan-#{data['id']}", name: "Itaú · Crédito pessoal", account_type: "LOAN", currency: "BRL",
+                                             current_balance: -8450.37, raw_payload: { "id" => "loan-#{data['id']}", "type" => "LOAN", "loan" => data })
+    Provider::Pluggy.stubs(:get_accounts).returns([])
+
+    assert_difference "Account.count", 1 do
+      post complete_account_setup_pluggy_item_url(@own_item), params: { account_types: { loan.id => "Loan" } }
+    end
+
+    account = loan.reload.account
+    assert_equal [ "Loan", BigDecimal("8450.37") ], [ account.accountable_type, account.balance ]
+
+    PluggyAccount::Processor.new(loan).process
+
+    account.reload
+    assert_equal BigDecimal("8450.37"), account.balance
+    assert_equal [ 24, "fixed" ], [ account.accountable.term_months, account.accountable.rate_type ]
+  end
+
   test "select accounts sends a new account to the Pluggy panel in Bank sync" do
     PluggyItem.create!(family: @family, name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau")
 

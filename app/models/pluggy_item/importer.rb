@@ -5,6 +5,10 @@ class PluggyItem::Importer
   # read again. Card purchases stay pending, and can change, until their bill closes.
   TRANSACTIONS_LOOKBACK = 60.days
 
+  # Loan types that are an overdraft limit, not a debt of their own
+  # (#import_loans!).
+  OVERDRAFT_LOAN_TYPES = %w[CHEQUE_ESPECIAL ADIANTAMENTO_A_DEPOSITANTES].freeze
+
   # Imports the connection's accounts, transactions and investments into
   # PluggyAccount snapshots. Linked accounts are processed afterwards by the
   # syncer, once per sync.
@@ -76,6 +80,7 @@ class PluggyItem::Importer
 
     ensure_same_item!(item_id)
     result[:imported].concat(import_reserved_balances!(accounts_data, attention_reason))
+    result[:imported].concat(import_loans!(attention_reason, item_id))
     prune_accounts_no_longer_reported(accounts_data) unless attention_reason
     import_investments!(investments_data, container_id, attention_reason, result, item_id)
 
@@ -321,6 +326,7 @@ class PluggyItem::Importer
       missing = @pluggy_item.pluggy_accounts.includes(:account_provider)
         .where.not(account_id: reported_ids)
         .where.not("pluggy_accounts.account_id LIKE ?", "#{PluggyAccount::RESERVED_ID_PREFIX}%")
+        .where.not("pluggy_accounts.account_id LIKE ?", "#{PluggyAccount::LOAN_ID_PREFIX}%")
         .where.not(account_id: synthetic_investment_account_id)
 
       missing.each do |pluggy_account|
@@ -387,6 +393,63 @@ class PluggyItem::Importer
         "balance" => amount,
         "currencyCode" => amounts.first&.dig("currencyCode").presence || acc["currencyCode"],
         "reservedFrom" => acc["id"]
+      }
+    end
+
+    # The connection's loans and financings (GET /loans), each an account of
+    # its own offered in the setup wizard as a loan, whose balance is what
+    # settles it (payments.contractOutstandingBalance). An overdraft limit
+    # (cheque especial, adiantamento a depositantes) is left out: what is
+    # used of it is already the checking account's negative balance. A loan
+    # with nothing owed is left out until it has been seen owing, and one no
+    # longer listed is set to zero, as paid off; nothing is zeroed while the
+    # login needs the user, and a read that fails leaves the loans as they
+    # were.
+    def import_loans!(attention_reason, item_id)
+      loans = @pluggy_provider.get_loans.map { |loan| loan.to_h.deep_stringify_keys }
+      ensure_same_item!(item_id)
+      reported = loans.filter_map { |loan| loan_account_hash(loan) }
+
+      unless attention_reason
+        @pluggy_item.pluggy_accounts.loans.where.not(account_id: reported.map { |hash| hash["id"] }).find_each do |gone|
+          gone.update!(current_balance: 0)
+        end
+      end
+
+      reported.map { |hash| PluggyAccount.upsert_from_pluggy!(hash, pluggy_item: @pluggy_item).id }
+    rescue Provider::Pluggy::AuthenticationError, ItemChanged
+      raise
+    rescue => e
+      DebugLogEntry.capture(
+        category: "provider_sync_error",
+        level: "warn",
+        message: "Pluggy could not read the loans of item #{@pluggy_item.id}; keeping the last ones read",
+        source: self.class.name,
+        provider_key: "pluggy",
+        family: @pluggy_item.family,
+        metadata: { pluggy_item_id: @pluggy_item.id, error_class: e.class.name, error: e.message }
+      )
+      []
+    end
+
+    def loan_account_hash(loan)
+      return if loan["id"].blank?
+      return if loan["type"].to_s.upcase.in?(OVERDRAFT_LOAN_TYPES) || loan["kind"].to_s.upcase == "UNARRANGED_ACCOUNT_OVERDRAFT"
+
+      account_id = "#{PluggyAccount::LOAN_ID_PREFIX}#{loan['id']}"
+      owed = (loan.dig("payments", "contractOutstandingBalance") || 0).to_d
+      return if owed.zero? && !@pluggy_item.pluggy_accounts.exists?(account_id: account_id)
+
+      {
+        "id" => account_id,
+        "name" => "#{@pluggy_item.name} · #{loan['productName'].presence || I18n.t('pluggy_items.loan_name')}",
+        "type" => "LOAN",
+        "number" => loan["contractNumber"],
+        # Signed as an account in debt, which PluggyAccount#balance_for and
+        # PluggyAccount::Processor turn into what a Sure loan owes.
+        "balance" => -owed,
+        "currencyCode" => loan["currencyCode"],
+        "loan" => loan
       }
     end
 
