@@ -198,6 +198,80 @@ class Assistant::Function::CreateBillTest < ActiveSupport::TestCase
     assert_nil @family.recurring_transactions.find_by(name: "Sneaky")
   end
 
+  test "binds the bill to an existing merchant and sets how payments match" do
+    result = call_tool(
+      "name" => "Water", "amount" => 175, "first_due_on" => (Date.current + 5).iso8601,
+      "merchant_name" => merchants(:netflix).name, "amount_strategy" => "average",
+      "amount_tolerance_pct" => 40, "match_days_early" => 5, "match_days_late" => 9
+    )
+
+    assert result[:created], result[:error]
+    series = @family.recurring_transactions.find_by!(name: "Water")
+    assert_equal merchants(:netflix), series.merchant
+    assert series.amount_average?
+    assert_equal 40, series.amount_tolerance_pct
+    assert_equal [ 5, 9 ], [ series.match_days_early, series.match_days_late ]
+    assert_equal "Netflix", result[:bill][:matching][:merchant]
+  end
+
+  test "an unknown merchant name creates that family merchant" do
+    assert_difference -> { @family.merchants.count }, 1 do
+      assert call_tool(
+        "name" => "Water", "amount" => 175, "first_due_on" => (Date.current + 5).iso8601,
+        "merchant_name" => "Sanasa"
+      )[:created]
+    end
+
+    assert_equal "Sanasa", @family.recurring_transactions.find_by!(name: "Water").merchant.name
+  end
+
+  test "two bills from one merchant are told apart by amount" do
+    due = (Date.current + 5).iso8601
+
+    assert call_tool("name" => "Internet", "amount" => 140.93, "first_due_on" => due, "merchant_name" => "Vivo")[:created]
+    assert call_tool("name" => "Phone", "amount" => 105, "first_due_on" => due, "merchant_name" => "Vivo")[:created]
+
+    assert_equal 1, @family.merchants.where(name: "Vivo").count
+  end
+
+  test "an out-of-range matching value is refused and nothing is created" do
+    [ { "amount_tolerance_pct" => 150 }, { "amount_tolerance_pct" => "lots" },
+      { "match_days_early" => -1 }, { "match_days_late" => 40 }, { "match_days_late" => "3.5" },
+      { "amount_strategy" => "median" }, { "merchant_name" => "  " } ].each do |bad|
+      result = call_tool({ "name" => "Water", "amount" => 175, "first_due_on" => (Date.current + 5).iso8601 }.merge(bad))
+
+      assert result[:error].present?, "#{bad} must be refused"
+      assert result[:hint].present?
+    end
+
+    assert_nil @family.recurring_transactions.find_by(name: "Water")
+  end
+
+  test "a merchant-bound bill matches a payment whatever the bank called it" do
+    account = accounts(:depository)
+    due = Date.current - 3
+    merchant = merchants(:amazon)
+
+    call_tool(
+      "name" => "Water", "amount" => 175, "first_due_on" => due.iso8601,
+      "merchant_name" => merchant.name, "amount_tolerance_pct" => 40, "match_days_early" => 5
+    )
+    series = @family.recurring_transactions.find_by!(name: "Water")
+    occurrence = series.recurring_occurrences.find_by!(due_on: due)
+
+    entry = account.entries.create!(
+      date: due - 4, amount: 208.48, currency: series.currency, name: "Saída PAGAMENTOCONTA SANASA",
+      entryable: Transaction.new(merchant: merchant)
+    )
+
+    assert RecurringTransaction::Matcher.new(@family).explain(occurrence, entry),
+      "4 days early and 19% over still belongs to this bill"
+
+    entry.entryable.update!(merchant: merchants(:netflix))
+    assert_nil RecurringTransaction::Matcher.new(@family).explain(occurrence, entry.reload),
+      "another merchant's payment never matches"
+  end
+
   private
 
     def call_tool(params)

@@ -1,7 +1,10 @@
 <% series = @occurrence.recurring_transaction %>
 <% expected = @occurrence.resolved_expected_amount_money %>
 <% paid = @occurrence.confirmed_allocated_money %>
-<% percent = expected.amount.positive? ? [ (paid.amount / expected.amount * 100).round, 100 ].min : 0 %>
+<%# A varying amount has no target to fall short of: the payment linked to a
+    paid cycle is all of it. %>
+<% settled_varying = @occurrence.paid? && series.amount_variable? %>
+<% percent = settled_varying ? 100 : (expected.amount.positive? ? [ (paid.amount / expected.amount * 100).round, 100 ].min : 0) %>
 
 <%# Where a bill gets resolved.
 
@@ -45,8 +48,12 @@
             <% end %>
           </p>
           <p class="text-sm text-secondary privacy-sensitive">
-            <%= t(".paid_of", paid: format_money(paid), expected: format_money(expected)) %>
-            <% if @occurrence.overpaid? %>
+            <% if settled_varying %>
+              <%= t(".varies_expected", expected: format_money(expected)) %>
+            <% else %>
+              <%= t(".paid_of", paid: format_money(paid), expected: format_money(expected)) %>
+            <% end %>
+            <% if @occurrence.overpaid? && !settled_varying %>
               &middot; <%= t(".overpaid") %>
             <% end %>
           </p>

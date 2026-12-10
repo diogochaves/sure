@@ -221,6 +221,47 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     assert occurrence.reload.paid?, "the exact tier is what advances the paycheck planner"
   end
 
+  # A salary that sometimes carries a bonus in the same deposit: the amount is
+  # a floor, and however far above it the deposit lands, it is the payday.
+  test "a minimum income links a deposit far above its floor" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 1, bill_type: "income")
+    income.update!(amount_strategy: "minimum")
+    occurrence = first_occurrence(income)
+    create_entry(amount: -26057.31, date: Date.current, name: "ACME PAYROLL")
+
+    assert_equal 1, @matcher.run!
+
+    allocation = occurrence.allocations.sole
+    assert allocation.allocation_confirmed?
+    assert_equal 26057.31, allocation.allocated_amount.to_f, "the whole deposit, bonus included"
+    assert occurrence.reload.paid?
+    assert_nil income.reload.matcher_hints["learned_tolerance_pct"], "a deposit above the floor teaches no band"
+  end
+
+  test "below its floor a minimum income still needs the tolerance band" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 0, bill_type: "income")
+    income.update!(amount_strategy: "minimum", amount_tolerance_pct: 10)
+    occurrence = first_occurrence(income)
+    create_entry(amount: -1442.69, date: Date.current, name: "ACME PAYROLL")
+
+    @matcher.run!
+    assert_equal 0, occurrence.allocations.count, "the smaller deposit of the same payer is not the floor's"
+
+    create_entry(amount: -8200, date: Date.current, name: "ACME PAYROLL")
+    @matcher.run!
+    assert occurrence.reload.paid?, "a little under the floor is still within the band"
+  end
+
+  test "the same deposit far above a fixed income's amount does not link" do
+    income = create_series(name: "ACME PAYROLL", amount: -8557.31, day_offset: 3, bill_type: "income")
+    occurrence = first_occurrence(income)
+    create_entry(amount: -26057.31, date: Date.current, name: "ACME PAYROLL")
+
+    @matcher.run!
+
+    assert_equal 0, occurrence.allocations.count
+  end
+
   test "weekly windows clamp so one payment cannot satisfy two weeks" do
     series = create_series(name: "CLEANER", amount: 100, day_offset: 0, preset: "weekly")
     occurrences = series.recurring_occurrences.order(:due_on).limit(2).to_a
@@ -446,13 +487,16 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     assert_nil @matcher.explain(occurrence, entry)
   end
 
-  test "explain refuses an amount outside the tolerance band" do
+  test "explain offers an amount outside the tolerance band below the exact tier" do
     series = create_series(name: "CITY WATER", amount: 80, day_offset: 0)
     occurrence = first_occurrence(series)
     entry = create_entry(amount: 400, date: occurrence.due_on, name: "CITY WATER")
 
-    assert_nil @matcher.explain(occurrence, entry),
-      "outside tolerance the score is a flat zero, and zero must not reach a picker"
+    explanation = @matcher.explain(occurrence, entry)
+
+    assert_operator explanation.confidence, :>=, Matcher::HIGH_TIER
+    assert_operator explanation.confidence, :<, Matcher::EXACT_TIER
+    assert_equal 0.0, explanation.signals[:amount]
   end
 
 
@@ -684,12 +728,12 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
       "the third-party note itself is never persisted"
   end
 
-  test "the same variable payment without a reference stays unmatched" do
+  test "the same variable payment without a reference is only suggested" do
     series = create_series(name: "CITY WATER", amount: 80, day_offset: 0)
     create_entry(amount: 130, date: Date.current, name: "CITY WATER", notes: "VN 4711 Abschlag")
 
-    assert_equal 0, @matcher.run!
-    assert_equal 0, series.recurring_occurrences.order(:due_on).first.allocations.count
+    assert_equal 1, @matcher.run!
+    assert series.recurring_occurrences.order(:due_on).first.allocations.sole.allocation_suggested?
   end
 
   test "a reference payment settles its cycle at half the expected figure, showing the real amount paid" do
@@ -731,7 +775,48 @@ class RecurringTransaction::MatcherTest < ActiveSupport::TestCase
     other_occurrence = other.recurring_occurrences.order(:due_on).first
     create_entry(amount: 60, date: Date.current, name: "POWER CO")
     @matcher.run!
-    assert_equal 0, other_occurrence.reload.allocations.count, "amount outside tolerance never matches without a reference"
+    assert other_occurrence.reload.allocations.sole.allocation_suggested?,
+      "outside tolerance without a reference it is only ever suggested"
+    assert other_occurrence.scheduled?
+  end
+
+  # Commission-based charges (a store platform's monthly bill) vary past any
+  # band, so the bill's own name in its own window is still worth a review.
+  test "a payment of the bill's name off the amount is suggested, never linked" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: 0)
+    occurrence = first_occurrence(series)
+    entry = create_entry(amount: 69.34, date: occurrence.due_on, name: "STORE PLATFORM")
+
+    @matcher.run!
+
+    allocation = occurrence.allocations.sole
+    assert_equal entry.id, allocation.entry_id
+    assert allocation.allocation_suggested?
+    assert_equal 0.0, allocation.match_signals["amount"].to_f
+    assert occurrence.reload.scheduled?
+  end
+
+  test "a payment within tolerance outranks an off-amount one of the same name" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: -7)
+    occurrence = first_occurrence(series)
+    off = create_entry(amount: 69.34, date: occurrence.due_on, name: "STORE PLATFORM")
+    near = create_entry(amount: 150, date: occurrence.due_on + 6, name: "STORE PLATFORM")
+
+    assert_operator @matcher.explain(occurrence, near).confidence, :>, @matcher.explain(occurrence, off).confidence
+
+    @matcher.run!
+
+    assert_equal near.id, occurrence.allocations.sole.entry_id
+  end
+
+  test "an off-amount payment of another name is still no match" do
+    series = create_series(name: "STORE PLATFORM", amount: 143.68, day_offset: 0)
+    occurrence = first_occurrence(series)
+    create_entry(amount: 69.34, date: occurrence.due_on, name: "GROCER")
+
+    @matcher.run!
+
+    assert_empty occurrence.allocations
   end
 
   test "a reference match with an off amount is only a suggestion for a pending charge" do

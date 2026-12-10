@@ -81,6 +81,7 @@ class BillsController < ApplicationController
     @paid_this_month = closed.select { |occurrence| occurrence.paid? && occurrence.effective_due_on.between?(today.beginning_of_month, month_end) }
 
     compute_kpis(today, month_end)
+    load_month_income(today, month_end)
 
     @month_pay_periods = month_pay_periods(today, month_end)
 
@@ -227,6 +228,38 @@ class BillsController < ApplicationController
       end
 
       @income_needs_attention = @income_series.any? { |series| !paycheck_income_plans?(series) }
+    end
+
+    # The month's declared income beside its bills, what already arrived
+    # included: planning a month means its certain money in and out, and the
+    # pay-period markers only ever show paydays still ahead.
+    def load_month_income(today, month_end)
+      series_ids = Current.family.recurring_transactions
+                          .accessible_by(Current.user)
+                          .where(bill_type: :income, status: :active, manual: true)
+                          .select(:id)
+
+      @month_income = Current.family.recurring_occurrences
+                             .where(recurring_transaction_id: series_ids, status: %w[scheduled paid])
+                             .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", today.beginning_of_month, month_end)
+                             .includes(recurring_transaction: [ { merchant: { logo_attachment: :blob } }, :recurring_price_changes, :recurrence_rules ])
+                             .to_a
+                             .sort_by { |occurrence| [ occurrence.effective_due_on, occurrence.recurring_transaction.display_name ] }
+      preload_allocation_sums(@month_income)
+
+      @month_income_total, _ = total_of(@month_income) { |occurrence| month_income_amount(occurrence) }
+      @month_income_received, _ = total_of(@month_income.select(&:paid?)) { |occurrence| occurrence.confirmed_allocated_money }
+
+      return unless @month_income_total
+
+      zero = Money.new(0, Current.family.currency)
+      @month_outflow_total = (@paid_this_month_total || zero) + (@remaining_this_month || zero)
+      @month_balance = @month_income_total - @month_outflow_total
+    end
+
+    # What a payday brings: what arrived once it has, what is expected until then.
+    def month_income_amount(occurrence)
+      occurrence.paid? ? occurrence.confirmed_allocated_money : occurrence.resolved_expected_amount_money
     end
 
     # Only active, manually declared income defines paydays.
