@@ -13,6 +13,13 @@ para o deploy) e para `pluggy` (a de integração: `main` + todas as PRs da Plug
 para quem testa). Push só quando o Diogo liberar. Os PRs estão em draft até essa rodada terminar. O que não cabe num PR
 aberto vira PR novo depois.
 
+**Decidido em 2026-12-10 (Diogo), depois da fila:** aceitos os três desvios (item 4 sem registro de
+"lido inteiro"; item 6 só para linha sem categoria; item 7 com `merchant` ainda string e o hash em
+`merchant_details`); as mensagens de commit ficam como estão; push de tudo; deploy da fila com a sugestão de
+categoria do item 6 **desligada nas contas Pluggy dele** (toggle `enable_category_matcher`), porque a árvore
+dele é mais fina que a da Pluggy e a IA só categoriza linha sem categoria. Achados: upstream#305 `keep`,
+#306 `drop`.
+
 Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
 (feito: o do #6302).
 
