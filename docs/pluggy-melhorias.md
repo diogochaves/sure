@@ -33,16 +33,12 @@ máquina pelo `tag.gpgSign`), rubocop limpo nos arquivos da Pluggy.
 conflitos, 39 no pipeline de IA (o fork carrega o `refactor/ai-plumbing` solto e features em cima dele;
 a `main` recebeu isso espremido no #6123, com as 19 migrações consolidadas no #6165). Decidido com o
 Diogo: extrair o código próprio do fork em branches sobre a `main` e montar uma `chaves-nova`
-(prompt em `gestao/.local/sure/prompt-extrair-fork.md`). Quando a `main` entrar, vale o que segue:
+(prompt em `gestao/.local/sure/prompt-extrair-fork.md`).
 
-**Falta na `chaves`:** o f713c6f3e fez o `indexed_accounts` do kit
-receber `accountable_type` (`provider_item/account_flow.rb:508`) e filtrar as
-contas pelo tipo ao vincular (`:195`, `:240`). O nosso commit só do fork
-0ee21f930 sobrescreve `indexed_accounts` sem argumento e faz esse mesmo filtro
-à mão, então quebra com `ArgumentError` quando a `main` entrar na `chaves`. Ao
-fazer esse merge, provavelmente dá para apagar a sobrescrita em vez de
-consertá-la; conferir que a vinculação continua oferecendo só contas do tipo
-certo.
+**Resolvido na reconstrução da `chaves` (2026-12-10):** o f713c6f3e fez o `indexed_accounts` do kit
+receber `accountable_type` (`provider_item/account_flow.rb:508`) e filtrar as contas pelo tipo ao vincular
+(`:195`, `:240`). A sobrescrita sem argumento do nosso commit só do fork 0ee21f930, que quebraria com
+`ArgumentError`, não entrou na `chaves` reconstruída: o filtro por tipo agora é o do kit.
 
 Outras mudanças da `main` que tocam o kit: 14b20116b fez
 `CardComponent.whole_connection_visible?` virar método de classe (entrou sem
@@ -681,7 +677,7 @@ Commits: `pluggy-core` d3b567cbe + a20bac137; `pluggy-investments` d561a29f6 +
 A soma das parcelas futuras do item 1 precisa usar a data ajustada
 (`installment_date`), não a data crua da Pluggy.
 
-**Falta:** fechar o PR #1 com o comentário em
+**PR #1 fechado em 2026-12-09** com o comentário de
 `~/code/prumo/gestao/.local/sure/rascunho-pr1-igor.md`.
 
 ## 11. Datas do cartão numa leitura completa
