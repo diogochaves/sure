@@ -33,6 +33,32 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert card_processor.send(:sign_mismatch?, { "amount" => -150, "type" => "DEBIT" }.with_indifferent_access)
   end
 
+  test "a row is categorised from Pluggy's category code when the account matches categories" do
+    family = pluggy_accounts(:one).pluggy_item.family
+    groceries = family.categories.find_or_create_by!(name: "Groceries") { |c| c.color = "#000000" }
+    recorded = []
+    fake_adapter = Object.new
+    fake_adapter.define_singleton_method(:import_transaction) { |**opts| recorded << opts; true }
+
+    acct = pluggy_accounts(:one)
+    linked = OpenStruct.new(currency: "BRL", id: 1)
+    linked.define_singleton_method(:enable_category_matcher?) { true }
+    acct.stubs(:current_account).returns(linked)
+    acct.stubs(:raw_transactions_payload).returns([
+      { "id" => "t1", "amount" => -50, "status" => "POSTED", "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Mercado", "categoryId" => "10000000" },
+      { "id" => "t2", "amount" => -50, "status" => "POSTED", "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Pix", "categoryId" => "05070000" }
+    ])
+    PluggyAccount::Transactions::Processor.any_instance.stubs(:import_adapter).returns(fake_adapter)
+
+    PluggyAccount::Transactions::Processor.new(acct).process
+    assert_equal [ groceries.id, nil ], recorded.map { |opts| opts[:category_id] }
+
+    recorded.clear
+    linked.define_singleton_method(:enable_category_matcher?) { false }
+    PluggyAccount::Transactions::Processor.new(acct).process
+    assert_equal [ nil, nil ], recorded.map { |opts| opts[:category_id] }, "matching switched off on the account"
+  end
+
   test "build_extra_metadata flags pending from status" do
     p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
     pending = p.send(:build_extra_metadata, { "id" => "t1", "status" => "PENDING", "merchant" => "M", "category" => "C" })
