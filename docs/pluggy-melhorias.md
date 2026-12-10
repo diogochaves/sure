@@ -29,6 +29,12 @@ Ordem sugerida: 0, 1, 2, 5, 8, 3, 4, 6, 7. Antes deles, os pontos do JJ nos PRs
 conflitos, suíte inteira verde (só a `ReleaseWorkflowTest`, que falha nesta
 máquina pelo `tag.gpgSign`), rubocop limpo nos arquivos da Pluggy.
 
+**Merge da `main` na `chaves`: trocado por extração (2026-12-10).** Tentado e abortado: 40
+conflitos, 39 no pipeline de IA (o fork carrega o `refactor/ai-plumbing` solto e features em cima dele;
+a `main` recebeu isso espremido no #6123, com as 19 migrações consolidadas no #6165). Decidido com o
+Diogo: extrair o código próprio do fork em branches sobre a `main` e montar uma `chaves-nova`
+(prompt em `gestao/.local/sure/prompt-extrair-fork.md`). Quando a `main` entrar, vale o que segue:
+
 **Falta na `chaves`:** o f713c6f3e fez o `indexed_accounts` do kit
 receber `accountable_type` (`provider_item/account_flow.rb:508`) e filtrar as
 contas pelo tipo ao vincular (`:195`, `:240`). O nosso commit só do fork
