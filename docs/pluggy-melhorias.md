@@ -234,10 +234,17 @@ live, para escolher o limite (3 dias é o ponto de partida).
   R$ 0,01, um para um. O BUY leva o rótulo "Reinvestment". O caixa de syncs
   anteriores é apagado, salvo com nota, trava, tag, divisão ou qualquer
   transferência (até sugerida).
-- **Conferido antes (cópia do live, 2026-12-10):** nenhum candidato. O live
-  inteiro tem só 2 movimentos de investimento (dois SELL do Nubank); C6 e
-  Itaú não mandam histórico. O item só vale para conexões que mandam
-  movimentos. Nada muda no live.
+- **Conferido antes (cópia do live, 2026-12-10):** nenhum candidato no
+  payload em janela (só 2 movimentos). **Mas a releitura completa do ensaio
+  acha um:** a reaplicação Nubank de 2025-11-01 (SELL 70230e75 de
+  R$ 5.342,56 do CDB vencido → BUY 3d0f5ed4 no CDB novo; sem saída na conta,
+  então é reaplicação de verdade).
+- **Defeito achado no ensaio e corrigido** (`pluggy-investments` d47e1e292,
+  `chaves` 9b92c4243): a retirada do SELL tinha a categoria travada (editada
+  em 2026-12-07) e ficava, enquanto o aporte do BUY era apagado; a conta
+  ficava R$ 5.342,56 acima em todo dia anterior. O par agora é tudo ou nada:
+  caixa trabalhado em qualquer lado mantém os dois. No live, nada muda.
+- Ensaio completo: `gestao/.local/sure/ensaio-fila-pluggy.md`.
 
 Quando um CDB vence e o banco reaplica no mesmo dia, a Pluggy manda um SELL da
 posição antiga e um BUY de outra, com o mesmo valor. Hoje lançamos uma
