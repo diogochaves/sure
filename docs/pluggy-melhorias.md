@@ -472,6 +472,23 @@ código: isso é papel das regras e da IA do Sure.
 
 **PR:** #6274 (core). **Prioridade:** baixa, mas rápidos.
 
+**Feito em 2026-12-10** (sessão autônoma), sem push. `pluggy-core`
+5fb719682 (segredo vencido), 8b7e0f405 (centavos), 9d399fcad (sinal);
+cherry-pick na `pluggy-investments`, `pluggy-card-payment`,
+`pluggy-card-bills`, `chaves` e `pluggy`.
+
+- **Segredo vencido:** a doc da Pluggy (Authentication e Security →
+  Credentials) diz `401` com `codeDescription` `CLIENT_SECRET_EXPIRED`; o
+  corpo real de um erro do `/auth` é `{message, code, codeDescription,
+  errorId}` (conferido com chaves falsas: `CLIENT_KEYS_UNAUTHORIZED`). O
+  fixture usa esse formato. A mesma página documenta `CLIENT_DISABLED`
+  (aplicação desativada), que segue como "credenciais inválidas".
+- **Centavos:** `round_money` no `PluggyAccount::DataHelpers`, aplicado ao
+  valor do lançamento e ao valor da operação estrangeira (`fx_amount`).
+- **Sinal:** nenhuma divergência no live (336 linhas em cinco contas, cópia
+  de 2026-12-10). O processor devolve `sign_mismatch_ids` e o
+  `PluggyAccount::Processor` grava um `DebugLogEntry` por conta e sync.
+
 - **Segredo vencido.** O segredo do cliente Pluggy vence em 180 dias, e o
   `/auth` responde `CLIENT_SECRET_EXPIRED`. Hoje todo 400/401/403 do `/auth`
   vira `:invalid_credentials` sem ler o corpo (nosso `provider/pluggy.rb:79-82`).
