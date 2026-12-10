@@ -122,11 +122,13 @@ class PluggyAccount::Investments::HoldingsProcessor
         price = quantity.zero? ? 0 : amount / quantity
       end
 
+      currency = (data[:currencyCode] || account.currency).to_s.upcase
+
       holding = import_adapter.import_holding(
         security: security,
         quantity: quantity,
         amount: amount,
-        currency: (data[:currencyCode] || account.currency).to_s.upcase,
+        currency: currency,
         date: @date,
         price: price,
         cost_basis: cost_basis(rows),
@@ -134,7 +136,44 @@ class PluggyAccount::Investments::HoldingsProcessor
         source: "pluggy",
         delete_future_holdings: false
       )
+
+      # Terms belong to one investment: a position made of several has none.
+      import_terms(holding, data, currency) if holding.is_a?(Holding) && rows.one?
       [ :booked, holding ]
+    end
+
+    # Pluggy's fixed-income terms. `gracePeriodDate` ends the lock-up;
+    # `amountWithdrawal` is what a redemption today would pay, net of income
+    # tax (`taxes`) and IOF (`taxes2`), and `balance` the net balance when it
+    # is missing. `rate` is a percentage of the `rateType` index (110 for
+    # 110% of CDI) and `fixedAnnualRate` the fixed part (5.5 in IPCA + 5.5%,
+    # or the whole rate of a prefixed bond). `amountOriginal` is what was
+    # invested and `amountProfit` the gross profit so far; `purchaseDate`
+    # starts the income-tax and IOF clocks, with `issueDate` as a fallback.
+    def import_terms(holding, data, currency)
+      net = parse_decimal(data[:amountWithdrawal]) || parse_decimal(data[:balance])
+
+      import_adapter.import_holding_terms(
+        holding: holding,
+        source: "pluggy",
+        maturity_date: parse_date(data[:dueDate]),
+        locked_until: parse_date(data[:gracePeriodDate]),
+        net_redeemable_amount: net,
+        net_redeemable_on: (@date if net),
+        currency: currency,
+        rate_index: data[:rateType].presence&.to_s&.upcase,
+        rate_index_percent: parse_decimal(data[:rate]),
+        fixed_annual_rate: parse_decimal(data[:fixedAnnualRate]),
+        tax_exempt: ActiveModel::Type::Boolean.new.cast(data[:taxExempt]),
+        purchase_date: parse_date(data[:purchaseDate]),
+        issue_date: parse_date(data[:issueDate]),
+        amount_original: parse_decimal(data[:amountOriginal]),
+        amount_profit: parse_decimal(data[:amountProfit]),
+        income_tax_amount: parse_decimal(data[:taxes]),
+        iof_amount: parse_decimal(data[:taxes2]),
+        investment_type: data[:type].presence&.to_s&.upcase,
+        investment_subtype: data[:subtype].presence&.to_s&.upcase
+      )
     end
 
     # Today's row for a position Pluggy gives no value for: the one already
