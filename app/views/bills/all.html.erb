@@ -128,9 +128,7 @@
                       column: the subline already spends its width on the
                       schedule. %>
                   <% if series.active? %>
-                    <% if series.next_expected_date %>
-                      <p class="text-xs text-secondary"><%= bills_upcoming_date(series.next_expected_date) %></p>
-                    <% end %>
+                    <p class="text-xs text-secondary"><%= bills_upcoming_date(series.next_due_date) %></p>
                   <% else %>
                     <p class="text-xs">
                       <%= render DS::Pill.new(label: t("recurring_transactions.status.#{series.status}"), tone: recurring_status_pill_tone(series.status), marker: false) %>
@@ -170,7 +168,7 @@
           <% end %>
           <% table.with_column(t(".col_next"), class: "text-secondary") do |series| %>
             <% if series.active? %>
-              <%= series.next_expected_date ? bills_upcoming_date(series.next_expected_date) : "–" %>
+              <%= bills_upcoming_date(series.next_due_date) %>
             <% else %>
               <%= render DS::Pill.new(label: t("recurring_transactions.status.#{series.status}"), tone: recurring_status_pill_tone(series.status), marker: false) %>
             <% end %>
