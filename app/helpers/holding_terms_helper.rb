@@ -24,6 +24,15 @@ module HoldingTermsHelper
     end
   end
 
+  # What tells one fixed-income position from another when the provider names
+  # them all after the issuer: "102% of CDI · matures 08/2028". Nil when the
+  # term says neither.
+  def holding_term_subtitle(term)
+    parts = [ holding_rate_label(term) ]
+    parts << t("holding_terms.matures", date: l(term.maturity_date, format: "%m/%Y")) if term.maturity_date
+    parts.compact.join(" · ").presence
+  end
+
   # The position's remuneration, e.g. "110% of CDI", "IPCA + 5.5% p.a." or
   # "12% p.a.", or nil when the provider reports none.
   def holding_rate_label(term)

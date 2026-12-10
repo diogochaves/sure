@@ -5,6 +5,7 @@ en:
       redeemable_today: Redeemable today
       locked_until: Locked until %{date}
       locked_until_maturity: Locked until maturity
+    matures: matures %{date}
     rate:
       percent_of_index: "%{percent} of %{index}"
       annual: "%{rate} p.a."
