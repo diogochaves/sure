@@ -420,6 +420,30 @@ diálogo manual continua mostrando.
 
 **PR novo.** **Prioridade:** baixa.
 
+**Feito em 2026-12-10** (sessão autônoma), sem push nem PR: branch nova
+`pluggy-categories` (de `pluggy-core`), 8801238b5 (taxonomia, matcher,
+toggle) e ccd63e7b5 (só linha sem categoria); cherry-pick na `chaves` e na
+`pluggy`.
+
+- Mapeamento: 01 renda; 0201/0202 tarifas; 0203/0204 empréstimos
+  (02030001 financiamento imobiliário → Financiamento / aluguel); 07
+  serviços, 0701 contas da casa, 0702 educação (só alias), 0703 esportes e
+  academia, 07030003 cuidados pessoais, 0704 lazer; 08 compras (0803 pets
+  só alias, 0809 cashback fora); 09 assinaturas (0901 jogos → lazer); 10
+  supermercado; 11 alimentação; 12 viagens; 13 doações; 15 impostos; 16
+  tarifas; 17 moradia só alias (1701 aluguel, 1702 contas, 1703 reforma,
+  1704 IPTU → impostos); 18 saúde; 19 transporte; 20 seguros; 21 lazer.
+  Fora: 02 como grupo, 03, 04, 05, 06, 14, 99.
+- A Pluggy manda os filhos de Seguros com 9 dígitos (`200100000`); o prefixo
+  de 2 dígitos resolve.
+- **Desvio do Redbark (decisão para o Diogo):** o Redbark sugere em toda
+  sync e só respeita trava. Na cópia do live isso trocaria 983 categorias
+  (872 de regra, 68 do `bayes`, 43 do `agent`) pelas da Pluggy, mais
+  grossas ("Transporte" no lugar de "Pedágio e estacionamento"); as regras
+  só voltam na sync da família. Por isso só sugerimos para linha sem
+  categoria. **No live hoje: nenhuma linha muda** (não há linha Pluggy sem
+  categoria com código mapeável); vale para as linhas novas.
+
 Hoje não sugerimos categoria.
 
 **Como os outros fazem:** o modelo é o Redbark. Uma taxonomia
