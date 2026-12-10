@@ -33,6 +33,52 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert card_processor.send(:sign_mismatch?, { "amount" => -150, "type" => "DEBIT" }.with_indifferent_access)
   end
 
+  test "a purchase's merchant, counterparty, installment and raw description are kept in extra" do
+    p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
+    extra = p.send(:build_extra_metadata, {
+      "id" => "t1", "description" => "Padaria", "descriptionRaw" => "PADARIA PAO BOM 2/3",
+      "merchant" => { "name" => "Padaria Pão Bom", "businessName" => "PAO BOM LTDA", "cnpj" => "12.345.678/0001-99", "category" => "Bakeries" },
+      "paymentData" => { "paymentMethod" => "PIX", "payer" => { "name" => "Maria Silva", "documentNumber" => { "type" => "CPF", "value" => "12345678900" } },
+                         "receiver" => { "name" => "Pão Bom", "documentNumber" => { "type" => "CNPJ", "value" => "12345678000199" } }, "reason" => nil },
+      "creditCardMetadata" => { "installmentNumber" => 2, "totalInstallments" => 3, "billPostDate" => "2026-12-10" }
+    })["pluggy"]
+
+    assert_equal({ "name" => "Padaria Pão Bom", "business_name" => "PAO BOM LTDA", "cnpj" => "12.345.678/0001-99", "category" => "Bakeries" }, extra["merchant_details"])
+    assert_equal "Padaria Pão Bom", extra["merchant"]
+    assert_equal({ "method" => "PIX", "payer" => "Maria Silva", "receiver" => "Pão Bom" }, extra["payment"])
+    assert_not_includes extra.to_json, "12345678900", "no CPF"
+    assert_equal({ "number" => 2, "total" => 3 }, extra["installment"])
+    assert_equal "2026-12-10", extra["bill_post_date"]
+    assert_equal "PADARIA PAO BOM 2/3", extra["description_raw"]
+
+    plain = p.send(:build_extra_metadata, { "id" => "t2", "description" => "Uber", "descriptionRaw" => "Uber", "merchant" => nil,
+                                             "creditCardMetadata" => { "installmentNumber" => 1, "totalInstallments" => 1 } })["pluggy"]
+    assert_equal %w[id pending], plain.keys, "nothing new when Pluggy sends nothing new"
+  end
+
+  test "a purchase gets Pluggy's merchant, keyed by its CNPJ or else its name; a Pix counterparty never becomes one" do
+    acct = pluggy_accounts(:one)
+    account = acct.pluggy_item.family.accounts.create!(name: "Conta", balance: 0, currency: "BRL", accountable: Depository.new)
+    acct.stubs(:current_account).returns(account)
+    acct.stubs(:raw_transactions_payload).returns([
+      { "id" => "t1", "amount" => -10, "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Padaria",
+        "merchant" => { "name" => "Padaria Pão Bom", "cnpj" => "12.345.678/0001-99" } },
+      { "id" => "t2", "amount" => -10, "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Feira", "merchant" => { "businessName" => "FEIRA LIVRE" } },
+      { "id" => "t3", "amount" => -10, "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Pix enviado", "merchant" => nil,
+        "paymentData" => { "paymentMethod" => "PIX", "receiver" => { "name" => "João Silva" } } }
+    ])
+
+    PluggyAccount::Transactions::Processor.new(acct).process
+
+    merchants = %w[t1 t2 t3].map { |id| account.entries.find_by!(external_id: id).transaction.merchant }
+    assert_equal "pluggy_cnpj_12345678000199", merchants[0].provider_merchant_id
+    assert_equal "Padaria Pão Bom", merchants[0].name
+    assert_equal "FEIRA LIVRE", merchants[1].name
+    assert merchants[1].provider_merchant_id.start_with?("pluggy_merchant_")
+    assert_nil merchants[2]
+    assert_nil ProviderMerchant.find_by(name: "João Silva")
+  end
+
   test "build_extra_metadata flags pending from status" do
     p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
     pending = p.send(:build_extra_metadata, { "id" => "t1", "status" => "PENDING", "merchant" => "M", "category" => "C" })
@@ -169,6 +215,7 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     recorded = []
     fake_adapter = Object.new
     fake_adapter.define_singleton_method(:import_transaction) { |**opts| recorded << opts; true }
+    fake_adapter.define_singleton_method(:find_or_create_merchant) { |**_opts| nil }
 
     acct = pluggy_accounts(:one)
     acct.stubs(:current_account).returns(OpenStruct.new(currency: "BRL", id: 1))

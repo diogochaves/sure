@@ -123,6 +123,7 @@ When such a connection's login fails or its consent expires, open it in **Settin
 - **A credit card's balance** is Pluggy's (the limit in use) less the installments of the coming bills, which are imported as scheduled transactions on their bill's month. Each enters the balance on its date, and the account's projected balance is Pluggy's figure.
 - **Foreign card purchases** are booked in the card's currency, at the amount the bill charges, with the original amount kept on the transaction.
 - **Moves between your own accounts and into or out of investments** are kept out of budgets and income, from Pluggy's category (same person transfer, investments). A cash withdrawal still counts as spending, and interest and dividends as income. When both sides are in Sure, matching them as a transfer still works, and a confirmed transfer, or a transaction you edited, keeps its own type.
+- **Merchants** come from the merchant Pluggy names on a purchase (by its CNPJ when it has one); a Pix or TED counterparty, often a person, never becomes one. Rules can read what else Pluggy sends: the payment method and the payer's and receiver's names (never their CPF or CNPJ), the installment ("2 of 3") and its bill date, and the bank's raw description when it differs.
 - **Accounts Pluggy stops listing** are removed if nothing is linked to them; a linked one keeps its history.
 
 ## When a connection needs attention
