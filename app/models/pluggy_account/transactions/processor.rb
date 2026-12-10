@@ -127,6 +127,7 @@ class PluggyAccount::Transactions::Processor
         # A hint only: a confirmed transfer, an edited row and an account
         # type's own kind win over it (Account::ProviderImportAdapter).
         kind: kind_hint(data),
+        merchant: merchant_for(data),
         category_id: matched_category_id(data, external_id),
         # The snapshot is all of Pluggy's metadata, so a field it no longer
         # sends (say, fx_from) is dropped instead of kept from an older sync.
@@ -272,6 +273,10 @@ class PluggyAccount::Transactions::Processor
       pluggy_account.account_type.to_s.downcase.include?("credit")
     end
 
+    # Rules reach these through TransactionDetails. `merchant` stays the
+    # merchant's name, as before; the rest of what Pluggy knows about it is
+    # in `merchant_details`. A Pix or TED counterparty is in `payment`, by
+    # name only: its CPF or CNPJ is not kept.
     def build_extra_metadata(data)
       data = data.with_indifferent_access
       {
@@ -279,10 +284,66 @@ class PluggyAccount::Transactions::Processor
           "id" => data[:id]&.to_s,
           "pending" => pending?(data),
           "merchant" => merchant_name(data),
+          "merchant_details" => merchant_details(data),
           "category" => data[:category],
-          "category_id" => data[:categoryId]&.to_s
+          "category_id" => data[:categoryId]&.to_s,
+          "description_raw" => (data[:descriptionRaw] if data[:descriptionRaw].present? && data[:descriptionRaw] != data[:description]),
+          "payment" => payment_details(data),
+          "installment" => installment_details(data),
+          "bill_post_date" => data.dig(:creditCardMetadata, :billPostDate).presence
         }.compact
       }
+    end
+
+    def merchant_details(data)
+      merchant = data[:merchant]
+      return unless merchant.is_a?(Hash)
+
+      merchant = merchant.with_indifferent_access
+      {
+        "name" => merchant[:name].presence,
+        "business_name" => merchant[:businessName].presence,
+        "cnpj" => merchant[:cnpj].presence,
+        "category" => merchant[:category].presence
+      }.compact.presence
+    end
+
+    def payment_details(data)
+      payment = data[:paymentData]
+      return unless payment.is_a?(Hash)
+
+      payment = payment.with_indifferent_access
+      {
+        "method" => payment[:paymentMethod].presence,
+        "payer" => payment.dig(:payer, :name).presence,
+        "receiver" => payment.dig(:receiver, :name).presence,
+        "reason" => payment[:reason].presence
+      }.compact.presence
+    end
+
+    def installment_details(data)
+      meta = data[:creditCardMetadata]
+      return unless meta.is_a?(Hash)
+
+      meta = meta.with_indifferent_access
+      total = meta[:totalInstallments].to_i
+      { "number" => meta[:installmentNumber].to_i, "total" => total } if total > 1
+    end
+
+    # The merchant Pluggy names on a purchase, shared by every family as
+    # ProviderMerchant is: keyed by its CNPJ, else by its name. A Pix or TED
+    # counterparty, often a person, never becomes one.
+    def merchant_for(data)
+      details = merchant_details(data)
+      name = details && (details["name"] || details["business_name"]).to_s.squish
+      return if name.blank?
+
+      cnpj = details["cnpj"].to_s.gsub(/\D/, "")
+      provider_merchant_id = cnpj.length == 14 ? "pluggy_cnpj_#{cnpj}" : "pluggy_merchant_#{Digest::SHA256.hexdigest(name.downcase)[0, 32]}"
+      import_adapter.find_or_create_merchant(provider_merchant_id:, name:, source: "pluggy")
+    rescue ActiveRecord::RecordInvalid => e
+      Rails.logger.error "PluggyAccount::Transactions::Processor - Failed to create merchant '#{name}': #{e.message}"
+      nil
     end
 
     # The family's category for Pluggy's category code, or nil when the
