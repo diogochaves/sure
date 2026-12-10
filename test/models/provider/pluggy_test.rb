@@ -305,6 +305,15 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_equal %w[inv1 inv2], inv.map { |i| i[:id] }
   end
 
+  test "get_loans loops pages item-scoped" do
+    page1 = { "page" => 1, "totalPages" => 2, "results" => [ { "id" => "loan-1" } ] }.with_indifferent_access
+    page2 = { "page" => 2, "totalPages" => 2, "results" => [ { "id" => "loan-2" } ] }.with_indifferent_access
+    Provider::Pluggy.stubs(:send_with_auth).with(:get, "/loans", client_id: "c", client_secret: "s", query: { itemId: "it", page: 1, pageSize: 500 }).returns(page1)
+    Provider::Pluggy.stubs(:send_with_auth).with(:get, "/loans", client_id: "c", client_secret: "s", query: { itemId: "it", page: 2, pageSize: 500 }).returns(page2)
+    loans = Provider::Pluggy.get_loans(item_id: "it", client_id: "c", client_secret: "s")
+    assert_equal %w[loan-1 loan-2], loans.map { |l| l[:id] }
+  end
+
   test "get_investment_transactions follows v2's cursor from a date" do
     first = { "results" => [ { "id" => "ta", "type" => "BUY" } ], "next" => "?dateFrom=2026-10-01&after=c1" }.with_indifferent_access
     second = { "results" => [ { "id" => "tb", "type" => "SELL" } ], "next" => nil }.with_indifferent_access

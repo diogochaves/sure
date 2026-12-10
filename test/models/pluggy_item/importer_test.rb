@@ -5,6 +5,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item = pluggy_items(:one)
     @pluggy_item.stubs(:pluggy_item_id).returns("item-123")
     @provider = stub("PluggyItem::Provider")
+    @provider.stubs(:get_loans).returns([])
     @pluggy_item.stubs(:pluggy_provider).returns(@provider)
     @provider.stubs(:get_investment_transactions).returns([])
   end
@@ -389,6 +390,59 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
 
     assert_equal "BRL", @pluggy_item.pluggy_accounts.find_by!(account_id: "synthetic-investment-#{@pluggy_item.id}").currency
+  end
+
+  def loans_fixture
+    JSON.parse(file_fixture("pluggy/loans.json").read)
+  end
+
+  def import_with_loans(loans)
+    @provider.expects(:get_item).returns("connector" => { "name" => "Itaú" })
+    @provider.stubs(:get_investments).returns([])
+    @provider.expects(:get_accounts).returns([ { "id" => "acc-1", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 } ])
+    @provider.stubs(:get_account_transactions).returns([])
+    @provider.expects(:get_loans).returns(loans)
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+  end
+
+  test "each loan with something owed becomes an account of its own; overdraft limits do not" do
+    result = import_with_loans(loans_fixture)
+
+    loans = @pluggy_item.pluggy_accounts.loans.order(:account_id)
+    assert_equal [ "loan-6a1c3b52-0000-4000-8000-000000000001", "loan-6a1c3b52-0000-4000-8000-000000000002" ], loans.map(&:account_id)
+    personal = loans.first
+    assert_equal "#{@pluggy_item.name} · Crédito pessoal", personal.name
+    assert_equal "LOAN", personal.account_type
+    assert_equal "100200300", personal.account_number
+    assert_equal BigDecimal("8450.37"), personal.balance_for("Loan")
+    assert_equal "Loan", personal.suggested_accountable_type
+    assert_includes result[:imported], personal.id
+  end
+
+  test "a loan no longer listed is paid off; one with nothing owed is kept once seen owing" do
+    paid = @pluggy_item.pluggy_accounts.create!(account_id: "loan-6a1c3b52-0000-4000-8000-000000000005", name: "Crédito quitado",
+                                                account_type: "LOAN", currency: "BRL", current_balance: -300)
+    gone = @pluggy_item.pluggy_accounts.create!(account_id: "loan-gone", name: "Antigo", account_type: "LOAN", currency: "BRL", current_balance: -500)
+
+    import_with_loans(loans_fixture)
+
+    assert_equal 0, paid.reload.current_balance
+    assert_equal 0, gone.reload.current_balance
+  end
+
+  test "loans that cannot be read are kept as they were, and the import goes on" do
+    loan = @pluggy_item.pluggy_accounts.create!(account_id: "loan-1", name: "Crédito", account_type: "LOAN", currency: "BRL", current_balance: -300)
+    @provider.expects(:get_item).returns("connector" => { "name" => "Itaú" })
+    @provider.stubs(:get_investments).returns([])
+    @provider.expects(:get_accounts).returns([ { "id" => "acc-1", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 } ])
+    @provider.stubs(:get_account_transactions).returns([])
+    @provider.expects(:get_loans).raises(Provider::Pluggy::Error.new("boom", :server_error))
+    DebugLogEntry.expects(:capture).with { |attributes| attributes[:message].to_s.include?("loans") }
+
+    result = PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    assert result[:success]
+    assert_equal(-300, loan.reload.current_balance)
   end
 
   test "an account Pluggy no longer lists is deleted unless linked, and nothing is pruned on an empty list" do
