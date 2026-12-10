@@ -8,6 +8,14 @@
 <%= render DS::Menu.new(testid: "account-menu") do |menu| %>
   <% if permission.in?([ :owner, :full_control ]) %>
     <% menu.with_item(variant: "link", text: t(".edit"), href: edit_account_path(account), icon: "pencil-line", data: { turbo_frame: :modal }) %>
+    <%# The FIPE panel sits on the overview tab; the menu reaches it from any tab. %>
+    <% if account.vehicle? && preview_features_enabled? && Vehicle::FipeValuation.new(account.vehicle).linkable? %>
+      <% if account.vehicle.fipe_code.present? %>
+        <% menu.with_item(variant: "button", text: t("vehicles.fipe.panel.refresh"), href: vehicle_fipe_path(account), method: :patch, icon: "refresh-cw", data: { turbo_frame: :_top }) %>
+      <% else %>
+        <% menu.with_item(variant: "link", text: t("vehicles.fipe.panel.link"), href: new_vehicle_fipe_path(account), icon: "link", data: { turbo_frame: :modal }) %>
+      <% end %>
+    <% end %>
   <% end %>
   <% menu.with_item(variant: "link", text: t(".sharing"), href: account_sharing_path(account), icon: "users", data: { turbo_frame: :modal }) %>
   <% menu.with_item(variant: "link", text: t(".statements"), href: account_path(account, tab: "statements"), icon: "archive") %>
