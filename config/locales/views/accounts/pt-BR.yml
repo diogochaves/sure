@@ -179,6 +179,8 @@ pt-BR:
         owed: Valor devido
       header:
         complete_setup: Concluir configuração
+        yield_bearing: Rende juros
+        yield_bearing_title: O saldo rende juros, então o dinheiro de metas aqui não fica parado.
       menu:
         confirm_accept: Excluir "%{name}"
         confirm_body_html: "<p>Ao excluir esta conta, você apagará seu histórico de valores,

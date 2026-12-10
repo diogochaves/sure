@@ -1,0 +1,54 @@
+<% positions = (1..@goals.size).to_a %>
+<% total = @goals.sum { |g| g.extra_share_percent.to_d } %>
+
+<%= render DS::Dialog.new(width: "lg") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: t(".subtitle")) %>
+
+  <% dialog.with_body do %>
+    <%= styled_form_with url: goals_distribution_path, method: :patch, class: "space-y-4", data: { turbo_frame: "_top" } do |f| %>
+      <% if @error.present? %>
+        <%= render DS::Alert.new(message: @error, variant: :error) %>
+      <% end %>
+
+      <p class="text-sm text-secondary"><%= t(".explanation") %></p>
+
+      <% if @goals.empty? %>
+        <p class="text-sm text-secondary"><%= t(".no_goals") %></p>
+      <% else %>
+        <div class="space-y-1">
+          <div class="grid grid-cols-[1fr_8rem_7rem] gap-3 px-1 text-xs font-medium text-secondary">
+            <span><%= t(".goal_column") %></span>
+            <span><%= t(".refill_column") %></span>
+            <span><%= t(".share_column") %></span>
+          </div>
+
+          <% @goals.each do |goal| %>
+            <%= fields_for "goals[#{goal.id}]", goal, builder: StyledFormBuilder do |gf| %>
+              <div class="grid grid-cols-[1fr_8rem_7rem] gap-3 items-center rounded-lg bg-container-inset px-3 py-2">
+                <span class="text-sm text-primary truncate"><%= goal.name %></span>
+                <%= gf.select :extra_refill_position,
+                              [ [ t(".refill_none"), "" ] ] + positions.map { |p| [ t(".refill_position", position: p), p ] },
+                              {},
+                              { aria: { label: t(".refill_label", goal: goal.name) } } %>
+                <%= gf.number_field :extra_share_percent,
+                                    min: 0, max: 100, step: "0.01",
+                                    placeholder: "0",
+                                    value: goal.extra_share_percent&.then { |v| number_with_precision(v, precision: 2, strip_insignificant_zeros: true) },
+                                    aria: { label: t(".share_label", goal: goal.name) } %>
+              </div>
+            <% end %>
+          <% end %>
+        </div>
+
+        <p class="text-sm text-secondary tabular-nums">
+          <%= t(".unassigned", percent: number_with_precision([ 100 - total, 0 ].max, precision: 2, strip_insignificant_zeros: true)) %>
+        </p>
+      <% end %>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <%= render DS::Button.new(text: t(".cancel"), variant: :secondary, data: { action: "DS--dialog#close" }) %>
+        <%= render DS::Button.new(text: t(".save"), type: :submit) %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

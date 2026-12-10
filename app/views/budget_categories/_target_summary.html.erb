@@ -1,0 +1,11 @@
+<%# locals: (progress:) %>
+<%# Read-only: the card is a link to the drawer, where the target is edited. %>
+
+<div class="w-full flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+  <%= icon("target", size: "sm", class: "text-secondary") %>
+  <span class="text-secondary privacy-sensitive"><%= category_target_summary(progress) %></span>
+  <%= category_target_status_pill(progress) %>
+  <% unless progress.funded? %>
+    <span class="text-secondary privacy-sensitive"><%= t("budget_categories.target_row.needed", amount: format_money(progress.needed)) %></span>
+  <% end %>
+</div>

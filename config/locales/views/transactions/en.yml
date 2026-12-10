@@ -154,6 +154,13 @@ en:
         type: "Type"
         website: "Website"
       transfer_or_debt_payment: "Transfer or Debt Payment?"
+      extra_distribution_title: Distribute as extra income
+      extra_distribution_description: Share this income out to goals by the extra income rule.
+      extra_distribution_done: This income has been distributed to goals.
+      extra_distribution_button: Distribute
+      extra_distribution_undo: Undo distribution
+      extra_distribution_undo_title: Undo the distribution?
+      extra_distribution_undo_body: The goals give back what they got from this income, and it is ready to assign again.
       open_matcher: "Open matcher"
       convert: "Convert"
     activity_labels:

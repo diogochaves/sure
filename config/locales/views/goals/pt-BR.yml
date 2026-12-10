@@ -17,6 +17,7 @@ pt-BR:
       title: Metas
       subtitle: Guarde dinheiro para o que importa.
       new_goal: Nova meta
+      extra_distribution: Regra do dinheiro extra
       empty_filtered: Nenhuma meta encontrada.
       pending_pledges_callout: Você tem aportes pendentes. O Sure vai confirmá-los na próxima sincronização.
       kpi:
@@ -342,6 +343,8 @@ pt-BR:
       create: Criar meta
       save: Salvar alterações
       suggested_with_date: Guarde {monthly}/mês em {accounts} para atingir a meta no prazo.
+      suggested_accounts_one: "1 conta"
+      suggested_accounts_other: "{count} contas"
       suggested_no_date: Defina uma data-alvo para projetar a conclusão.
       errors:
         name_required: Dê um nome à sua meta.

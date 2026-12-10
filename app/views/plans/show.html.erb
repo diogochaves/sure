@@ -14,4 +14,8 @@
     <%= render "plans/budget_card", budget: @budget, top_budget_categories: @top_budget_categories, editable: @editable, switch_options: @switch_options %>
     <%= render "plans/goals_card", goals: @goals, summary: @goals_summary, linkable_account_count: @linkable_account_count, family_has_goals: @family_has_goals %>
   </div>
+
+  <% if @installments.any? %>
+    <%= render "plans/installments_card", installments: @installments %>
+  <% end %>
 </div>

@@ -14,7 +14,7 @@ class Budget < ApplicationRecord
   belongs_to :family
   belongs_to :user, optional: true
 
-  has_many :budget_categories, -> { includes(:category) }, dependent: :destroy, inverse_of: :budget
+  has_many :budget_categories, -> { includes(category: :target) }, dependent: :destroy, inverse_of: :budget
 
   validates :start_date, :end_date, presence: true
   validates :start_date, :end_date, uniqueness: { scope: [ :family_id, :user_id ] }
@@ -237,7 +237,29 @@ class Budget < ApplicationRecord
   # accounts, the household one what the viewer can see — because a figure
   # labelled "available" must mean available to the person reading it.
   def cash_accounts
-    scope = family.accounts.visible.included_in_reports.where(accountable_type: "Depository")
+    readable_accounts("Depository")
+  end
+
+  # Credit cards in the same scope as the cash accounts.
+  def card_accounts
+    readable_accounts("CreditCard")
+  end
+
+  # What the cards owe for spending the budget has already counted, in the
+  # budget's currency: each card's balance less its installments still to
+  # come. Those future installments are dated in the months they fall due and
+  # count as spending there, so they are left for those months' envelopes.
+  # A card in credit owes nothing.
+  def unpaid_card_spending
+    @unpaid_card_spending ||= card_accounts.sum do |account|
+      upcoming = account.entries.where(entryable_type: "Transaction", excluded: false)
+                        .where("entries.date > ? AND entries.amount > 0", Date.current).sum(:amount)
+      convert_to_budget_currency([ account.balance.to_d - upcoming.to_d, 0 ].max, account.currency)
+    end
+  end
+
+  def readable_accounts(accountable_type)
+    scope = family.accounts.visible.included_in_reports.where(accountable_type: accountable_type)
 
     if user_id.present?
       scope.where(owner_id: user_id)
@@ -262,21 +284,17 @@ class Budget < ApplicationRecord
   # whole-account link reserves no fixed slice and would otherwise count as
   # zero while actually claiming the remainder.
   def earmarked_for_goals
-    @earmarked_for_goals ||= begin
-      ids = cash_accounts.map(&:id)
+    @earmarked_for_goals ||= earmarked_within(cash_accounts)
+  end
 
-      if ids.empty?
-        0.to_d
-      else
-        # Converted per goal. `available_cash` converts each account balance
-        # into the budget currency, so summing backings in their own would
-        # subtract euros from dollars: a fully earmarked EUR 1,000 account in
-        # a USD budget would read 1,200 available, 1,000 earmarked and 200
-        # free, when none of it is free.
-        Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
-            .sum { |goal| goal.backing_within(ids, currency: currency) }
-      end
-    end
+  # The part of those earmarks held where the balance earns nothing: goal
+  # money that is still waiting to be invested. An earmark on a yield-bearing
+  # account (a checking account paying a share of the CDI, say) is still cash
+  # and still earmarked, but it is not idle.
+  def idle_goal_earmarks
+    @idle_goal_earmarks ||= earmarked_within(
+      cash_accounts.where(accountable_id: Depository.where(yield_bearing: false).select(:id))
+    )
   end
 
   # Currencies whose balances available_cash left out for want of a rate.
@@ -287,6 +305,48 @@ class Budget < ApplicationRecord
 
   def free_cash
     [ available_cash - earmarked_for_goals, 0 ].max
+  end
+
+  # Categories whose dated target wants more this month than they are given.
+  def underfunded_target_categories
+    budget_categories.includes(category: :target).select { |bc| bc.target_progress&.shortfall&.positive? }
+  end
+
+  # Gives every underfunded target's category what it needs this month, as
+  # the per-row button does, and recomputes the rollover chain once. Returns
+  # the categories it changed.
+  def fund_category_targets!
+    funded = underfunded_target_categories
+    return [] if funded.empty?
+
+    transaction do
+      funded.each { |bc| bc.update_budgeted_spending!(bc.target_progress.needed.amount) }
+    end
+    Budget::RolloverCalculator.new(family: family, user: user).recompute!
+    funded
+  end
+
+  # The cash left once goals and this month's categories have taken theirs;
+  # see Budget::ReadyToAssign.
+  def ready_to_assign
+    @ready_to_assign ||= Budget::ReadyToAssign.new(self)
+  end
+
+  # YNAB's age of money, in days; see Budget::AgeOfMoney.
+  def age_of_money
+    @age_of_money ||= Budget::AgeOfMoney.new(self).days
+  end
+
+  # An amount in another currency, in this budget's (zero when no rate).
+  def to_budget_currency(amount, from_currency)
+    convert_to_budget_currency(amount, from_currency)
+  end
+
+  # Live cash only describes months still to be spent. A past month's
+  # envelopes are closed, so subtracting them from today's balances means
+  # nothing.
+  def current_or_future?
+    end_date >= Date.current
   end
 
   def name
@@ -577,6 +637,22 @@ class Budget < ApplicationRecord
   end
 
   private
+    def earmarked_within(accounts)
+      ids = accounts.map(&:id)
+      return 0.to_d if ids.empty?
+
+      # Converted per goal. `available_cash` converts each account balance
+      # into the budget currency, so summing backings in their own would
+      # subtract euros from dollars: a fully earmarked EUR 1,000 account in
+      # a USD budget would read 1,200 available, 1,000 earmarked and 200
+      # free, when none of it is free.
+      active_goals.sum { |goal| goal.backing_within(ids, currency: currency) }
+    end
+
+    def active_goals
+      @active_goals ||= Goal.prepared_for(family, scope: family.goals.where.not(state: Goal::RELEASED_STATES))
+    end
+
     # Use the same known-subtotal policy as goal backing. A foreign balance
     # without a rate is unavailable, never newly "free" cash at a 1:1 rate.
     def convert_to_budget_currency(amount, from_currency)

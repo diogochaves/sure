@@ -179,6 +179,18 @@ no completion snapshot. Each tranche converts to goal currency through
 `Goal#convert_money`, so a missing rate reads as zero and joins the
 missing-rate warning.
 
+## Budget: ready to assign
+
+`Budget::ReadyToAssign` (`Budget#ready_to_assign`) gives the budget page its
+cash figure for the current and future months: depository cash minus goal
+earmarks on those accounts (`Budget#earmarked_for_goals`) minus what the
+month's categories still hold. That last part is allocation plus rollover
+minus spending per envelope, floored at zero, so an overspent category never
+frees money; a ring-fenced subcategory is its own envelope and its parent's
+remaining pool another. A negative result shows as overassigned. The same
+depository earmarks are shown as "to invest": goal money still in checking.
+Past months keep the plain cash panel (`Budget#free_cash`).
+
 ## Status semantics
 
 `Goal#status` is computed at render time:
@@ -464,3 +476,15 @@ pipeline; it is not a separate job. Any provider sync (Plaid,
 SimpleFIN, Lunchflow, Enable Banking, Brex, IBKR, Kraken, SnapTrade) and
 any manual balance reconciliation feeds through `Account::ProviderImportAdapter`
 or `Account::ReconciliationManager` and trips the reconciler hook.
+
+## Assistant and MCP tools
+
+Preview users get planning tools in chat and on `/mcp`, registered in
+`Assistant::PREVIEW_FUNCTION_CLASSES`: `get_goals` (goals, earmarks and the
+extra income rule), `get_category_targets` and `set_category_target`,
+`get_ready_to_assign`, `get_upcoming_installments`,
+`update_extra_income_rule`, and `distribute_extra_income` (a preview unless
+called with `apply: true`; `undo: true` takes it back). The two that change
+family-wide planning are in `PREVIEW_FAMILY_CONFIG_FUNCTION_CLASSES`, so
+guests do not get them. Shared helpers live in
+`Assistant::Function::PlanningSupport`.
