@@ -49,6 +49,11 @@
     <div class="flex items-center gap-2 px-1">
       <p><%= Tag.untagged_name %></p>
     </div>
+  <% elsif param_key == "review_status" %>
+    <div class="flex items-center gap-2 px-1">
+      <%= icon(param_value == "awaiting" ? "circle" : "circle-check", size: "sm") %>
+      <p><%= t("transactions.review.statuses.#{param_value}") %></p>
+    </div>
   <% elsif param_key == "reconcile_status" %>
     <div class="flex items-center gap-2 px-1">
       <%= icon(reconcile_status_icon(param_value), size: "sm") %>

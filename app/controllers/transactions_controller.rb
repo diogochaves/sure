@@ -32,6 +32,12 @@ class TransactionsController < ApplicationController
     # transactions_scope already joins entries; Transaction.reverse_chronological
     # would join them a second time and slow the page count.
     base_scope = @search.transactions_scope
+    # Future-dated rows (card installments to come) get their own folded
+    # block instead of filling the top of the list.
+    base_scope = base_scope.merge(Entry.excluding_scheduled) if hide_scheduled?
+    # The summary counts rows as the list draws them, a transfer as one.
+    @folded_transfers_count = Transfer.both_legs_in(base_scope).count
+    base_scope = base_scope
                        .merge(Entry.reverse_chronological)
                        .includes(
                          { entry: :account },
@@ -105,6 +111,22 @@ class TransactionsController < ApplicationController
                     .filter_map { |series| series.upcoming_payment(*window)&.then { |payment| [ series, payment ] } }
     end
 
+    if helpers.preview_features_enabled?
+      @awaiting_review_count = awaiting_review_count
+      if Ai.availability(:categorize, family: Current.family, user: Current.user).available?
+        @ai_categorizable_count = Current.annotatable_entries.awaiting_review_ai_untried.count
+        @ai_declined_count = Current.annotatable_entries.awaiting_review_ai_declined.count
+        # The run row lives until its last step ends; Family::AutoCategorizer refreshes the page then.
+        @ai_categorizing = Ai::GenerationRun.exists?(family_id: Current.family.id, feature: "categorize")
+      end
+      if Current.user.admin? && Ai.availability(:learn_categories, family: Current.family, user: Current.user).available?
+        @pending_learning = CategoryLearning.unfinished_for(Current.family)
+        @corrections_count = Transaction::CategoryCorrections.new(Current.family, since: Current.family.ai_corrections_analyzed_at).to_a.size
+      end
+      @scheduled_entries = scheduled_entries if hide_scheduled?
+      @category_origins = Transaction::CategoryOrigin.for_transactions(@transactions.to_a + @scheduled_entries.to_a.map(&:entryable))
+    end
+
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]
   end
 
@@ -150,6 +172,8 @@ class TransactionsController < ApplicationController
     end
 
     @entry = account.entries.new(entry_params_with_idempotency_key(idempotency_key))
+    # Typed in by the user, so already reviewed.
+    @entry.reviewed_at = Time.current
 
     if @entry.save
       @entry.sync_account_later
@@ -201,6 +225,7 @@ class TransactionsController < ApplicationController
       @entry.apply_immediate_rules_later(changed_from: rule_input)
 
       notes_changed = @entry.saved_change_to_notes?
+      @entry.mark_reviewed!
 
       # Reload to ensure fresh state for turbo stream rendering
       @entry.reload
@@ -250,6 +275,7 @@ class TransactionsController < ApplicationController
               partial: "entries/entry",
               locals: { entry: @entry, in_split_group: in_split_group }
             ),
+            nav_attention_stream(:transactions),
             *flash_notification_stream_items
           ].compact
         end
@@ -508,6 +534,26 @@ class TransactionsController < ApplicationController
     redirect_back_or_to transactions_path
   end
 
+  # Toggles the user's review mark (Entry::Reviewable). Annotating rights are
+  # enough: reviewing changes nothing about the money.
+  def review
+    @entry = accessible_transactions.includes(entry: :account).find(params[:id]).entry
+    return unless require_account_permission!(@entry.account, :annotate, redirect_path: transactions_path)
+
+    params[:reviewed] == "false" ? @entry.mark_unreviewed! : @entry.mark_reviewed!
+
+    respond_to do |format|
+      format.html { redirect_back_or_to transactions_path }
+      format.turbo_stream do
+        render turbo_stream: [
+          turbo_stream.replace(dom_id(@entry, :review), partial: "transactions/review_button", locals: { entry: @entry }),
+          turbo_stream.replace("review_queue_link", partial: "transactions/review_queue_link", locals: { count: awaiting_review_count }),
+          nav_attention_stream(:transactions)
+        ]
+      end
+    end
+  end
+
   def mark_as_recurring
     transaction = accessible_transactions.includes(entry: :account).find(params[:id])
 
@@ -603,6 +649,20 @@ class TransactionsController < ApplicationController
   end
 
   private
+    def hide_scheduled?
+      helpers.preview_features_enabled? && !@search.look_ahead?
+    end
+
+    def scheduled_entries
+      Entry.where(id: @search.transactions_scope.where("entries.date > ?", Date.current).select("entries.id"))
+           .includes(:account, entryable: [ :category, { merchant: { logo_attachment: :blob } }, :tags ])
+           .order(:date, :name).limit(200).to_a
+    end
+
+    def awaiting_review_count
+      Current.annotatable_entries.awaiting_review_count
+    end
+
     def uncategorized_count_cache_key
       "transactions_uncategorized_count/v5/#{Current.family.id}/#{Current.user.id}/" \
         "#{Current.family.entries_version}/#{Current.family.accounts_status_version}/#{Current.account_share_version}"
@@ -868,7 +928,7 @@ class TransactionsController < ApplicationController
                 :amount_operator, :active_accounts_only, :budget_id,
                 accounts: [], account_ids: [],
                 categories: [], merchants: [], types: [], tags: [], status: [], ai_status: [],
-                attachment_status: [], reconcile_status: []
+                attachment_status: [], reconcile_status: [], review_status: []
               )
               .to_h
               .compact_blank

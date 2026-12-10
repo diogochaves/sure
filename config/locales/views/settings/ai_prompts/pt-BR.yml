@@ -20,6 +20,12 @@ pt-BR:
           dont_show_again: Não mostrar este aviso novamente
           cancel: Cancelar
           confirm: Confirmar
+        family_instructions:
+          title: Instruções da família
+          subtitle: O que a IA deve saber sobre a sua casa, acrescentado a toda categorização e ao chat
+          label: Instruções da família
+          help: Anotações livres, do seu jeito (quem é quem, o que cada pagamento significa). Elas entram depois dos prompts abaixo, que continuam valendo, e a revisão do Prumo no terminal também as lê.
+          placeholder: "Exemplo: Entradas da ENFOQUE são o meu pró-labore. Pix de 250 do avô é o reembolso da natação."
         main_system_prompt:
           title: Prompt de Sistema Principal
           subtitle: Instruções centrais que definem como o assistente de IA se comporta em todas as conversas

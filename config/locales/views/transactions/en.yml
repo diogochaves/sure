@@ -30,6 +30,7 @@ en:
         transactions_section: Transactions
     unknown_name: Unknown transaction
     selection_bar:
+      mark_reviewed: Mark as reviewed
       duplicate: Duplicate
       edit: Edit
       reconcile: Reconcile
@@ -194,6 +195,21 @@ en:
       payment_confirmed: Payment is confirmed
       reject_match: Reject match
       transfer_confirmed: Transfer is confirmed
+    category_origin:
+      title: Category set by
+      rule: Category set by a rule
+      rule_named: "Category set by the rule %{rule}"
+      ai: Category set by AI
+      bayes: Category set by the local Bayes classifier
+      similar: Category copied from a similar transaction
+      agent: Category set by the agent (Claude)
+      time_ago: "%{time_ago} ago"
+      labels:
+        rule: Rule
+        ai: AI
+        bayes: Bayes
+        similar: Similar
+        agent: Agent
     category_provenance:
       title: Auto-categorization
       assigned: 'Assigned "%{category}" by %{source} %{time_ago} ago.'
@@ -246,6 +262,56 @@ en:
     dismiss_duplicate:
       success: Kept as separate transactions
       failure: Could not dismiss duplicate suggestion
+    category_learnings:
+      apply:
+        applied: Applied.
+        failed: "Couldn't apply it: %{error}"
+      show:
+        title: Learn from my corrections
+        window:
+          one: Proposals from 1 category you chose by hand. Nothing changes until you apply one.
+          other: "Proposals from %{count} categories you chose by hand. Nothing changes until you apply one."
+        pending: The AI is reading your corrections. This page updates by itself.
+        failed: The analysis failed. Try again later.
+        nothing: Nothing to learn this time. Your corrections were looked at.
+        apply: Apply
+        dismiss: Dismiss
+        seen: Got it
+        edit_rules: Edit rules
+        new_rule: "Name contains “%{match}” → %{category}"
+        reach:
+          one: "Rule “%{name}”: would also set 1 existing transaction (not the ones you locked)."
+          other: "Rule “%{name}”: would also set up to %{count} existing transactions (not the ones you locked)."
+        kinds:
+          new_rule: New rule
+          instruction: Household note
+          rule_warning: Rule to check
+        states:
+          applied: Applied
+          dismissed: Dismissed
+    review_categorizations:
+      create:
+        nothing: Nothing waiting for review is uncategorized.
+        started:
+          one: "The AI is categorizing 1 transaction. This page reloads by itself when it's done; it stays in the review queue."
+          other: "The AI is categorizing %{count} transactions. This page reloads by itself when it's done; they stay in the review queue."
+    review:
+      mark: Mark as reviewed
+      unmark: Back to the review queue
+      queue:
+        one: 1 to review
+        other: "%{count} to review"
+      all_done: All reviewed
+      bulk_marked:
+        one: 1 transaction marked as reviewed
+        other: "%{count} transactions marked as reviewed"
+      statuses:
+        awaiting: Waiting for review
+        reviewed: Reviewed
+    scheduled_block:
+      title:
+        one: 1 scheduled transaction
+        other: "%{count} scheduled transactions"
     reconcile:
       success: Marked as %{status}
       failure: Could not update reconciliation status
@@ -282,6 +348,23 @@ en:
       edit_tags: Edit tags
       import: Import
     index:
+      learning_open:
+        one: Continue the analysis (1 proposal)
+        other: "Continue the analysis (%{count} proposals)"
+      ai_declined:
+        one: AI couldn't tell 1
+        other: "AI couldn't tell %{count}"
+      ai_declined_hint: The AI looked at these and left them blank rather than guess. They're yours to decide.
+      ai_retry: Ask the AI again (after changing the household instructions, say)
+      categorizing_with_ai: AI categorizing…
+      categorizing_with_ai_hint: This page reloads by itself when the AI is done.
+      learning_in_progress: See the analysis in progress
+      learn_from_corrections:
+        one: Learn from 1 correction
+        other: "Learn from %{count} corrections"
+      categorize_with_ai:
+        one: Categorize 1 with AI
+        other: "Categorize %{count} with AI"
       title: "Transactions"
       transaction: transaction
       transactions: transactions
@@ -344,6 +427,8 @@ en:
         status: Status
         reconcile_status: Reconciliation
         reconcile_status_hint: Only manual accounts are included.
+        review_status: Review
+        review_status_hint: Waiting for review leaves out scheduled rows and the ones excluded from reports.
         amount: Amount
         category: Category
         tag: Tag
@@ -455,6 +540,7 @@ en:
         loading: Loading filters...
         merchant_filter: Merchant
         reconcile_status_filter: Reconciliation
+        review_status_filter: Review
         status_filter: Status
         tag_filter: Tag
         type_filter: Type

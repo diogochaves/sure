@@ -26,6 +26,7 @@ class TransactionCategoriesController < ApplicationController
 
     transaction.lock_saved_attributes!
     @entry.lock_saved_attributes!
+    @entry.mark_reviewed!
     @entry.apply_immediate_rules_later(changed_from: rule_input)
 
     in_split_group = helpers.in_split_group?(@entry, params[:grouped])
@@ -48,6 +49,17 @@ class TransactionCategoriesController < ApplicationController
             partial: "categories/category_name_mobile",
             locals: { transaction: transaction }
           ),
+          turbo_stream.replace(
+            dom_id(@entry, :review),
+            partial: "transactions/review_button",
+            locals: { entry: @entry }
+          ),
+          turbo_stream.replace(
+            dom_id(@entry, :category_origin),
+            partial: "transactions/category_origin",
+            locals: { entry: @entry, origin: nil }
+          ),
+          nav_attention_stream(:transactions),
           *flash_notification_stream_items
         ]
       end
