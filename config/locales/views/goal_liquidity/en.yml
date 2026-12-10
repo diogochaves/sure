@@ -1,0 +1,10 @@
+---
+en:
+  goals:
+    liquidity_breakdown:
+      heading: Liquidity
+      available_today: Available today
+      available_from: From %{date}
+      at_maturity: At maturity, date unknown
+      rule: An estimate of what this goal's accounts could pay out without losing money. Cash counts as available today; an investment locked by a lock-up or held to maturity counts from the date it can be redeemed.
+      partial: This goal backs only part of %{accounts}, so its earmark is counted against the most liquid money first (cash, then what is redeemable today, then what unlocks soonest).

@@ -1,0 +1,45 @@
+---
+en:
+  holding_terms:
+    liquidity:
+      redeemable_today: Redeemable today
+      locked_until: Locked until %{date}
+      locked_until_maturity: Locked until maturity
+    matures: matures %{date}
+    rate:
+      percent_of_index: "%{percent} of %{index}"
+      annual: "%{rate} p.a."
+    override:
+      derived: Automatic (from the provider's lock-up date)
+      daily: Daily liquidity
+      at_maturity: Liquidity at maturity
+  holding_liquidities:
+    update:
+      success: Liquidity saved.
+      error: Could not save the liquidity for this holding.
+  holdings:
+    show:
+      liquidity: Liquidity
+    liquidity:
+      title: Liquidity
+      description: Whether each position can be redeemed today without losing money, or is locked until a date, as the provider reports it.
+      name: Name
+      maturity: Maturity
+      liquidity: Liquidity
+      net_if_redeemed: Net if redeemed today
+      gross: Gross
+      none: "--"
+    liquidity_details:
+      status: Liquidity
+      maturity: Maturity
+      locked_until: Lock-up until
+      rate: Rate
+      tax_exempt: Income tax exempt
+      "yes": "Yes"
+      "no": "No"
+      net_if_redeemed: Net if redeemed today
+      gross: Gross value
+      none: "--"
+      override_label: Liquidity
+      override_hint: Redeemable unless a lock-up date lies ahead. Choose another option when the provider gets it wrong; syncs keep your choice.
+      save: Save liquidity
