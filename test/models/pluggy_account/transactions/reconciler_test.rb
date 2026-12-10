@@ -84,6 +84,16 @@ class PluggyAccount::Transactions::ReconcilerTest < ActiveSupport::TestCase
     assert_not Entry.exists?(merchant.id)
   end
 
+  test "a Pluggy merchant the AI locked when it filled in the website does not keep the entry" do
+    merchant = ProviderMerchant.create!(source: "pluggy", name: "Padaria Pão Bom", provider_merchant_id: "pluggy_cnpj_12345678000199")
+    entry = pluggy_entry("pluggy-merchant", Date.new(2026, 12, 5))
+    entry.entryable.enrich_attribute(:merchant_id, merchant.id, source: "pluggy")
+    entry.entryable.lock_attr!(:merchant_id)
+
+    assert_equal 1, reconcile
+    assert_not Entry.exists?(entry.id)
+  end
+
   test "an AI category the user then changed is the user's" do
     entry = pluggy_entry("changed", Date.new(2026, 12, 4))
     entry.entryable.enrich_attribute(:category_id, categories(:food_and_drink).id, source: "ai")
