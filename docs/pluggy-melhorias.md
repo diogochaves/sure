@@ -494,6 +494,22 @@ nomes traduzidos, `:127` fixa os códigos), Monobank
 
 **PR novo.** **Prioridade:** baixa.
 
+**Feito em 2026-12-10** (sessão autônoma), sem push nem PR: branch nova
+`pluggy-merchants` (de `pluggy-core`), d8c34cc47; cherry-pick na `chaves` e
+na `pluggy` (conflito com o item 6 no processor, resolvido reaplicando as
+edições).
+
+- **Desvio pequeno:** `extra["pluggy"]["merchant"]` continua sendo o nome
+  (string), para não quebrar regra existente; o hash vai em
+  `merchant_details`.
+- `description_raw` só quando difere de `description`; `installment` só com
+  mais de uma parcela.
+- **No live (cópia de 2026-12-10):** `merchant` vem nulo nas 336 linhas
+  (Itaú, C6, Mercado Pago, Nubank), então nenhum estabelecimento é criado
+  hoje. `paymentData` vem em todas (pagador e recebedor com nome e CPF/CNPJ;
+  só os nomes entram). As linhas de cartão trazem `payeeMCC`, que poderia
+  alimentar o `Transactions::MccTaxonomy` como reserva do item 6 (não feito).
+
 **Como os outros fazem:** `ProviderMerchant` é uma tabela só, compartilhada
 entre todas as famílias. O Plaid usa o `merchant_entity_id` do provedor, com
 site e logo; os outros usam um hash do nome (`"<fonte>_merchant_<hash>"`).
