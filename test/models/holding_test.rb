@@ -1873,6 +1873,12 @@ class HoldingTest < ActiveSupport::TestCase
     reset.each { |h| assert_operator h.updated_at, :>, before }
   end
 
+  test "name collapses the runs of spaces some providers pad it with" do
+    holding = @account.holdings.create!(security: Security.create!(ticker: "CDB1", name: "Cdb   Banco C6 S.A."), date: Date.current, qty: 1, price: 100, amount: 100, currency: "USD")
+
+    assert_equal "Cdb Banco C6 S.A.", holding.name
+  end
+
   private
     def sql_statements(&block)
       statements = []
