@@ -225,7 +225,19 @@ live, para escolher o limite (3 dias é o ponto de partida).
 
 ## 3. Reaplicação automática de renda fixa
 
-**PR:** #6275 (investments). **Prioridade:** média.
+**PR:** #6275 (investments). **Prioridade:** média. **Feito em 2026-12-10**
+(sessão autônoma), sem push: `pluggy-investments` 6765ba579, cherry-pick na
+`chaves`, merge na `pluggy` e na `pluggy-loans`.
+
+- Como desenhado: par só de renda fixa, posição vendida zerada
+  (`TOTAL_WITHDRAWAL`, quantidade ou saldo zero), mesmo dia e moeda, até
+  R$ 0,01, um para um. O BUY leva o rótulo "Reinvestment". O caixa de syncs
+  anteriores é apagado, salvo com nota, trava, tag, divisão ou qualquer
+  transferência (até sugerida).
+- **Conferido antes (cópia do live, 2026-12-10):** nenhum candidato. O live
+  inteiro tem só 2 movimentos de investimento (dois SELL do Nubank); C6 e
+  Itaú não mandam histórico. O item só vale para conexões que mandam
+  movimentos. Nada muda no live.
 
 Quando um CDB vence e o banco reaplica no mesmo dia, a Pluggy manda um SELL da
 posição antiga e um BUY de outra, com o mesmo valor. Hoje lançamos uma
