@@ -3271,6 +3271,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
     t.string "subtype"
     t.datetime "updated_at", null: false
     t.integer "year"
+    t.string "fipe_code"
+    t.integer "fipe_model_year"
+    t.string "fipe_fuel_code"
+    t.string "fipe_description"
+    t.string "fipe_reference_month"
+    t.date "fipe_last_synced_on"
   end
 
   create_table "web_push_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

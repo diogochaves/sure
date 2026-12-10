@@ -1,0 +1,40 @@
+---
+en:
+  providers:
+    brasil_api_fipe:
+      errors:
+        invalid_code: Invalid FIPE code. The format is 000000-0.
+        year_not_listed: FIPE no longer prices that model year and fuel.
+        unavailable: The FIPE table did not answer. Try again later.
+  vehicles:
+    fipe:
+      entry_name: FIPE table value
+      linked: Vehicle linked to the FIPE table and value updated.
+      refreshed: Value updated from the FIPE table.
+      wrong_currency: The FIPE table is in Brazilian reais; this account is in another currency.
+      not_allowed: You cannot edit this account.
+      new:
+        title: Link to the FIPE table
+        code_help: Paste the vehicle's FIPE code (shown on veiculos.fipe.org.br, formatted 000000-0). Only the code leaves the app.
+        code_label: FIPE code
+        look_up: Look up
+        cancel: Cancel
+        pick_help: "%{model}, %{month} table. Pick your vehicle's model year and fuel:"
+        zero_km: Brand new
+        explanation: The chosen value becomes the vehicle's balance today and follows the table every month.
+        back: Another code
+        link: Link
+      destroy:
+        success: Vehicle unlinked from the FIPE table. Values already recorded stay.
+      panel:
+        title: FIPE table
+        link: Link to FIPE
+        unlinked: Link the vehicle to the FIPE table so its value follows the table every month.
+        linked: "%{description} · %{year} · code %{code}"
+        synced: "%{month} table, updated on %{date}"
+        monthly: updates by itself on the 6th
+        manual_newer: The latest value was typed in after the last FIPE update; the monthly update will not overwrite it. "Update from FIPE" does.
+        refresh: Update from FIPE
+        unlink: Unlink
+        unlink_title: Unlink from the FIPE table?
+        unlink_body: The value stops following the table. Values already recorded stay in the history.
