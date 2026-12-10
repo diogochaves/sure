@@ -59,6 +59,27 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert_equal [ nil, nil ], recorded.map { |opts| opts[:category_id] }, "matching switched off on the account"
   end
 
+  test "Pluggy's category fills only a row with none, never one a rule chose" do
+    acct = pluggy_accounts(:one)
+    family = acct.pluggy_item.family
+    account = family.accounts.create!(name: "Conta", balance: 0, currency: "BRL", accountable: Depository.new)
+    acct.stubs(:current_account).returns(account)
+    transportation = family.categories.find_or_create_by!(name: "Transportation") { |c| c.color = "#000000" }
+    tolls = family.categories.create!(name: "Pedágio", color: "#000000")
+    ruled = account.entries.create!(name: "C6TAG PEDAGIO", date: Date.new(2026, 1, 1), amount: 10, currency: "BRL", external_id: "t-toll", source: "pluggy",
+                                    entryable: Transaction.new)
+    ruled.transaction.enrich_attribute(:category_id, tolls.id, source: "rule")
+    acct.stubs(:raw_transactions_payload).returns([
+      { "id" => "t-toll", "amount" => -10, "status" => "POSTED", "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "C6TAG PEDAGIO", "categoryId" => "19050003" },
+      { "id" => "t-uber", "amount" => -20, "status" => "POSTED", "date" => "2026-01-01", "currencyCode" => "BRL", "description" => "Uber", "categoryId" => "19010000" }
+    ])
+
+    PluggyAccount::Transactions::Processor.new(acct).process
+
+    assert_equal tolls, ruled.reload.transaction.category
+    assert_equal transportation, account.entries.find_by!(external_id: "t-uber").transaction.category
+  end
+
   test "build_extra_metadata flags pending from status" do
     p = PluggyAccount::Transactions::Processor.new(pluggy_accounts(:one))
     pending = p.send(:build_extra_metadata, { "id" => "t1", "status" => "PENDING", "merchant" => "M", "category" => "C" })
