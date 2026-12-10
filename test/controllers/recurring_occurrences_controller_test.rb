@@ -18,6 +18,21 @@ class RecurringOccurrencesControllerTest < ActionDispatch::IntegrationTest
   # Resolving a payment is the ACT surface, so it owns the drawer slot -- the
   # same one transactions, trades and transfers use. The bill opens in that
   # same slot, so View bill swaps one for the other instead of stacking two.
+  test "a paid cycle of a varying bill reads as complete, not as a share of the expected amount" do
+    @series.update!(amount_varies: true)
+    entry = accounts(:depository).entries.create!(
+      date: Date.current, amount: 7.10, currency: "USD", name: "Netflix", entryable: Transaction.new
+    )
+    RecurringTransaction::Allocator.new(@occurrence).allocate!(entry: entry)
+    assert @occurrence.reload.paid?
+
+    get recurring_occurrence_url(@occurrence), headers: { "Turbo-Frame" => "drawer" }
+
+    assert_response :success
+    assert_match "Amount varies", response.body
+    assert_no_match(/7\.10 of/, response.body)
+  end
+
   test "show renders the occurrence dialog in a single drawer frame" do
     get recurring_occurrence_url(@occurrence), headers: { "Turbo-Frame" => "drawer" }
 
@@ -434,6 +449,25 @@ class RecurringOccurrencesControllerTest < ActionDispatch::IntegrationTest
 
     get recurring_occurrence_url(@occurrence, q: "Ancient"), headers: { "Turbo-Frame" => "drawer" }
     assert_match old.name, response.body, "a search must be able to reach it"
+  end
+
+  # A charge that varies (a commission) is searched for because its amount is
+  # off; amount order would put another month's charge of the usual amount
+  # first.
+  test "search results lead with the date nearest the due date, not the amount" do
+    this_cycle = accounts(:depository).entries.create!(
+      date: Date.current, amount: 7.10, currency: "USD",
+      name: "Searchable store this cycle", entryable: Transaction.new
+    )
+    older = accounts(:depository).entries.create!(
+      date: Date.current - 90, amount: 15.99, currency: "USD",
+      name: "Searchable store older cycle", entryable: Transaction.new
+    )
+
+    get recurring_occurrence_url(@occurrence, q: "Searchable store"), headers: { "Turbo-Frame" => "drawer" }
+
+    assert_response :success
+    assert_operator response.body.index(this_cycle.name), :<, response.body.index(older.name)
   end
 
   test "mark_paid settles the occurrence" do

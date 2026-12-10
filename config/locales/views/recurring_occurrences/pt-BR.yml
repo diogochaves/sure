@@ -9,6 +9,7 @@ pt-BR:
     show:
       due_on: Vence em %{date}
       paid_of: "%{paid} de %{expected} pagos"
+      varies_expected: "O valor varia · previsto ~%{expected}"
       paid_headline: "%{amount} pagos"
       remaining: Faltam %{amount}
       settled: Paga integralmente

@@ -2,6 +2,7 @@
 <% series = occurrence.recurring_transaction %>
 <% expected = occurrence.resolved_expected_amount_money %>
 <% paid = occurrence.confirmed_allocated_money %>
+<% income = series.typed_income? %>
 <% lead_tone = series.autopay? ? "text-secondary" : "text-primary" %>
 
 <%# SCAN. What is this, and does it need me?
@@ -61,17 +62,18 @@
         used to be printed twice: a coloured subline on the left and a figure
         on the right. %>
     <div class="shrink-0 text-right min-w-0">
-      <p class="text-sm font-medium <%= lead_tone %> privacy-sensitive whitespace-nowrap">
-        <% if occurrence.paid? %>
-          <%= format_money(paid) %>
-        <% elsif occurrence.partially_paid? %>
-          <%= format_money(occurrence.remaining_amount_money) %>
-        <% else %>
-          <%= "~" if occurrence_amount_estimated?(occurrence) %><%= format_money(expected) %>
-        <% end %>
+      <p class="text-sm font-medium <%= income ? "text-success" : lead_tone %> privacy-sensitive whitespace-nowrap">
+        <% amount = if occurrence.paid?
+                      format_money(paid)
+                    elsif occurrence.partially_paid?
+                      format_money(occurrence.remaining_amount_money)
+                    else
+                      "#{"~" if occurrence_amount_estimated?(occurrence)}#{format_money(expected)}"
+                    end %>
+        <%= "#{"+" if income}#{amount}" %>
       </p>
       <% if occurrence.paid? %>
-        <p class="text-xs text-success"><%= occurrence.overpaid? ? t("bills.paid_over_short") : t("bills.paid_label") %></p>
+        <p class="text-xs text-success"><%= income ? t("bills.received_label") : (occurrence.overpaid? ? t("bills.paid_over_short") : t("bills.paid_label")) %></p>
       <% elsif occurrence.partially_paid? %>
         <%# The subline says Partial and stops there. It used to add "$1,612.50
             remaining", the same arithmetic printed twice, and that was

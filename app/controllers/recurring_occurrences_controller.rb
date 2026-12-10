@@ -197,6 +197,10 @@ class RecurringOccurrencesController < ApplicationController
     # This is the fallback now -- what you browse when the ranked list did not
     # have it. A search looks past the date window entirely, because the
     # payment being hunted for is usually the one the window already excluded.
+    # Its results lead with the date nearest the due date instead: the name
+    # already chose them, and an amount unlike the bill's is often why the
+    # payment had to be searched for, so amount order would rank another
+    # month's charge above this cycle's.
     def candidate_entries
       scope = if @candidate_query.present?
         candidate_scope.where("entries.name ILIKE :q OR entries.notes ILIKE :q", q: "%#{ActiveRecord::Base.sanitize_sql_like(@candidate_query)}%")
@@ -210,11 +214,14 @@ class RecurringOccurrencesController < ApplicationController
     def candidate_relevance_sql
       remaining = @occurrence.remaining_amount
       target = remaining.positive? ? remaining : @occurrence.resolved_expected_amount
+      amount_distance = "ABS(ABS(entries.amount) - :target) ASC"
+      date_distance = "ABS(entries.date - :due_on) ASC"
+      keys = @candidate_query.present? ? [ date_distance, amount_distance ] : [ amount_distance, date_distance ]
 
       Arel.sql(
         ActiveRecord::Base.sanitize_sql_array([
-          "ABS(ABS(entries.amount) - ?) ASC, ABS(entries.date - ?) ASC, entries.date DESC",
-          target, @occurrence.due_on
+          [ *keys, "entries.date DESC" ].join(", "),
+          { target:, due_on: @occurrence.due_on }
         ])
       )
     end

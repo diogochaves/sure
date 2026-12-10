@@ -118,6 +118,8 @@ pt-BR:
       bank_reference_hint: Um código fixo presente na descrição do pagamento (Verwendungszweck). Os pagamentos nesta conta cuja descrição o contenha correspondem a esta conta a pagar, independentemente do valor ou da data, a menos que o pagamento tenha um estabelecimento diferente do definido em uma conta a pagar vinculada a um estabelecimento. Use algo característico, com pelo menos 3 caracteres.
       autopay_label: Paga automaticamente
       autopay_hint: Mantém na sua lista de contas a pagar, mas deixa de tratá-la como uma pendência.
+      amount_varies_label: O valor varia a cada mês
+      amount_varies_hint: Para comissões ou consumo. O pagamento que você vincula quita o mês seja qual for o valor, e o valor previsto passa a ser a média paga.
       more_options: Mais opções
       notes_label: Notas
       notes_placeholder: Conta 4821, cobrada no cartão Amex
