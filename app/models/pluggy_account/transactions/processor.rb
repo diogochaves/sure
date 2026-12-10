@@ -160,6 +160,8 @@ class PluggyAccount::Transactions::Processor
         # A hint only: a confirmed transfer, an edited row and an account
         # type's own kind win over it (Account::ProviderImportAdapter).
         kind: kind_hint(data),
+        # A suggestion too: a category the user set or locked wins.
+        category_id: matched_category_id(data),
         # The snapshot is all of Pluggy's metadata, so a field it no longer
         # sends (say, fx_from) is dropped instead of kept from an older sync.
         replace_extra_namespaces: [ "pluggy" ]
@@ -324,6 +326,22 @@ class PluggyAccount::Transactions::Processor
           "category_id" => data[:categoryId]&.to_s
         }.compact
       }
+    end
+
+    # The family's category for Pluggy's category code, or nil when the
+    # account has category matching switched off or nothing maps.
+    def matched_category_id(data)
+      return nil unless account.respond_to?(:enable_category_matcher?) && account.enable_category_matcher?
+
+      category_matcher.match(data[:categoryId])&.id
+    end
+
+    # Built once per import from the family's categories; none are created.
+    def category_matcher
+      @category_matcher ||= begin
+        family = pluggy_account.pluggy_item.family
+        PluggyAccount::Transactions::CategoryMatcher.new(family.categories.to_a, locale: family.locale)
+      end
     end
 
     def kind_hint(data)
