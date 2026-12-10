@@ -277,6 +277,28 @@ nossos testes do `ActivitiesProcessor`.
 
 **PR:** #6275 (investments). **Prioridade:** média.
 
+**Feito em 2026-12-10** (sessão autônoma), sem push: `pluggy-investments`
+03c989d50 (`cost_basis` + helper `reported_purchase` comum com o pricer) e
+8aa0c0f08 (sintético); cherry-pick na `chaves`, merge na `pluggy` e na
+`pluggy-loans`.
+
+- **Desvio do desenho (decisão para o Diogo):** não criei registro novo de
+  "histórico lido inteiro" (seria coluna/migração). Uso o que já existe:
+  `activities_fetch_pending?` (o snapshot desta sync foi lido inteiro) mais
+  "nenhum trade da Pluggy no banco para o título". Toda posição nova é lida
+  inteira na primeira sync, então um BUY que existiu já virou trade; o
+  payload em janela não esconde nada. Se quiser o registro explícito, é uma
+  coluna em `pluggy_accounts`.
+- O pricer agora cai no `issueDate` quando não há `purchaseDate`.
+- **Conferido antes (cópia do live, 2026-12-10):** o payload só tem 2
+  movimentos, mas o banco tem 34 trades da Pluggy de leituras completas
+  antigas. Sem BUY nenhum: o Tesouro Prefixado com Juros Semestrais do Nubank
+  (2,73 unidades, R$ 2.995,87 aplicados em 2019-04-18) e duas posições
+  zeradas (`amountOriginal` 0, puladas; uma tem SELL). **No live, o item
+  cria um BUY sintético** (aporte de R$ 2.995,87 em 2019-04-18). A família
+  tem `investment_contributions_as_spending = false`, então o orçamento não
+  muda; o histórico de saldo do Tesouro antes da compra muda.
+
 Algumas posições de renda fixa (visto no Nubank) vêm sem nenhum BUY no
 histórico, embora tragam `purchaseDate` ou `issueDate` e o valor aplicado
 (`amountOriginal`). Sem o BUY, o aporte não aparece para casar com a saída da
