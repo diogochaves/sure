@@ -3,6 +3,7 @@ class DataEnrichment < ApplicationRecord
 
   # sorted
   enum :source, {
+    agent: "agent",
     ai: "ai",
     akahu: "akahu",
     bayes: "bayes",

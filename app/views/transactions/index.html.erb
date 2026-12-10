@@ -1,6 +1,69 @@
 <div class="space-y-4 pb-6 lg:pb-12 flex flex-col">
   <header class="flex justify-between items-center text-primary font-medium">
-    <h1 class="text-xl"><%= t(".title") %></h1>
+    <div class="flex items-center gap-3">
+      <h1 class="text-xl"><%= t(".title") %></h1>
+      <% unless @awaiting_review_count.nil? %>
+        <%# The queue first, as the summary; then what to do with it, in order: let the AI fill the
+            blanks it hasn't seen, then learn from what you changed. %>
+        <%= render "transactions/review_queue_link", count: @awaiting_review_count %>
+        <% if @ai_categorizing %>
+          <%= render DS::Pill.new(label: t(".categorizing_with_ai"), tone: :violet, marker: false, icon: "loader-circle", size: :md,
+                                  title: t(".categorizing_with_ai_hint")) %>
+        <% elsif @ai_categorizable_count.to_i.positive? %>
+          <%= render DS::Button.new(
+            text: t(".categorize_with_ai", count: @ai_categorizable_count),
+            icon: "sparkles",
+            variant: :outline,
+            size: :sm,
+            href: transactions_review_categorization_path,
+            method: :post,
+            data: { turbo_frame: "_top" }
+          ) %>
+        <% elsif @ai_declined_count.to_i.positive? %>
+          <div class="flex items-center gap-1">
+            <%= render DS::Link.new(
+              text: t(".ai_declined", count: @ai_declined_count),
+              icon: "sparkles",
+              variant: :ghost,
+              size: :sm,
+              href: transactions_path(q: { review_status: [ "awaiting" ], categories: [ Category::UNCATEGORIZED_FILTER_VALUE ] }),
+              frame: :_top,
+              title: t(".ai_declined_hint")
+            ) %>
+            <%= render DS::Button.new(
+              icon: "refresh-cw",
+              variant: :ghost,
+              size: :sm,
+              href: transactions_review_categorization_path(retry: 1),
+              method: :post,
+              title: t(".ai_retry"),
+              aria: { label: t(".ai_retry") },
+              data: { turbo_frame: "_top" }
+            ) %>
+          </div>
+        <% end %>
+        <% if @pending_learning %>
+          <%= render DS::Link.new(
+            text: @pending_learning.pending? ? t(".learning_in_progress") : t(".learning_open", count: @pending_learning.open_proposals_count),
+            icon: @pending_learning.pending? ? "loader-circle" : "graduation-cap",
+            variant: :outline,
+            size: :sm,
+            href: transactions_category_learning_path(@pending_learning),
+            frame: :_top
+          ) %>
+        <% elsif @corrections_count.to_i.positive? %>
+          <%= render DS::Button.new(
+            text: t(".learn_from_corrections", count: @corrections_count),
+            icon: "graduation-cap",
+            variant: :outline,
+            size: :sm,
+            href: transactions_category_learnings_path,
+            method: :post,
+            data: { turbo_frame: "_top" }
+          ) %>
+        <% end %>
+      <% end %>
+    </div>
     <div class="flex items-center gap-5">
       <div class="flex items-center gap-2">
         <%= render DS::Menu.new do |menu| %>
@@ -49,7 +112,9 @@
   </header>
 
   <%= render "shared/exchange_rate_notes", family: Current.family %>
-  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count %>
+  <%# The folded scheduled rows are left out of the page but still counted, as
+      the summary's "including N scheduled" line says. %>
+  <%= render "summary", totals: @search.totals, transactions_count: @pagy.count + @scheduled_entries.to_a.size - @folded_transfers_count %>
   <% if Current.family.recurring_transactions_disabled? %>
     <%= render "transactions/list", transactions: @transactions, projected_recurring: @projected_recurring, q: params[:q], pagy: @pagy %>
   <% else %>

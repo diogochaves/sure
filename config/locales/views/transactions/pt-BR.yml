@@ -30,6 +30,7 @@ pt-BR:
         transactions_section: Transações
     unknown_name: Transação desconhecida
     selection_bar:
+      mark_reviewed: Marcar como revisado
       duplicate: Duplicar
       edit: Editar
       reconcile: Conciliar
@@ -192,6 +193,21 @@ pt-BR:
       payment_confirmed: O pagamento está confirmado
       reject_match: Rejeitar vínculo
       transfer_confirmed: A transferência está confirmada
+    category_origin:
+      title: Categoria definida por
+      rule: Categoria definida por uma regra
+      rule_named: "Categoria definida pela regra %{rule}"
+      ai: Categoria definida pela IA
+      bayes: Categoria definida pelo classificador Bayes local
+      similar: Categoria copiada de um lançamento parecido
+      agent: Categoria definida pelo agente (Claude)
+      time_ago: "há %{time_ago}"
+      labels:
+        rule: Regra
+        ai: IA
+        bayes: Bayes
+        similar: Parecido
+        agent: Agente
     category_provenance:
       title: Categorização automática
       assigned: Categoria “%{category}” atribuída %{source} há %{time_ago}.
@@ -250,6 +266,56 @@ pt-BR:
     dismiss_duplicate:
       success: Mantidas como transações separadas
       failure: Não foi possível descartar a sugestão de duplicata
+    category_learnings:
+      apply:
+        applied: Aplicado.
+        failed: "Não deu para aplicar: %{error}"
+      show:
+        title: Aprender com as minhas correções
+        window:
+          one: Propostas a partir de 1 categoria que você escolheu à mão. Nada muda até você aplicar.
+          other: "Propostas a partir de %{count} categorias que você escolheu à mão. Nada muda até você aplicar."
+        pending: A IA está lendo as suas correções. Esta página se atualiza sozinha.
+        failed: A análise falhou. Tente de novo mais tarde.
+        nothing: Nada a aprender desta vez. As suas correções foram vistas.
+        apply: Aplicar
+        dismiss: Dispensar
+        seen: Entendi
+        edit_rules: Editar regras
+        new_rule: "Nome contém “%{match}” → %{category}"
+        reach:
+          one: "Regra “%{name}”: também poria a categoria em 1 lançamento existente (não nos que você travou)."
+          other: "Regra “%{name}”: também poria a categoria em até %{count} lançamentos existentes (não nos que você travou)."
+        kinds:
+          new_rule: Regra nova
+          instruction: Instrução da família
+          rule_warning: Regra a conferir
+        states:
+          applied: Aplicada
+          dismissed: Dispensada
+    review_categorizations:
+      create:
+        nothing: Nenhum lançamento a revisar está sem categoria.
+        started:
+          one: "A IA está categorizando 1 lançamento. A página se atualiza sozinha quando ela terminar; ele continua a revisar."
+          other: "A IA está categorizando %{count} lançamentos. A página se atualiza sozinha quando ela terminar; eles continuam a revisar."
+    review:
+      mark: Marcar como revisado
+      unmark: Voltar para a revisão
+      queue:
+        one: 1 a revisar
+        other: "%{count} a revisar"
+      all_done: Tudo revisado
+      bulk_marked:
+        one: 1 transação marcada como revisada
+        other: "%{count} transações marcadas como revisadas"
+      statuses:
+        awaiting: A revisar
+        reviewed: Revisado
+    scheduled_block:
+      title:
+        one: 1 agendada
+        other: "%{count} agendadas"
     reconcile:
       success: Marcada como %{status}
       failure: Não foi possível atualizar o status de conciliação
@@ -280,6 +346,23 @@ pt-BR:
       inflow: Entradas
       outflow: Saídas
     index:
+      learning_open:
+        one: Continuar análise (1 proposta)
+        other: "Continuar análise (%{count} propostas)"
+      ai_declined:
+        one: IA não soube 1
+        other: "IA não soube %{count}"
+      ai_declined_hint: A IA olhou estes e deixou em branco em vez de chutar. A decisão é sua.
+      ai_retry: Pedir à IA de novo (depois de mudar as instruções da família, por exemplo)
+      categorizing_with_ai: IA categorizando…
+      categorizing_with_ai_hint: Esta página se atualiza sozinha quando a IA terminar.
+      learning_in_progress: Ver análise em andamento
+      learn_from_corrections:
+        one: Aprender com 1 correção
+        other: "Aprender com %{count} correções"
+      categorize_with_ai:
+        one: Categorizar 1 com IA
+        other: "Categorizar %{count} com IA"
       title: Transações
       transaction: transação
       transactions: transações
@@ -342,6 +425,8 @@ pt-BR:
         status: Status
         reconcile_status: Conciliação
         reconcile_status_hint: Apenas contas manuais são incluídas.
+        review_status: Revisão
+        review_status_hint: A revisar não inclui os agendados nem os excluídos dos relatórios.
         amount: Valor
         category: Categoria
         tag: Tag
@@ -452,6 +537,7 @@ pt-BR:
         loading: Carregando filtros...
         merchant_filter: Estabelecimento
         reconcile_status_filter: Conciliação
+        review_status_filter: Revisão
         status_filter: Status
         tag_filter: Tag
         type_filter: Tipo

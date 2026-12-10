@@ -59,20 +59,19 @@ Same pattern works for dashboard widgets, scoreboard cards, anything that surfac
 
 ## Gating the main nav
 
-The desktop sidebar rail and the mobile bottom nav both render from `app/views/layouts/shared/_nav_item.html.erb`. The partial accepts an optional `preview:` local — when true, it overlays a violet dot-only pill on the icon so opted-in users can tell at a glance that the rail entry leads to a preview surface.
+The desktop sidebar rail and the mobile bottom nav both render from `app/views/layouts/shared/_nav_item.html.erb`.
 
-Use the `preview_gated_nav_item` helper to wrap the entry. It returns `nil` for users without preview access (so the entry never enters the nav, once `Array#compact` runs) and stamps `preview: true` for opted-in users (so the partial paints the dot). One call, both halves of the gate:
+Use the `preview_gated_nav_item` helper to wrap the entry. It returns `nil` for users without preview access, so the entry never enters the nav once `Array#compact` runs, and the hash unchanged for opted-in users:
 
 ```erb
 <% mobile_nav_items = [
   { name: t(".nav.home"), path: root_path, icon: "pie-chart", icon_custom: false, active: page_active?(root_path) },
-  { name: t(".nav.transactions"), path: transactions_path, icon: "credit-card", icon_custom: false, active: page_active?(transactions_path) },
   preview_gated_nav_item({ name: t(".nav.goals"), path: goals_path, icon: "piggy-bank", icon_custom: false, active: page_active?(goals_path) }),
   { name: t(".nav.assistant"), path: chats_path, icon: "icon-assistant", icon_custom: true, active: page_active?(chats_path), mobile_only: true }
 ].compact %>
 ```
 
-You don't need to touch `_nav_item.html.erb` or set `preview: true` by hand. Adding a new preview nav entry is one helper call wrapped around the same hash you'd write anyway.
+The nav marks no entry as preview. The dot on a nav icon means something is waiting on that page (see `NavAttention`): give the hash `attention_key:` and `attention:` when your feature has a count worth acting on. Mark the preview on the page itself, next to its title.
 
 ## Marking the feature in the UI
 
@@ -87,9 +86,6 @@ When a preview surface renders for an opted-in user, mark it. The pill component
 
 <%# Same shape, fuchsia tone, for canary / experimental surfaces. %>
 <%= render DS::Pill.new(label: "Canary", tone: :fuchsia) %>
-
-<%# Sidebar icon rail has no room for a label. The dot-only mode keeps the tone semantics without the text. %>
-<%= render DS::Pill.new(tone: :violet, dot_only: true, title: "Preview") %>
 ```
 
 Default tone is violet. Tones available: `violet`, `indigo`, `fuchsia`, `amber`, `gray`. Styles: `soft` (default), `filled`, `outline`. Sizes: `sm` (default), `md`. The Lookbook preview at `/design-system` (look for `PillComponentPreview#default`) flips every option, so you can see what your call site renders without a round trip to Rails.

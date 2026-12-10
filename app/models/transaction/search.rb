@@ -178,6 +178,7 @@ class Transaction::Search
   CURRENT_AUTO_CATEGORY_SQL = "de.value = to_jsonb(transactions.category_id::text) AND #{Transaction::UNSUPERSEDED_ENRICHMENT_SQL}".freeze
 
   ATTACHMENT_STATUSES = %w[with without].freeze
+  REVIEW_STATUSES = %w[awaiting reviewed].freeze
 
   attribute :search, :string
   attribute :amount, :string
@@ -185,6 +186,7 @@ class Transaction::Search
   attribute :types, array: true
   attribute :status, array: true
   attribute :reconcile_status, array: true
+  attribute :review_status, array: true
   attribute :accounts, array: true
   attribute :account_ids, array: true
   attribute :start_date, :string
@@ -249,6 +251,7 @@ class Transaction::Search
       query = self.class.apply_type_filter(query, types)
       query = apply_status_filter(query, status)
       query = self.class.apply_reconcile_status_filter(query, reconcile_status, family)
+      query = apply_review_status_filter(query, review_status)
       query = self.class.apply_merchant_filter(query, merchants)
       query = self.class.apply_tag_filter(query, tags)
       query = apply_ai_status_filter(query, ai_status)
@@ -365,6 +368,16 @@ class Transaction::Search
   end
 
   # Generate cache key based on search filters and family state
+  # An explicit end date, or a start date after today, asks to see what is
+  # still to come; otherwise future-dated (scheduled) rows are left out.
+  def look_ahead?
+    return true if end_date.present?
+
+    start_date.present? && Date.parse(start_date.to_s) > Date.current
+  rescue Date::Error
+    false
+  end
+
   def cache_key_base
     [
       family.id,
@@ -400,14 +413,6 @@ class Transaction::Search
 
       ids = budget.reporting_account_ids
       [ budget.id, ids ? Digest::SHA256.hexdigest(ids.sort.to_json) : "all" ].join(":")
-    end
-
-    def look_ahead?
-      return true if end_date.present?
-
-      start_date.present? && Date.parse(start_date.to_s) > Date.current
-    rescue Date::Error
-      false
     end
 
     def apply_search_filter(query)
@@ -492,6 +497,14 @@ class Transaction::Search
       SQL
 
       wanted == [ "with" ] ? query.where(attached_sql) : query.where.not(attached_sql)
+    end
+
+    # "awaiting" is the review queue (Entry.awaiting_review); "reviewed" the rest.
+    def apply_review_status_filter(query, statuses)
+      wanted = Array(statuses) & REVIEW_STATUSES
+      return query if wanted.empty? || wanted.size == REVIEW_STATUSES.size
+
+      wanted == [ "awaiting" ] ? query.merge(Entry.awaiting_review) : query.where.not(entries: { reviewed_at: nil })
     end
 
     # Filter transactions by status (pending or confirmed)
