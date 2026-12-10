@@ -778,6 +778,12 @@ class Family < ApplicationRecord
     "#{count}-#{max_at&.to_f}"
   end
 
+  # Settling, reopening or snoozing a bill changes its occurrences without
+  # touching the series, so caches of what is still due read this too.
+  def recurring_occurrences_version
+    "#{recurring_occurrences.count}-#{recurring_occurrences.maximum(:updated_at)&.to_f}"
+  end
+
   # Used for invalidating caches that render merchant name/logo for recurring
   # transactions (e.g. the transactions index's projected recurring list).
   # Recurring detection copies `transaction.merchant_id` (see
