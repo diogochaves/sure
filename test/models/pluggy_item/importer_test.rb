@@ -6,6 +6,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.stubs(:pluggy_item_id).returns("item-123")
     @provider = stub("PluggyItem::Provider")
     @provider.stubs(:get_loans).returns([])
+    # Each change reads its own endpoint; a test of another change does not name it.
+    @provider.stubs(:get_investments).returns([])
+    @provider.stubs(:get_bills).returns([])
     @pluggy_item.stubs(:pluggy_provider).returns(@provider)
     @provider.stubs(:get_investment_transactions).returns([])
   end
