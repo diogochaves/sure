@@ -2060,6 +2060,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_120100) do
     t.uuid "pluggy_item_id", null: false
     t.string "provider"
     t.jsonb "raw_activities_payload", default: [], null: false
+    t.jsonb "raw_bills_payload"
     t.jsonb "raw_holdings_payload", default: [], null: false
     t.jsonb "raw_payload"
     t.jsonb "raw_transactions_payload"

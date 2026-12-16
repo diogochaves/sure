@@ -355,4 +355,13 @@ class Provider::PluggyTest < ActiveSupport::TestCase
 
     assert_equal [], Provider::Pluggy.get_investment_transactions(investment_id: "inv1", client_id: "c", client_secret: "s")
   end
+
+  test "get_bills loops pages for one card" do
+    page1 = { "page" => 1, "totalPages" => 2, "results" => [ { "id" => "bill-1" } ] }.with_indifferent_access
+    page2 = { "page" => 2, "totalPages" => 2, "results" => [ { "id" => "bill-2" } ] }.with_indifferent_access
+    Provider::Pluggy.stubs(:send_with_auth).with(:get, "/bills", client_id: "c", client_secret: "s", query: { accountId: "card", page: 1, pageSize: 500 }).returns(page1)
+    Provider::Pluggy.stubs(:send_with_auth).with(:get, "/bills", client_id: "c", client_secret: "s", query: { accountId: "card", page: 2, pageSize: 500 }).returns(page2)
+    bills = Provider::Pluggy.get_bills(account_id: "card", client_id: "c", client_secret: "s")
+    assert_equal %w[bill-1 bill-2], bills.map { |b| b[:id] }
+  end
 end

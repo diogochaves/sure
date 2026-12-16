@@ -419,7 +419,8 @@ class SecurityBackfillTest < ActiveSupport::TestCase
     13 => "72593348d2ae17c23317f826de2e65b983356766c09fa3bcf92af01c26d54aa0",
     14 => "d7e60efb338d6e35f2d26a51980747dec55aab617c40dc02d51b43dc9112ae33",
     15 => "b99fa52c5b8a5433cf604a768f000ac5b798c5ca536a5bf54244625a5e8ce5e4",
-    16 => "2e2963b70b54f0b5672be2c9bc03a5c93fabefa21db5b4aa0226da15202b4a3e"
+    16 => "2e2963b70b54f0b5672be2c9bc03a5c93fabefa21db5b4aa0226da15202b4a3e",
+    17 => "fbce8928b0f5b18bdbcac48107380be307b7ac9aaf145f782d0965663462aa13"
   }.freeze
 
   test "backfill manifest changes come with a CURRENT_BACKFILL_VERSION bump" do
