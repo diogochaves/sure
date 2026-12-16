@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 class PluggyAccount < ProviderAccount
-  # Money a bank account sets aside (PluggyItem::Importer#import_reserved_balances!)
-  # is kept under this prefix and the reservation's identification.
   # Pluggy aggregates Brazilian institutions: an amount with no currency is
   # in reais.
   DEFAULT_CURRENCY = "BRL"
 
+  # Money a bank account sets aside (PluggyItem::Importer#import_reserved_balances!)
+  # is kept under this prefix and the reservation's identification.
   RESERVED_ID_PREFIX = "reserved-"
   # A loan (PluggyItem::Importer#import_loans!) is kept under this prefix and
   # its Pluggy id.
@@ -21,9 +21,9 @@ class PluggyAccount < ProviderAccount
   if encryption_ready?
     encrypts :raw_payload
     encrypts :raw_transactions_payload
-    encrypts :raw_bills_payload
     encrypts :raw_holdings_payload
     encrypts :raw_activities_payload
+    encrypts :raw_bills_payload
   end
 
   belongs_to :pluggy_item

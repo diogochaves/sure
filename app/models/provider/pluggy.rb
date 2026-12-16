@@ -274,9 +274,14 @@ class Provider::Pluggy
       raise Error.new("Pluggy #{description} has more than #{MAX_TRANSACTION_PAGES} pages", :incomplete_pagination)
     end
 
-    # Investments and their transactions: a page loop through `paged`.
+    # Investments: a page loop through `paged`.
     def get_investments(item_id:, client_id:, client_secret:)
       paged("/investments", query_extra: { itemId: item_id }, client_id:, client_secret:)
+    end
+
+    # The connection's loans and financings (item-scoped, as investments).
+    def get_loans(item_id:, client_id:, client_secret:)
+      paged("/loans", query_extra: { itemId: item_id }, client_id:, client_secret:)
     end
 
     # A credit card's bills (statements), each with its due and closing dates,
@@ -284,11 +289,6 @@ class Provider::Pluggy
     # most direct ones list none.
     def get_bills(account_id:, client_id:, client_secret:)
       paged("/bills", query_extra: { accountId: account_id }, client_id:, client_secret:)
-    end
-
-    # The connection's loans and financings (item-scoped, as investments).
-    def get_loans(item_id:, client_id:, client_secret:)
-      paged("/loans", query_extra: { itemId: item_id }, client_id:, client_secret:)
     end
 
     def paged(path, query_extra:, client_id:, client_secret:)

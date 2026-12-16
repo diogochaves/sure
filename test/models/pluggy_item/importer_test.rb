@@ -6,6 +6,9 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.stubs(:pluggy_item_id).returns("item-123")
     @provider = stub("PluggyItem::Provider")
     @provider.stubs(:get_loans).returns([])
+    # Each change reads its own endpoint; a test of another change does not name it.
+    @provider.stubs(:get_investments).returns([])
+    @provider.stubs(:get_bills).returns([])
     @pluggy_item.stubs(:pluggy_provider).returns(@provider)
     @provider.stubs(:get_investment_transactions).returns([])
   end
@@ -194,6 +197,8 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     assert_not @pluggy_item.pluggy_accounts.exists?(account_id: "reserved-res-empty"), "an empty, unnamed reservation is not an account"
     assert_equal 100.0, @pluggy_item.pluggy_accounts.find_by!(account_id: "acc-mp").current_balance, "the bank account keeps its available balance"
 
+    savings = @pluggy_item.family.accounts.create!(name: "Cofrinho", balance: 50.5, currency: "BRL", accountable: Depository.new)
+    AccountProvider.create!(account: savings, provider: reserved)
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
 
     assert_equal 0, reserved.reload.current_balance
@@ -213,6 +218,53 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
 
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
     assert_equal 50.5, reserved.reload.current_balance, "an empty list while the login needs the user"
+  end
+
+  test "a reservation that is gone is deleted when nothing is linked to it, and kept when its account lists no reservations at all" do
+    unlinked = @pluggy_item.pluggy_accounts.create!(account_id: "reserved-res-1", name: "Cofrinho", account_type: "BANK", currency: "BRL",
+                                                    current_balance: 50.5, raw_payload: { "id" => "reserved-res-1", "reservedFrom" => "acc-mp" })
+    checking = { "id" => "acc-mp", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 1.0 }
+    @provider.stubs(:get_investments).returns([])
+    @provider.expects(:get_item).returns("connector" => { "name" => "Mercado Pago" }).twice
+    @provider.expects(:get_accounts).returns([ checking.merge("bankData" => { "closingBalance" => 1.0 }) ], [ checking.merge("bankData" => { "reservedBalances" => [] }) ]).twice
+    @provider.expects(:get_account_transactions).with(account_id: "acc-mp", date_from: nil).returns([]).twice
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+    assert_equal 50.5, unlinked.reload.current_balance, "the account came without a reservedBalances list"
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+    assert_not PluggyAccount.exists?(unlinked.id), "the setup wizard no longer offers it"
+  end
+
+  test "a reservation's amounts in another currency are not added to its balance" do
+    checking = { "id" => "acc-1", "name" => "Conta", "type" => "BANK", "currencyCode" => "BRL", "balance" => 100.0,
+                 "bankData" => { "reservedBalances" => [ { "identification" => "res-1", "name" => "Caixinha", "availableAmounts" => [
+                   { "amount" => 50, "currencyCode" => "BRL" }, { "amount" => 7, "currencyCode" => "USD" }, { "amount" => 2.5, "currencyCode" => "BRL" }
+                 ] } ] } }
+    @provider.stubs(:get_investments).returns([])
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+    @provider.expects(:get_accounts).returns([ checking ])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-1", date_from: nil).returns([])
+
+    PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
+
+    reserved = @pluggy_item.pluggy_accounts.find_by!(account_id: "reserved-res-1")
+    assert_equal [ 52.5, "BRL" ], [ reserved.current_balance, reserved.currency ]
+  end
+
+  test "the names the importer makes up are written in the family's language, whatever the job's locale" do
+    @pluggy_item.family.update!(locale: "pt-BR")
+    checking = { "id" => "acc-1", "name" => "Conta", "type" => "BANK", "subtype" => "CHECKING_ACCOUNT", "currencyCode" => "BRL", "balance" => 100.0,
+                 "bankData" => { "reservedBalances" => [ { "identification" => "res-1", "availableAmounts" => [ { "amount" => 50, "currencyCode" => "BRL" } ] } ] } }
+    @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
+    @provider.expects(:get_accounts).returns([ checking ])
+    @provider.expects(:get_investments).returns([ { "id" => "inv-1", "type" => "FIXED_INCOME", "subtype" => "CDB", "quantity" => 1, "value" => 100.0, "currencyCode" => "BRL" } ])
+    @provider.expects(:get_account_transactions).with(account_id: "acc-1", date_from: nil).returns([])
+
+    I18n.with_locale(:en) { PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import }
+
+    assert_equal "Investimentos", @pluggy_item.pluggy_accounts.find_by!(account_id: "synthetic-investment-#{@pluggy_item.id}").name
+    assert_equal "#{@pluggy_item.name} · Conta · reservado", @pluggy_item.pluggy_accounts.find_by!(account_id: "reserved-res-1").name
   end
 
   test "a synthesized container whose investments were all redeemed is refreshed to nothing" do
@@ -354,7 +406,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
         "bankData" => { "transferNumber" => "341/0001/12345-6" } }
     ])
     @provider.expects(:get_investments).returns([])
-    @provider.stubs(:get_bills).returns([])
     @provider.stubs(:get_account_transactions).returns([])
 
     PluggyItem::Importer.new(@pluggy_item, pluggy_provider: @provider).import
@@ -768,7 +819,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   end
 
   test "a card's bills are read with its transactions; a bank account's are not" do
-    @provider.expects(:get_investments).returns([])
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_accounts).returns([
       { "id" => "card-1", "name" => "Cartão", "type" => "CREDIT", "currencyCode" => "BRL", "balance" => 10.0 },
@@ -786,7 +836,6 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
   test "a card whose bills cannot be read still imports and keeps the bills last read" do
     card = @pluggy_item.pluggy_accounts.create!(account_id: "card-1", name: "Cartão", account_type: "CREDIT", currency: "BRL",
                                                 raw_bills_payload: [ { "id" => "old-bill" } ])
-    @provider.expects(:get_investments).returns([])
     @provider.expects(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.expects(:get_accounts).returns([ { "id" => "card-1", "name" => "Cartão", "type" => "CREDIT", "currencyCode" => "BRL", "balance" => 10.0 } ])
     @provider.expects(:get_account_transactions).returns([ { "id" => "tx-1" } ])
