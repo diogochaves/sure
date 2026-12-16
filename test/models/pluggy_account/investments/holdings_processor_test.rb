@@ -115,7 +115,7 @@ class PluggyAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCas
 
     PluggyAccount::Investments::HoldingsProcessor.new(acct).process
 
-    holding = account.holdings.joins(:security).find_by!(securities: { ticker: "CDB-LIQ-1" })
+    holding = account.holdings.joins(:security).find_by!(securities: { ticker: "PLUGGY:CDB-LIQ-1:#{acct.pluggy_item_id.delete("-").first(12).upcase}" })
     term = holding.holding_term
 
     assert_equal Date.new(2028, 1, 10), term.maturity_date
@@ -147,7 +147,7 @@ class PluggyAccount::Investments::HoldingsProcessorTest < ActiveSupport::TestCas
     acct.stubs(:raw_holdings_payload).returns([ cdb_payload ])
     PluggyAccount::Investments::HoldingsProcessor.new(acct).process
 
-    term = HoldingTerm.joins(:security).find_by!(account: account, securities: { ticker: "CDB-LIQ-1" })
+    term = HoldingTerm.joins(:security).find_by!(account: account, securities: { ticker: "PLUGGY:CDB-LIQ-1:#{acct.pluggy_item_id.delete("-").first(12).upcase}" })
     term.update!(liquidity_override: "daily")
 
     acct.stubs(:raw_holdings_payload).returns([ cdb_payload("amountWithdrawal" => 1050, "gracePeriodDate" => nil) ])
