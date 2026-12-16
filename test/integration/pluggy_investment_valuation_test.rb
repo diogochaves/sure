@@ -26,6 +26,7 @@ class PluggyInvestmentValuationTest < ActionDispatch::IntegrationTest
 
     provider = stub("PluggyProvider")
     provider.stubs(:get_item).returns({ "connector" => { "name" => "Banco" } })
+    provider.stubs(:get_loans).returns([])
     provider.stubs(:get_accounts).returns([
       { "id" => "bank-1", "type" => "BANK", "subtype" => "CHECKING_ACCOUNT", "name" => "Conta", "balance" => 4000.0, "currencyCode" => "BRL" }
     ])
