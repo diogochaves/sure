@@ -56,10 +56,13 @@ class PluggyAccount::Transactions::Reconciler
     # Locks owned by automatic categorizers and merchant detectors, by
     # attribute: such a lock is theirs while a current enrichment from them
     # holds the attribute's value (Transaction.enriched_from_sql). `kind` is
-    # locked by confirming a transfer, which is checked on its own.
+    # locked by confirming a transfer, which is checked on its own. The AI
+    # locks a Pluggy merchant when it fills in the merchant's website, and
+    # logs no enrichment of its own, so the merchant's current enrichment is
+    # still Pluggy's: that lock is automatic too.
     AUTOMATIC_LOCK_SOURCES = {
       "category_id" => Transaction::AUTO_CATEGORY_SOURCES,
-      "merchant_id" => %w[ai similar]
+      "merchant_id" => %w[ai similar pluggy]
     }.freeze
     IGNORED_LOCKS = %w[kind].freeze
 
