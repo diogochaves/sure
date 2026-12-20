@@ -59,6 +59,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.family.update!(locale: "pt-BR")
     @provider.stubs(:get_item).returns("connector" => { "name" => "Nubank" })
     @provider.stubs(:get_investments).returns([])
+    @provider.stubs(:get_bills).returns([])
     @provider.stubs(:get_account_transactions).returns([])
     @provider.stubs(:get_accounts).returns([
       { "id" => "acc-conta", "name" => "Nu Pagamentos S.A. - Instituição de Pagamento", "type" => "BANK", "subtype" => "CHECKING_ACCOUNT", "currencyCode" => "BRL", "balance" => 1.0 },
@@ -79,6 +80,7 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     @pluggy_item.update!(name: "C6")
     @provider.stubs(:get_item).returns("connector" => { "name" => "C6 Bank" })
     @provider.stubs(:get_investments).returns([])
+    @provider.stubs(:get_bills).returns([])
     @provider.stubs(:get_account_transactions).returns([])
     @provider.stubs(:get_accounts).returns([
       { "id" => "card-a", "name" => "BANDEIRADO", "type" => "CREDIT", "number" => "xxxx 1111", "currencyCode" => "BRL", "balance" => 1.0 },
