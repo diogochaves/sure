@@ -258,6 +258,53 @@ class Assistant::Function::UpdateBillTest < ActiveSupport::TestCase
     end
   end
 
+  test "sets the amount as a floor" do
+    series = create_series(name: "Payroll", amount: 8557.31)
+
+    result = call_tool(series.id, "amount_strategy" => "minimum")
+
+    assert result[:updated], result[:error]
+    assert series.reload.amount_minimum?
+    assert_equal "minimum", result[:bill][:matching][:amount_strategy]
+  end
+
+  test "sets an amount that varies every cycle" do
+    series = create_series(name: "Store platform", amount: 143.68)
+
+    result = call_tool(series.id, "amount_strategy" => "variable")
+
+    assert result[:updated], result[:error]
+    assert series.reload.amount_variable?
+  end
+
+  test "binds, retunes and unbinds the merchant a bill matches by" do
+    series = create_series(name: "Gas", amount: 130)
+
+    result = call_tool(series.id, "merchant_name" => "Comgás", "amount_strategy" => "last",
+                       "amount_tolerance_pct" => 60, "match_days_late" => 4)
+
+    assert result[:updated], result[:error]
+    assert_equal %w[merchant amount_strategy amount_tolerance_pct match_days_late].sort, result[:changed_fields].sort
+    series.reload
+    assert_equal "Comgás", series.merchant.name
+    assert series.amount_last?
+    assert_equal 60, series.amount_tolerance_pct
+    assert_equal 4, series.match_days_late
+    assert_equal "Comgás", result[:bill][:matching][:merchant]
+
+    assert call_tool(series.id, "merchant_name" => "")[:updated]
+    assert_nil series.reload.merchant
+  end
+
+  test "a bad matching value saves none of the call's other changes" do
+    series = create_series(name: "Gas", amount: 130)
+
+    result = call_tool(series.id, "name" => "Comgás", "match_days_early" => 99)
+
+    assert result[:error].present?
+    assert_equal "Gas", series.reload.name
+  end
+
   private
 
     def call_tool(bill_id, params)

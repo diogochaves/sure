@@ -37,6 +37,16 @@ class RecurringTransaction::PriceChangeDetectorTest < ActiveSupport::TestCase
     assert_equal 1, series.recurring_price_changes.count
   end
 
+  test "two payments above a floor are a bonus, not a new price" do
+    series = create_series(amount: 100, manual: false)
+    series.update!(amount_strategy: "minimum")
+    settle(series, 1.month.ago.to_date, 118)
+    settle(series, Date.current, 118)
+
+    assert_equal 0, @detector.detect!
+    assert_equal 100, series.reload.amount
+  end
+
   test "one odd charge is never a price change" do
     series = create_series(amount: 79.99, manual: false)
     settle(series, 1.month.ago.to_date, 79.99)

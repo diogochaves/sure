@@ -50,6 +50,25 @@
     <% end %>
   </div>
 
+  <%# The month as the spreadsheet planned it: certain money in, certain money
+      out, and what is left of it. Only once there is declared income. %>
+  <% if @month_balance %>
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+      <p>
+        <span class="font-medium text-success privacy-sensitive"><%= format_money(@month_income_total) %></span>
+        <span class="text-secondary"><%= t(".pulse_income") %></span>
+      </p>
+      <p>
+        <span class="font-medium text-primary privacy-sensitive"><%= format_money(@month_outflow_total) %></span>
+        <span class="text-secondary"><%= t(".pulse_outflow") %></span>
+      </p>
+      <p>
+        <span class="font-medium privacy-sensitive <%= @month_balance.negative? ? "text-destructive" : "text-primary" %>"><%= format_money(@month_balance) %></span>
+        <span class="text-secondary"><%= t(@month_balance.negative? ? ".pulse_short" : ".pulse_left_over") %></span>
+      </p>
+    </div>
+  <% end %>
+
   <%# Progress reports, it does not prompt: a 6px rule, not a centrepiece. %>
   <% if progress[:total].positive? %>
     <div class="flex h-1.5 rounded-full overflow-hidden bg-surface-inset"

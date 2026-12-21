@@ -60,7 +60,12 @@ class Assistant::Function::UpdateBill < Assistant::Function
         bank_reference: { type: "string", description: "#{BANK_REFERENCE_DESCRIPTION} Empty string clears it." },
         reference_only: { type: "boolean", description: REFERENCE_ONLY_DESCRIPTION },
         renews_on: { type: "string", description: "YYYY-MM-DD" },
-        trial_ends_on: { type: "string", description: "YYYY-MM-DD" }
+        trial_ends_on: { type: "string", description: "YYYY-MM-DD" },
+        **MATCHING_PROPERTIES.merge(
+          merchant_name: MATCHING_PROPERTIES[:merchant_name].merge(
+            description: "#{MATCHING_PROPERTIES[:merchant_name][:description]} Empty string unbinds it."
+          )
+        )
       }
     )
   end
@@ -76,7 +81,7 @@ class Assistant::Function::UpdateBill < Assistant::Function
     # Each step returns an error hash or nil; the first error aborts the call
     # before anything is saved.
     %i[apply_simple_fields apply_bill_type apply_amount apply_account
-       apply_category apply_status apply_schedule].each do |step|
+       apply_category apply_matching_fields apply_status apply_schedule].each do |step|
       if (error = send(step, series, params, changed))
         return error
       end
@@ -90,7 +95,8 @@ class Assistant::Function::UpdateBill < Assistant::Function
       return { error: series.errors.full_messages.to_sentence, hint: "Fix the named fields and retry once." }
     end
 
-    { updated: true, changed_fields: changed, bill: serialize_series(series.reload) }
+    series.reload
+    { updated: true, changed_fields: changed, bill: serialize_series(series).merge(matching: serialize_matching(series)) }
   end
 
   private
@@ -187,6 +193,14 @@ class Assistant::Function::UpdateBill < Assistant::Function
 
       series.account = matches.first
       changed << "account"
+      nil
+    end
+
+    def apply_matching_fields(series, params, changed)
+      keys, error = apply_matching(series, params)
+      return error if error
+
+      changed.concat(keys)
       nil
     end
 

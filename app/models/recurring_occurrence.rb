@@ -99,7 +99,7 @@ class RecurringOccurrence < ApplicationRecord
     fallback = series_amount || series.amount
 
     case series.amount_strategy
-    when "average"
+    when "average", "variable"
       series.expected_amount_avg.presence || fallback
     when "last"
       last_paid_total.presence || fallback

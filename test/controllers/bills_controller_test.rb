@@ -186,6 +186,41 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "Moved to savings", response.body
   end
 
+  # Planning a month means its certain money in beside its certain money out,
+  # the payday that already arrived included.
+  test "the overview lists the month's income, received and expected, and what is left over" do
+    travel_to Date.current.beginning_of_month + 14.days
+    month = Date.current.beginning_of_month
+
+    salary = create_bill(name: "Salary", amount: -2000, bill_type: "income", manual: true)
+    received = salary.recurring_occurrences.create!(family: @family, original_due_on: month + 2, due_on: month + 2, currency: "USD")
+    pay(received)
+    consulting = create_bill(name: "Consulting", amount: -600, bill_type: "income", manual: true)
+    expected = consulting.recurring_occurrences.create!(family: @family, original_due_on: month + 24, due_on: month + 24, currency: "USD")
+    detected = create_bill(name: "Refund", amount: -50, bill_type: "income", manual: false)
+    detected.recurring_occurrences.create!(family: @family, original_due_on: month + 20, due_on: month + 20, currency: "USD")
+    rent = create_bill(name: "Rent", amount: 900)
+    rent.recurring_occurrences.create!(family: @family, original_due_on: month + 19, due_on: month + 19, currency: "USD")
+
+    # Only the cycles above: creation generated each series' own on today's date.
+    RecurringOccurrence.where(recurring_transaction: [ salary, consulting, detected, rent ])
+                       .where.not(id: [ received.id, expected.id ]).where.not(original_due_on: [ month + 20, month + 19 ])
+                       .delete_all
+
+    get bills_url
+
+    assert_response :success
+    assert_equal [ received.id, expected.id ], @controller.view_assigns["month_income"].map(&:id),
+      "declared income only, the payday already received first"
+    assert_equal Money.new(2600, "USD"), @controller.view_assigns["month_income_total"]
+    assert_equal Money.new(2000, "USD"), @controller.view_assigns["month_income_received"]
+    assert_equal Money.new(900, "USD"), @controller.view_assigns["month_outflow_total"]
+    assert_equal Money.new(1700, "USD"), @controller.view_assigns["month_balance"]
+    assert_select "h2", text: I18n.t("bills.month_income.title")
+    assert_select "p.text-success", text: I18n.t("bills.received_label")
+    assert_no_match "Refund", response.body
+  end
+
   test "index shows an overdue occurrence in the overdue section" do
     overdue_day = 10.days.ago.to_date
     create_bill(name: "Late bill", amount: 75,

@@ -236,6 +236,14 @@
           </div>
           <%= f.toggle :autopay %>
         </div>
+
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <p class="text-sm font-medium text-primary"><%= t(".amount_varies_label") %></p>
+            <p class="text-xs text-secondary"><%= t(".amount_varies_hint") %></p>
+          </div>
+          <%= f.toggle :amount_varies %>
+        </div>
       <% end %>
       <div class="space-y-2">
         <%= f.text_area :notes,

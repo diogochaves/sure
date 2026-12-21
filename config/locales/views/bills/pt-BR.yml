@@ -10,7 +10,7 @@ pt-BR:
       none_found: Nenhum novo padrão recorrente encontrado. Você pode adicionar contas a pagar manualmente.
       already_running: A detecção já está em andamento. Volte em instantes.
     feed:
-      calendar_name: Contas a pagar do Sure
+      calendar_name: Fixos do Sure
     ai_prompts:
       due_before_paycheck: O que vence antes do meu próximo salário?
       subscriptions_up: Quais assinaturas ficaram mais caras este ano?
@@ -70,12 +70,19 @@ pt-BR:
       cancelled_chip: Cancelada em %{date}
       price_changes: Mudanças de preço
       price_change_line: "%{from} → %{to}"
+    month_income:
+      title: Entradas
+      received: "%{amount} recebido"
     month_pulse:
       bill_count:
         one: "%{count} conta a pagar"
         other: "%{count} contas a pagar"
       left_to_pay: a pagar
       pulse_paid: pago
+      pulse_income: entradas
+      pulse_outflow: saídas
+      pulse_left_over: sobra no mês
+      pulse_short: falta no mês
       pulse_overdue: vencido
       pulse_next_seven: nos próximos 7 dias
       pulse_until: até %{date}
@@ -120,6 +127,7 @@ pt-BR:
         one: "%{count} dia de atraso"
         other: "%{count} dias de atraso"
     paid_label: Pago
+    received_label: Recebido
     paid_over_short: Pago a mais
     installment_progress: Parcela %{done_plus_one} de %{total}
     partial_progress: "%{paid} de %{expected} pagos"
@@ -142,7 +150,7 @@ pt-BR:
         one: Vence amanhã, %{date}
         other: Vence em %{count} dias, %{date}
     views:
-      aria_label: Visualizações de contas a pagar
+      aria_label: Visualizações de Fixos
       overview: Visão geral
       calendar: Calendário
       paycheck: Plano de renda
@@ -282,7 +290,7 @@ pt-BR:
       confidence: "%{percent}% de correspondência"
       accept: Aplicar
       reject: Não é esta conta a pagar
-      title: Contas a pagar
+      title: Fixos
       summary_label: Vencem este mês
       summary_count:
         one: "%{count} conta a vencer"

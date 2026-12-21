@@ -20,6 +20,9 @@ class Assistant::Function::CreateBill < Assistant::Function
           cadences) becomes the recurring due day. frequency "once" is a single
           occurrence on first_due_on and does not repeat.
         - Transfers between accounts cannot be created here.
+        - When the bank names the same payment differently from month to month, bind the
+          bill to a merchant (merchant_name) and widen amount_tolerance_pct and the
+          match_days window for bills whose amount or payment day varies.
 
         Confirm the details with the user before calling this.
       INSTRUCTIONS
@@ -53,7 +56,8 @@ class Assistant::Function::CreateBill < Assistant::Function
         payment_url: { type: "string", description: "Where this bill gets paid." },
         notes: { type: "string" },
         bank_reference: { type: "string", description: BANK_REFERENCE_DESCRIPTION },
-        reference_only: { type: "boolean", description: REFERENCE_ONLY_DESCRIPTION }
+        reference_only: { type: "boolean", description: REFERENCE_ONLY_DESCRIPTION },
+        **MATCHING_PROPERTIES
       }
     )
   end
@@ -95,6 +99,9 @@ class Assistant::Function::CreateBill < Assistant::Function
     ).build
 
     if series.errors.none?
+      _matching, matching_error = apply_matching(series, params)
+      return matching_error if matching_error
+
       series.category = category if category
       if !is_income && params["bill_type"].presence_in(%w[bill subscription installment])
         series.bill_type = params["bill_type"]
@@ -110,7 +117,7 @@ class Assistant::Function::CreateBill < Assistant::Function
 
     {
       created: true,
-      bill: serialize_series(series),
+      bill: serialize_series(series).merge(matching: serialize_matching(series)),
       upcoming_due_dates: series.schedule.occurrences_between(Date.current, Date.current + 400).first(3).map(&:iso8601)
     }
   end

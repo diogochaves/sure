@@ -9,6 +9,7 @@ en:
     show:
       due_on: "Due %{date}"
       paid_of: "%{paid} of %{expected} paid"
+      varies_expected: "Amount varies · about %{expected} expected"
       paid_headline: "%{amount} paid"
       remaining: "%{amount} remaining"
       settled: Paid in full
