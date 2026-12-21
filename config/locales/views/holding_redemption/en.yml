@@ -1,0 +1,21 @@
+---
+en:
+  holding_terms:
+    redemption:
+      cost_with_share: "%{amount} (%{percent} of the profit)"
+      exempt: Exempt
+      no_start_date: No purchase date
+      drops_to: Drops to %{rate} on %{date}
+      iof_until: IOF %{rate} until %{date}
+      reported_taxes: Income tax %{income_tax} · IOF %{iof}
+      counted_from_issue: The provider reports no purchase date, so the income-tax bracket counts from the issue date.
+      marked_to_market: Treasury bonds and prefixed or inflation-linked bonds sold before maturity go at the market price, which may be more or less than shown.
+  holdings:
+    liquidity:
+      redemption_cost: Cost to redeem today
+      income_tax: Income tax
+    liquidity_details:
+      redemption_cost: Cost to redeem today
+      profit: Profit so far
+      reported_taxes: Taxes withheld if redeemed
+      income_tax: Income tax today

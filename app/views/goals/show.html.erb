@@ -185,6 +185,10 @@
     <% end %>
   <% end %>
 
+  <% if preview_features_enabled? %>
+    <%= render Goals::LiquidityBreakdownComponent.new(goal: @goal) %>
+  <% end %>
+
   <% if @goal.notes.present? %>
     <%= render DS::Card.new do %>
       <h2 class="text-sm font-medium text-primary mb-2"><%= t(".notes") %></h2>

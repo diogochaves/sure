@@ -697,6 +697,11 @@ class Goal < ApplicationRecord
   # Market value of the goal's backing (balance basis), regardless of the
   # progress basis — the "what it's worth today" figure shown next to
   # contributions on an investment-backed goal.
+  # Backing available today vs only from a later date (Goal::Liquidity).
+  def liquidity
+    @liquidity ||= Goal::Liquidity.new(self)
+  end
+
   def market_value_money
     amount = linked_accounts.sum do |account|
       convert_money(Money.new(backing_share_for(account, account.balance.to_d), account.currency)).amount
@@ -1495,6 +1500,7 @@ class Goal < ApplicationRecord
         @progress_percent @monthly_target_amount
         @progress_amount_money @consumed_amount_money
         @pace @pace_money @pace_measurable @status @pooled_allocations @missing_exchange_rate_currencies
+        @liquidity
       ].each do |ivar|
         remove_instance_variable(ivar) if instance_variable_defined?(ivar)
       end
