@@ -1,0 +1,15 @@
+Language: <%= language %>
+
+Categories:
+<% categories.each do |name| %>- <%= name %>
+<% end %>
+Existing rules:
+<% if rules.empty? %>(none)
+<% end %><% rules.each do |rule| %>- <%= rule[:name] %>: <%= rule[:matches] %> -> <%= rule[:category] %>
+<% end %>
+Household instructions:
+<%= instructions.presence || "(none)" %>
+
+Transactions categorized by hand:
+<% corrections.each do |c| %>- "<%= c[:name] %>" (<%= c[:amount] %>) -> <%= c[:chosen] %><% if c[:suggested] %> (corrected from <%= c[:suggested] %>, set by <%= c[:suggested_by] %>)<% else %> (was uncategorized)<% end %>
+<% end %>

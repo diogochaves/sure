@@ -1,0 +1,65 @@
+<%= content_for :page_title, t(".title") %>
+<%= turbo_stream_from @learning %>
+
+<div class="space-y-4 pb-6 lg:pb-12">
+  <header class="flex items-center gap-3">
+    <h1 class="text-xl font-medium text-primary"><%= t(".title") %></h1>
+    <%= render DS::Pill.new(label: "Preview", size: :md) %>
+  </header>
+
+  <p class="text-sm text-secondary">
+    <%= t(".window", count: @learning.corrections_count) %>
+  </p>
+
+  <% if @learning.pending? %>
+    <%= render DS::Alert.new(message: t(".pending"), variant: :info) %>
+  <% elsif @learning.failed? %>
+    <%= render DS::Alert.new(message: t(".failed"), variant: :error) %>
+  <% elsif @learning.proposals.empty? %>
+    <%= render DS::Alert.new(message: t(".nothing"), variant: :success) %>
+  <% else %>
+    <div class="space-y-3">
+      <% @learning.proposals.each_with_index do |proposal, index| %>
+        <div class="bg-container rounded-xl shadow-border-xs p-4 space-y-2" id="proposal_<%= index %>">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <%= render DS::Pill.new(label: t(".kinds.#{proposal['kind']}"), tone: :neutral, marker: false,
+                                      icon: { "new_rule" => "git-branch", "instruction" => "house", "rule_warning" => "triangle-alert" }[proposal["kind"]]) %>
+              <p class="text-sm font-medium text-primary truncate">
+                <% case proposal["kind"] %>
+                <% when "new_rule" %>
+                  <%= t(".new_rule", match: proposal["match_text"], category: proposal["category_name"]) %>
+                <% when "instruction" %>
+                  <%= proposal["instruction"] %>
+                <% when "rule_warning" %>
+                  <%= proposal["rule_name"] %>
+                <% end %>
+              </p>
+            </div>
+
+            <% if proposal["state"] == "open" %>
+              <div class="flex items-center gap-2 shrink-0">
+                <% unless proposal["kind"] == "rule_warning" %>
+                  <%= render DS::Button.new(text: t(".apply"), variant: :primary, size: :sm,
+                                            href: apply_transactions_category_learning_path(@learning, index:), method: :post) %>
+                <% end %>
+                <%= render DS::Button.new(text: t(proposal["kind"] == "rule_warning" ? ".seen" : ".dismiss"), variant: :outline, size: :sm,
+                                          href: dismiss_transactions_category_learning_path(@learning, index:), method: :post) %>
+              </div>
+            <% else %>
+              <%= render DS::Pill.new(label: t(".states.#{proposal['state']}"), tone: proposal["state"] == "applied" ? :success : :neutral, marker: false) %>
+            <% end %>
+          </div>
+
+          <% if proposal["kind"] == "new_rule" %>
+            <p class="text-xs text-secondary"><%= t(".reach", count: @learning.rule_reach(proposal), name: proposal["rule_name"]) %></p>
+          <% end %>
+          <p class="text-xs text-secondary"><%= proposal["reason"] %></p>
+          <% if proposal["kind"] == "rule_warning" %>
+            <%= link_to t(".edit_rules"), rules_path, class: "text-xs text-primary underline" %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

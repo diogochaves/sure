@@ -1,0 +1,19 @@
+<%# locals: (entry:) %>
+<%# The user's review mark (Entry::Reviewable), shown to preview users. An
+    unreviewed row shows an open circle; a reviewed one a check that only
+    appears on hover, so the list stays quiet once it is all reviewed. %>
+<span id="<%= dom_id(entry, :review) %>" class="flex shrink-0 items-center">
+  <% split_parent = @split_parent_entry_ids ? @split_parent_entry_ids.include?(entry.id) : entry.split_parent? %>
+  <% if review_marks_enabled? && entry.transaction? && !split_parent && can_annotate_account?(entry.account) %>
+    <% reviewed = entry.reviewed? %>
+    <%= button_to review_transaction_path(entry.transaction, reviewed: !reviewed),
+          method: :patch,
+          form: { data: { turbo_frame: "_top" } },
+          class: class_names("flex items-center justify-center cursor-pointer",
+                             reviewed ? "text-subdued invisible group-hover:visible hover:text-primary" : "text-warning hover:text-primary"),
+          title: t(reviewed ? "transactions.review.unmark" : "transactions.review.mark"),
+          aria: { label: t(reviewed ? "transactions.review.unmark" : "transactions.review.mark") } do %>
+      <%= icon(reviewed ? "circle-check" : "circle", size: "sm", color: "current") %>
+    <% end %>
+  <% end %>
+</span>

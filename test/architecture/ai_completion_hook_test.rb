@@ -157,6 +157,12 @@ class AiCompletionHookTest < ActiveJob::TestCase
         merchant = ProviderMerchant.create!(source: "lunchflow", name: "Hook Shop", provider_merchant_id: "lf_hook_shop")
         create_transaction(account:, name: "Hook Shop purchase", merchant:)
         ProviderMerchant::Enhancer.enhance_later(@family)
+      },
+      learn_categories: lambda {
+        transaction = create_transaction(account:, name: "HAND PICKED").transaction
+        transaction.update!(category: @family.categories.find_by!(name: "Hook category"))
+        transaction.lock_attr!(:category_id)
+        CategoryLearning.start!(family: @family, user:)
       }
     }
     assert_equal Ai::Requesters::CLASSES.keys.sort, starts.keys.sort, "every requester is driven here"
@@ -195,6 +201,8 @@ class AiCompletionHookTest < ActiveJob::TestCase
         { merchants: request_ids(request, :merchants, :transaction_id).map { { transaction_id: _1, business_name: nil, business_url: nil } } }
       when :enhance_merchants
         { merchants: request_ids(request, :merchants, :merchant_id).map { { merchant_id: _1, business_url: nil } } }
+      when :learn_categories
+        { proposals: [] }
       end
     end
 

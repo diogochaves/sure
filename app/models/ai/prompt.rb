@@ -36,8 +36,13 @@ class Ai::Prompt
     raise ArgumentError, "no prompt folder app/prompts/#{@name}" unless self.class.exists?(@name)
   end
 
+  # Features that also get the family's own notes (Family#ai_family_instructions).
+  FAMILY_NOTES = %i[categorize].freeze
+
   def render(**locals)
-    Rendered.new(instructions: override_text || part("instructions", **locals), input: part("input", **locals))
+    instructions = override_text || part("instructions", **locals)
+    instructions += @family.ai_family_instructions_section if FAMILY_NOTES.include?(@feature) && @family
+    Rendered.new(instructions:, input: part("input", **locals))
   end
 
   private

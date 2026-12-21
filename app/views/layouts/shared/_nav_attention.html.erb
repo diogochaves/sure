@@ -1,0 +1,8 @@
+<%# locals: (key:, signal:) %>
+<%# The wrapper renders even with nothing waiting, so a turbo stream can light
+    or clear the dot on every copy of the entry (sidebar and bottom bar). %>
+<%= tag.span class: "absolute -top-0.5 -right-0.5", data: { nav_attention: key } do %>
+  <% if signal %>
+    <%= render DS::Pill.new(tone: signal.tone, dot_only: true, title: nav_attention_title(signal)) %>
+  <% end %>
+<% end %>

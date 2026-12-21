@@ -108,6 +108,7 @@ module Assistant::Configurable
 
       def default_instructions(preferred_currency, preferred_date_format, user: nil)
         static = user&.family&.ai_prompt(:chat_system) || Assistant::Configurable::STATIC_INSTRUCTIONS
+        static += user.family.ai_family_instructions_section if user&.family
 
         "#{static}\n#{session_context(preferred_currency, preferred_date_format, user: user)}"
       end

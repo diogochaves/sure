@@ -36,6 +36,8 @@ class Settings::AiPromptsController < ApplicationController
     end
 
     def prompt_params
-      params.require(:family).permit(*Family::AiPromptable::FIELDS)
+      permitted = Family::AiPromptable::FIELDS
+      permitted += [ :ai_family_instructions ] if preview_features_enabled?
+      params.require(:family).permit(*permitted)
     end
 end

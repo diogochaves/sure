@@ -34,6 +34,21 @@
                        method: :patch,
                        class: "space-y-4",
                        data: { "ai-prompt-form-target": "form", action: "submit->ai-prompt-form#save" } do |form| %>
+    <% if preview_features_enabled? %>
+      <%= render layout: "settings/ai_prompts/prompt_section",
+                 locals: { icon_name: "house",
+                           title: t(".family_instructions.title"),
+                           subtitle: t(".family_instructions.subtitle"),
+                           open: @family.ai_family_instructions.blank? || @family.errors[:ai_family_instructions].present? } do %>
+        <p class="text-sm text-secondary"><%= t(".family_instructions.help") %></p>
+        <%= form.text_area :ai_family_instructions,
+                           rows: 12,
+                           maxlength: Family::AiPromptable::FAMILY_INSTRUCTIONS_MAX_LENGTH,
+                           placeholder: t(".family_instructions.placeholder"),
+                           label: t(".family_instructions.label") %>
+      <% end %>
+    <% end %>
+
     <%= render layout: "settings/ai_prompts/prompt_section",
                locals: { icon_name: "message-circle",
                          title: t(".main_system_prompt.title"),

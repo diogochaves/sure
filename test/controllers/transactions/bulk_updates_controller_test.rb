@@ -328,7 +328,10 @@ class Transactions::BulkUpdatesControllerTest < ActionDispatch::IntegrationTest
       }
     end
 
+    # Marking the rows reviewed looks up transfer legs once for the whole
+    # selection (Entry.mark_reviewed!); that batched read is not per entry.
     transfer_queries = queries.grep(/FROM "?transfers"?/)
+                              .grep_v(/SELECT "transfers"\."inflow_transaction_id", "transfers"\."outflow_transaction_id"/)
     assert_equal 1, transfer_queries.size,
       "expected one transfer-leg lookup, got: #{transfer_queries.inspect}"
   end

@@ -1,0 +1,12 @@
+<%# locals: (entry:, origin:) %>
+<%# While a row waits for review, says who set its category (rule, AI, Bayes,
+    agent...), so the user checks those first. Gone once reviewed. %>
+<span id="<%= dom_id(entry, :category_origin) %>" class="flex shrink-0 items-center">
+  <% if origin && review_marks_enabled? && !entry.reviewed? %>
+    <%= render DS::Tooltip.new(
+      text: category_origin_text(origin),
+      as: :span,
+      trigger_content: tag.span(icon(origin.icon, size: "sm", color: "current"), class: "text-secondary", aria: { label: category_origin_text(origin) })
+    ) %>
+  <% end %>
+</span>

@@ -40,6 +40,9 @@ class AiGenerationLinearTest < ActiveSupport::TestCase
 
       until enqueued_jobs.empty?
         job = enqueued_jobs.shift
+        # The page refresh the run asks for at its end is not one of its steps.
+        next unless job["job_class"] == Ai::GenerationJob.name
+
         max_payload = [ max_payload, job["arguments"].to_json.bytesize ].max
         records = 0
         counter = ->(*, payload) { records += payload[:record_count] }

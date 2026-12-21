@@ -1,0 +1,19 @@
+<%# locals: (form:) %>
+
+<div class="p-2 space-y-3">
+  <% Transaction::Search::REVIEW_STATUSES.each do |status| %>
+    <div class="flex items-center gap-3" data-filter-name="<%= status %>">
+      <%= form.check_box :review_status,
+                         {
+                           multiple: true,
+                           checked: @q[:review_status]&.include?(status),
+                           class: "checkbox checkbox--light"
+                         },
+                         status,
+                         nil %>
+      <%= form.label :review_status, t("transactions.review.statuses.#{status}"), value: status, class: "text-sm text-primary" %>
+    </div>
+  <% end %>
+
+  <p class="text-xs text-secondary"><%= t("transactions.search.filters.review_status_hint") %></p>
+</div>

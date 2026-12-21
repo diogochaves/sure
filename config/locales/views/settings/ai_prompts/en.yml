@@ -20,6 +20,12 @@ en:
           dont_show_again: "Don't show this warning again"
           cancel: "Cancel"
           confirm: "Confirm"
+        family_instructions:
+          title: Household instructions
+          subtitle: What the AI should know about your household, added to every categorization and chat
+          label: Household instructions
+          help: Plain notes in your own words (who is who, which payments mean what). They are added after the prompts below, which keep working as they are, and the Prumo review in the terminal reads them too.
+          placeholder: "Example: Payments to ACME are my salary. A Pix to John Smith of 250 is the swimming class."
         main_system_prompt:
           title: Main System Prompt
           subtitle: Core instructions that define how the AI assistant behaves in all chat conversations

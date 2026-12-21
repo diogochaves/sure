@@ -30,9 +30,18 @@ class Transactions::BulkUpdatesController < ApplicationController
 
     # Skip split parents from bulk update - update children instead
     scoped_params = family_scoped_bulk_update_params
+    reviewed = scoped_params.delete(:reviewed)
     selected = Current.annotatable_entries
                       .excluding_split_parents
                       .where(id: bulk_update_params[:entry_ids])
+
+    # "Mark as reviewed" sends only that flag; any other bulk edit also counts
+    # as the user going through the rows.
+    if reviewed.present? && scoped_params.except(:entry_ids).empty?
+      count = Entry.mark_reviewed!(selected.pluck(:id)).size
+      redirect_back_or_to transactions_path, notice: t("transactions.review.bulk_marked", count: count)
+      return
+    end
 
     # Owners and full_control shares may change every field; read_write shares
     # may only annotate (notes, category, merchant, tags), as on a single entry.
@@ -54,6 +63,7 @@ class Transactions::BulkUpdatesController < ApplicationController
     end
 
     Rule.apply_immediately_later(Current.family, changed_ids)
+    Entry.mark_reviewed!(full_ids + annotate_ids)
 
     redirect_back_or_to transactions_path, notice: "#{updated} transactions updated"
   rescue ActiveRecord::RecordInvalid => e
@@ -83,7 +93,7 @@ class Transactions::BulkUpdatesController < ApplicationController
 
     def bulk_update_params
       params.require(:bulk_update)
-            .permit(:date, :notes, :name, :category_id, :merchant_id, :reconciled_status, entry_ids: [], tag_ids: [])
+            .permit(:date, :notes, :name, :category_id, :merchant_id, :reconciled_status, :reviewed, entry_ids: [], tag_ids: [])
     end
 
     # Resolve category, merchant and tag IDs through the current family so IDs

@@ -115,4 +115,17 @@ class Settings::AiPromptsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Multiple prompts are too long (maximum is 20,000 characters)", flash[:alert]
     assert_nil admin.family.reload.ai_prompt(:chat_system)
   end
+
+  test "saves the household instructions for preview users only" do
+    @user = users(:family_admin)
+    sign_in @user
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+
+    patch settings_ai_prompts_url, params: { family: { ai_family_instructions: "A Enfoque é a empresa." } }
+    assert_equal "A Enfoque é a empresa.", @user.family.reload.ai_family_instructions
+
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    patch settings_ai_prompts_url, params: { family: { ai_family_instructions: "outra" } }
+    assert_equal "A Enfoque é a empresa.", @user.family.reload.ai_family_instructions
+  end
 end

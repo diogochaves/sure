@@ -635,6 +635,13 @@ Rails.application.routes.draw do
     resource :bulk_deletion, only: :create
     resource :merchant_filter, only: :show
     resource :bulk_update, only: %i[new create]
+    resource :review_categorization, only: :create
+    resources :category_learnings, only: %i[show create] do
+      member do
+        post :apply
+        post :dismiss
+      end
+    end
     resource :categorize, only: %i[show create] do
       patch :assign_entry, on: :collection
       get :preview_rule, on: :collection
@@ -663,6 +670,7 @@ Rails.application.routes.draw do
       post :dismiss_duplicate
       post :unlock
       patch :reconcile
+      patch :review
       patch :tags, action: :update_tags
     end
   end

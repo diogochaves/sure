@@ -34,3 +34,5 @@ pt-BR:
       transaction_notes: Observações das transações
       transaction_types: Se cada transação é uma receita ou uma despesa
       uploaded_document: O documento que você envia
+      household_instructions: As suas instruções da família
+      rule_definitions: As suas regras (nome, o que pegam e a categoria que põem)

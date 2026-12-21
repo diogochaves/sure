@@ -116,33 +116,54 @@ module ApplicationHelper
     current_page?(path) || (request.path.start_with?(path) && path != "/")
   end
 
-  # Wraps a nav-item hash so a single call performs both halves of a
-  # preview-gated entry: returns `nil` for users without the flag (so the
-  # entry never reaches the rendered nav), and stamps `preview: true` on
-  # the hash for users with the flag (so the partial paints the violet
-  # dot on the icon). Use inside an `Array#compact` nav-items list.
+  # Returns `nil` for users without the preview flag, so the entry never
+  # reaches the rendered nav. Use inside an `Array#compact` nav-items list.
+  # The page itself carries the Preview pill; the nav's dot is kept for
+  # what is waiting there (see NavAttention).
   def preview_gated_nav_item(item)
-    return nil unless preview_features_enabled?
-    item.merge(preview: true)
+    item if preview_features_enabled?
+  end
+
+  # One per request: the layout draws each entry twice (sidebar and bottom
+  # bar) and the counts behind it are queries.
+  def nav_attention
+    @nav_attention ||= NavAttention.new(family: Current.family, user: Current.user)
+  end
+
+  def nav_attention_title(signal)
+    signal.counts.map { |reason, count| t("layouts.shared.nav_attention.#{reason}", count: count) }.join(" · ")
+  end
+
+  def transactions_nav_item
+    {
+      name: t("layouts.application.nav.transactions"),
+      path: transactions_path,
+      icon: "credit-card",
+      icon_custom: false,
+      active: page_active?(transactions_path),
+      attention_key: :transactions,
+      attention: nav_attention.transactions
+    }
   end
 
   # Bills is only meaningful while recurring detection is on, since a family that has
   # turned it off has nothing to list. Returns nil so the entry drops out of the
   # `Array#compact` nav list entirely rather than leading to an empty page. The
-  # subsystem also ships as a preview feature, so the entry is preview-gated on
-  # top: hidden without the flag, violet-dotted with it.
+  # subsystem also ships as a preview feature, so the entry is hidden without the
+  # flag too, checked first so its counts aren't worked out for nothing.
   def bills_nav_item
     return nil if Current.family.nil? || Current.family.recurring_transactions_disabled?
+    return nil unless preview_features_enabled?
 
-    preview_gated_nav_item(
-      {
-        name: t("layouts.application.nav.bills"),
-        path: bills_path,
-        icon: "receipt",
-        icon_custom: false,
-        active: page_active?(bills_path)
-      }
-    )
+    {
+      name: t("layouts.application.nav.bills"),
+      path: bills_path,
+      icon: "receipt",
+      icon_custom: false,
+      active: page_active?(bills_path),
+      attention_key: :bills,
+      attention: nav_attention.bills
+    }
   end
 
   # Budgets and Goals share one nav slot. Preview users get the "Plan" hub
@@ -159,7 +180,8 @@ module ApplicationHelper
         icon: "compass",
         icon_custom: false,
         active: page_active?(plan_path) || page_active?(budgets_path) || page_active?(goals_path),
-        preview: true
+        attention_key: :plan,
+        attention: nav_attention.plan
       }
     else
       {
@@ -167,7 +189,9 @@ module ApplicationHelper
         path: budgets_path,
         icon: "map",
         icon_custom: false,
-        active: page_active?(budgets_path)
+        active: page_active?(budgets_path),
+        attention_key: :plan,
+        attention: nav_attention.budgets
       }
     end
   end

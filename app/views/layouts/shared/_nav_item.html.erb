@@ -1,4 +1,4 @@
-<%# locals: (name:, path:, icon:, icon_custom:, active:, mobile_only: false, desktop_only: false, preview: false) %>
+<%# locals: (name:, path:, icon:, icon_custom:, active:, mobile_only: false, desktop_only: false, attention_key: nil, attention: nil) %>
 
 <%= link_to path, class: "space-y-1 group block relative pb-1 focus-ring rounded-lg", aria: { current: ("page" if active) } do %>
   <div class="grow flex flex-col lg:flex-row gap-1 items-center">
@@ -9,10 +9,8 @@
       active ? "bg-container shadow-xs text-primary" : "group-hover:bg-surface-hover text-secondary"
     ) do %>
       <%= icon(icon, color: active ? "current" : "default", custom: icon_custom) %>
-      <% if preview %>
-        <span class="absolute -top-0.5 -right-0.5">
-          <%= render DS::Pill.new(tone: :violet, dot_only: true, title: t("shared.preview")) %>
-        </span>
+      <% if attention_key %>
+        <%= render "layouts/shared/nav_attention", key: attention_key, signal: attention %>
       <% end %>
     <% end %>
   </div>

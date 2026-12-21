@@ -18,6 +18,7 @@ class SplitsController < ApplicationController
       redirect_back_or_to transactions_path, alert: t("splits.create.not_splittable")
       return
     end
+    mark_split_reviewed!
     @entry.sync_account_later
 
     redirect_back_or_to transactions_path, notice: t("splits.create.success")
@@ -53,6 +54,7 @@ class SplitsController < ApplicationController
       return
     end
 
+    mark_split_reviewed!
     @entry.sync_account_later
 
     redirect_to transactions_path, notice: t("splits.update.success")
@@ -103,6 +105,11 @@ class SplitsController < ApplicationController
       @categories = grouped_categories
       @merchants = Current.family.available_merchants_for(Current.user).with_attached_logo.alphabetically
       @tags = Current.family.tags.alphabetically
+    end
+
+    # Splitting is the user going through the charge, so it counts as review.
+    def mark_split_reviewed!
+      Entry.mark_reviewed!([ @entry.id, *@entry.child_entries.pluck(:id) ])
     end
 
     # Builds Entry#split! input from submitted params. Category, merchant and tag ids are

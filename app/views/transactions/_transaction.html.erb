@@ -94,6 +94,7 @@
                   </div>
 
                   <div class="flex items-center gap-1 flex-shrink-0">
+                    <%= render "transactions/review_button", entry: entry %>
                     <%= render "transactions/badges", entry: entry, transaction: transaction, in_split_group: in_split_group, drawer_params: drawer_params, compact: true, show_pending: false %>
                   </div>
 
@@ -115,6 +116,7 @@
           <%= render "investment_activity/quick_edit_badge", entry: entry, entryable: transaction, view_ctx: view_ctx, is_filtered: is_filtered %>
         <% else %>
           <%= render "transactions/transaction_category", transaction: transaction, variant: "desktop", in_split_group: in_split_group %>
+          <%= render "transactions/category_origin", entry: entry, origin: @category_origins&.[](transaction.id) %>
         <% end %>
       </div>
 

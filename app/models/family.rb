@@ -49,6 +49,7 @@ class Family < ApplicationRecord
   has_many :account_statements, dependent: :destroy
 
   has_many :entries, through: :accounts
+  has_many :category_learnings, dependent: :destroy
   has_many :transactions, through: :accounts
   has_many :rules, dependent: :destroy
   has_many :rule_groups, dependent: :destroy

@@ -42,6 +42,37 @@ class Family::AutoCategorizerTest < ActiveSupport::TestCase
     assert_equal 1, @account.transactions.reload.enrichable(:category_id).count
   end
 
+  test "a run started by hand tells open pages to reload when it ends, a rule run doesn't" do
+    txn = create_transaction(account: @account, name: "McDonalds").transaction
+    stub_ai(:categorize, returns: { categorizations: [ { transaction_id: txn.id, category_name: nil } ] })
+
+    @family.expects(:broadcast_refresh_later).once
+    Family.stubs(:find).returns(@family)
+    categorize([ txn.id ])
+
+    @family.unstub(:broadcast_refresh_later)
+    @family.expects(:broadcast_refresh_later).never
+    rule_run = RuleRun.create!(rule: @family.rules.create!(resource_type: "transaction",
+      actions: [ Rule::Action.new(action_type: "exclude_transaction") ]), execution_type: "manual", status: "pending",
+      transactions_queued: 1, transactions_processed: 0, transactions_modified: 0, pending_jobs_count: 1, executed_at: Time.current)
+    Ai::GenerationJob.perform_now(:categorize, ai_run_args(:categorize, ids: [ txn.id ], family: @family, rule_run_id: rule_run.id))
+  end
+
+  test "remembers the transactions it left blank" do
+    blank = create_transaction(account: @account, name: "PIX FULANO").transaction
+    known = create_transaction(account: @account, name: "McDonalds").transaction
+    category = @family.categories.create!(name: "Fast food")
+    stub_ai(:categorize, returns: { categorizations: [
+      { transaction_id: blank.id, category_name: nil },
+      { transaction_id: known.id, category_name: category.name }
+    ] })
+
+    categorize([ blank.id, known.id ])
+
+    assert_not_nil blank.reload.ai_category_declined_at
+    assert_nil known.reload.ai_category_declined_at
+  end
+
   test "leaves plain transfer legs uncategorized" do
     transfer_leg = create_transaction(account: @account, name: "To brokerage").transaction
     transfer_leg.update!(kind: "funds_movement")

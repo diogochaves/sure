@@ -25,5 +25,13 @@
         <p class="text-xs text-secondary"><%= t(".changed_afterwards") %></p>
       <% end %>
     </div>
+  <% elsif review_marks_enabled? && (origin = Transaction::CategoryOrigin.for(transaction)) %>
+    <div class="px-3 pt-3 space-y-1" data-testid="category-origin">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-sm text-secondary"><%= t("transactions.category_origin.title") %></span>
+        <%= render DS::Pill.new(label: t("transactions.category_origin.labels.#{origin.source}"), tone: :neutral, marker: false, icon: origin.icon) %>
+      </div>
+      <p class="text-xs text-secondary"><%= category_origin_text(origin) %> · <%= t("transactions.category_origin.time_ago", time_ago: time_ago_in_words(origin.recorded_at)) %></p>
+    </div>
   <% end %>
 </div>

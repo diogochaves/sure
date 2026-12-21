@@ -52,6 +52,9 @@
       <% end %>
 
       <div class="space-y-6">
+        <% if @scheduled_entries.present? %>
+          <%= render "transactions/scheduled", entries: @scheduled_entries %>
+        <% end %>
         <%= entries_by_date(@transactions.map(&:entry), totals: true) do |entries| %>
           <% if Current.user.show_split_grouped? %>
             <% group_split_entries(entries, @split_parents).each do |item| %>

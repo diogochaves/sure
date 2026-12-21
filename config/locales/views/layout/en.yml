@@ -26,6 +26,25 @@ en:
       sign_in: Sign in
       sign_up: Create account
     shared:
+      nav_attention:
+        unreviewed:
+          one: 1 transaction to review
+          other: "%{count} transactions to review"
+        overdue_bills:
+          one: 1 overdue bill
+          other: "%{count} overdue bills"
+        due_bills:
+          one: 1 bill coming due
+          other: "%{count} bills coming due"
+        suggested_bills:
+          one: 1 detected bill to confirm
+          other: "%{count} detected bills to confirm"
+        over_budget:
+          one: 1 category over budget
+          other: "%{count} categories over budget"
+        behind_goals:
+          one: 1 goal behind pace
+          other: "%{count} goals behind pace"
       footer:
         privacy_policy: Privacy Policy
         terms_of_service: Terms of Service

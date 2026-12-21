@@ -1,0 +1,9 @@
+<%# locals: (entries:) %>
+<%# Future-dated rows (card installments to come), soonest first and folded,
+    so the list opens on what has happened. They rejoin the list on their date. %>
+<%= render DS::Disclosure.new(title: t("transactions.scheduled_block.title", count: entries.size), align: "left", body_class: "mt-3 space-y-4") do %>
+  <% entries.group_by(&:date).sort.each do |date, date_entries| %>
+    <%= render "entries/entry_group", date: date, entries: date_entries, totals: false,
+               content: safe_join(date_entries.map { |entry| render(entry) }) %>
+  <% end %>
+<% end %>
