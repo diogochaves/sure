@@ -34,6 +34,10 @@
   </div>
 </div>
 
+<% if preview_features_enabled? %>
+  <%= render "vehicles/fipe_panel", account: account %>
+<% end %>
+
 <div class="flex justify-center py-8">
   <%= render DS::Link.new(
     text: t(".edit_account_details"),

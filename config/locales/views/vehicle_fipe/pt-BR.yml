@@ -1,0 +1,40 @@
+---
+pt-BR:
+  providers:
+    brasil_api_fipe:
+      errors:
+        invalid_code: Código FIPE inválido. O formato é 000000-0.
+        year_not_listed: A FIPE não tem mais preço para esse ano e combustível.
+        unavailable: A tabela FIPE não respondeu agora. Tente de novo mais tarde.
+  vehicles:
+    fipe:
+      entry_name: Valor pela tabela FIPE
+      linked: Carro ligado à tabela FIPE e valor atualizado.
+      refreshed: Valor atualizado pela tabela FIPE.
+      wrong_currency: A tabela FIPE é em reais; esta conta está em outra moeda.
+      not_allowed: Você não pode editar esta conta.
+      new:
+        title: Ligar à tabela FIPE
+        code_help: Cole o código FIPE do carro (aparece na consulta em veiculos.fipe.org.br, no formato 000000-0). Só o código sai daqui.
+        code_label: Código FIPE
+        look_up: Buscar
+        cancel: Cancelar
+        pick_help: "%{model}, tabela de %{month}. Escolha o ano-modelo e o combustível do seu carro:"
+        zero_km: Zero km
+        explanation: O valor escolhido vira o saldo do carro hoje e é atualizado todo mês pela tabela.
+        back: Outro código
+        link: Ligar
+      destroy:
+        success: Carro desligado da tabela FIPE. Os valores já gravados ficam.
+      panel:
+        title: Tabela FIPE
+        link: Ligar à FIPE
+        unlinked: Ligue o carro à tabela FIPE para o valor acompanhar a tabela todo mês.
+        linked: "%{description} · %{year} · código %{code}"
+        synced: Tabela de %{month}, atualizado em %{date}
+        monthly: atualiza sozinho todo dia 6
+        manual_newer: O valor mais recente foi digitado à mão depois da última atualização pela FIPE; a atualização mensal não vai sobrescrevê-lo. "Atualizar pela FIPE" sobrescreve.
+        refresh: Atualizar pela FIPE
+        unlink: Desligar
+        unlink_title: Desligar da tabela FIPE?
+        unlink_body: O valor para de acompanhar a tabela. Os valores já gravados ficam no histórico.
