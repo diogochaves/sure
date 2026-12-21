@@ -925,6 +925,29 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     assert manual.reload.manual?
   end
 
+  test "detection never suggests a copy of a manual bill declared for any account" do
+    account = @family.accounts.first
+    manual = @family.recurring_transactions.create!(
+      account: nil,
+      name: "Declared Rent",
+      amount: 2150,
+      currency: "USD",
+      expected_day_of_month: 5,
+      last_occurrence_date: 2.months.ago.to_date,
+      next_expected_date: 1.month.from_now.to_date,
+      occurrence_count: 1,
+      status: "active",
+      manual: true
+    )
+    create_name_pattern_entries(account: account, name: "Declared Rent", amount: 2150, day: 5)
+
+    assert_no_difference -> { @family.recurring_transactions.count } do
+      @identifier.identify_recurring_patterns
+    end
+    assert_empty @identifier.candidate_patterns, "the add dialog must not offer it either"
+    assert_nil manual.reload.account_id
+  end
+
   # The category is classified once when detection creates a series. Entries
   # categorised after that must still reach a bill that has none, without
   # overriding one that is already set.

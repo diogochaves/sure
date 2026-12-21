@@ -329,12 +329,14 @@ class BillsController < ApplicationController
         scope = scope.where(bill_type: bill_type)
       end
 
-      scope = scope.includes(:recurring_occurrences) if status.presence_in(PAYMENT_FILTERS)
+      # Each row shows next_due_date, which reads the open occurrences, and
+      # the payment-state filters read them too.
+      scope = scope.includes(:recurring_occurrences)
 
       @all_series = case params.dig(:q, :sort)
       when "name" then scope.order(:name, :amount)
       when "amount" then scope.order(amount: :desc)
-      else scope.order(status: :asc, next_expected_date: :asc)
+      else scope.order(status: :asc).order_by_next_due
       end
 
       @all_series = filter_by_payment_state(@all_series, status) if status.presence_in(PAYMENT_FILTERS)

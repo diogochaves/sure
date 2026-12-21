@@ -53,7 +53,8 @@ class RecurringTransaction
         identity = [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, pattern[:name] ],
                      pattern[:currency], pattern[:account_id], nil ]
         candidates = existing_by_identity[identity] || []
-        nearest_within_tolerance(candidates, pattern[:expected_amount_avg]).nil?
+        nearest_within_tolerance(candidates, pattern[:expected_amount_avg]).nil? &&
+          nearest_within_tolerance(accountless_candidates(existing_by_identity, identity), pattern[:expected_amount_avg]).nil?
       end
     end
 
@@ -125,6 +126,11 @@ class RecurringTransaction
         identity = pattern_identity(pattern)
         candidates = existing_by_identity[identity] || []
         claimed = nearest_within_tolerance(candidates, pattern[:expected_amount_avg])
+
+        # A series declared without an account already covers this account's
+        # pattern. It is not refreshed from one account's payments: the bill
+        # may be paid from several.
+        next if claimed.nil? && nearest_within_tolerance(accountless_candidates(existing_by_identity, identity), pattern[:expected_amount_avg])
 
         if claimed
           # Manual rows are refreshed by the dedicated variance pass; ended
@@ -359,6 +365,16 @@ class RecurringTransaction
           records: to_refresh,
           associations: [ :recurrence_rules, :account, :destination_account ]
         ).call
+      end
+
+      # Series with the same merchant or name and currency but no account,
+      # which cover a pattern on any account. Empty when the identity itself
+      # has no account.
+      def accountless_candidates(existing_by_identity, identity)
+        identifier, currency, account_id, = identity
+        return [] if account_id.nil?
+
+        existing_by_identity[[ identifier, currency, nil, nil ]] || []
       end
 
       # Same shape as identity_key, built from a detected pattern.
