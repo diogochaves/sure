@@ -17,6 +17,7 @@ en:
       title: Goals
       subtitle: Save toward what matters.
       new_goal: New goal
+      extra_distribution: Extra income rule
       empty_filtered: No goals match.
       pending_pledges_callout: You have pending pledges. Sure will confirm them on the next sync.
       kpi:
@@ -342,6 +343,8 @@ en:
       create: Create goal
       save: Save changes
       suggested_with_date: "Save {monthly}/mo across {accounts} to hit it on time."
+      suggested_accounts_one: "1 account"
+      suggested_accounts_other: "{count} accounts"
       suggested_no_date: Set a target date to project a finish line.
       errors:
         name_required: Give your goal a name.

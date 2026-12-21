@@ -1,0 +1,25 @@
+---
+en:
+  installments:
+    index:
+      title: Upcoming installments
+      subtitle: Future card installments, purchase by purchase, and when paying early pays off.
+      empty: No future card installments.
+      total_label: Due after this month
+      purchases_count:
+        one: across %{count} purchase
+        other: across %{count} purchases
+      by_month: By month
+      yield_label: Yield on idle cash
+      yield_help: Gross per month, where the money would sit if you did not pay early (a daily-liquidity deposit, for example).
+      recalculate: Recalculate
+      breakeven_explanation: Paying early pays off when the discount beats the figure beside each purchase (%{yield}% a month × months brought forward, on average). Tax on the yield puts the real bar a little lower.
+      purchase_detail: "%{remaining} of %{total} left × %{amount} · until %{last}"
+      breakeven: pays off above %{percent}% · %{months} months
+  plans:
+    installments_card:
+      title: Upcoming installments
+      purchases_count:
+        one: "%{count} purchase"
+        other: "%{count} purchases"
+      view_all: View installments

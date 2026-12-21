@@ -1,0 +1,5 @@
+<%# The amount changed on the server, not in the field, so the row itself is
+    re-rendered too; the rest is what a typed amount refreshes. %>
+<%= turbo_stream.replace dom_id(@budget_category, :form), partial: "budget_categories/budget_category_form", locals: { budget_category: @budget_category } %>
+
+<%= render template: "budget_categories/update", formats: [ :turbo_stream ] %>

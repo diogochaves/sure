@@ -1,0 +1,25 @@
+---
+pt-BR:
+  installments:
+    index:
+      title: Parcelas a vencer
+      subtitle: As parcelas futuras do cartão, compra a compra, e quando vale adiantar.
+      empty: Nenhuma parcela futura nos cartões.
+      total_label: A vencer depois deste mês
+      purchases_count:
+        one: em %{count} compra
+        other: em %{count} compras
+      by_month: Por mês
+      yield_label: Rendimento do dinheiro parado
+      yield_help: Bruto ao mês, onde o dinheiro ficaria se você não adiantasse (um CDB de liquidez diária, por exemplo).
+      recalculate: Recalcular
+      breakeven_explanation: Adiantar compensa quando o desconto passa do valor ao lado de cada compra (%{yield}% ao mês × meses adiantados, em média). Com o IR sobre o rendimento, a linha real fica um pouco abaixo.
+      purchase_detail: "%{remaining} de %{total} restantes × %{amount} · até %{last}"
+      breakeven: compensa acima de %{percent}% · %{months} meses
+  plans:
+    installments_card:
+      title: Parcelas a vencer
+      purchases_count:
+        one: "%{count} compra"
+        other: "%{count} compras"
+      view_all: Ver parcelas

@@ -6,6 +6,8 @@ en:
     form:
       none: None
       subtype_prompt: Select account type
+      yield_bearing_hint: Turn on if the balance earns interest, like a high-yield checking account. Goal money here then no longer counts as waiting to be invested.
+      yield_bearing_label: Balance earns interest
     new:
       title: Enter account balance
     subtypes:

@@ -1,0 +1,81 @@
+<%# locals: (budget_category:) %>
+
+<% budget = budget_category.budget %>
+<% progress = budget_category.target_progress %>
+<% editable = budget.editable_by?(Current.user) %>
+
+<div class="pb-4 px-3 py-2 space-y-3">
+  <% if progress %>
+    <dl class="space-y-3">
+      <div class="flex items-center justify-between text-sm">
+        <dt class="text-secondary"><%= t(".target") %></dt>
+        <dd class="text-primary font-medium privacy-sensitive"><%= format_money(progress.amount) %></dd>
+      </div>
+
+      <div class="flex items-center justify-between text-sm">
+        <dt class="text-secondary"><%= t(".due") %></dt>
+        <dd class="text-primary font-medium">
+          <%= l(progress.due_date, format: :short_month_year) %>
+          <% if progress.target.repeats? %>
+            <span class="text-secondary font-normal">· <%= category_target_repeat_label(progress.target.repeat_every_months) %></span>
+          <% end %>
+        </dd>
+      </div>
+
+      <div class="flex items-center justify-between text-sm">
+        <dt class="text-secondary"><%= t(".available") %></dt>
+        <dd class="text-primary font-medium privacy-sensitive"><%= format_money(progress.available) %></dd>
+      </div>
+
+      <div class="flex items-center justify-between text-sm">
+        <dt class="text-secondary"><%= t(".needed") %></dt>
+        <dd class="text-primary font-medium privacy-sensitive"><%= format_money(progress.needed) %></dd>
+      </div>
+
+      <div class="flex items-center justify-between text-sm">
+        <dt class="text-secondary"><%= t(".status") %></dt>
+        <dd class="flex items-center gap-2">
+          <% if progress.shortfall.positive? %>
+            <span class="text-secondary privacy-sensitive"><%= t(".shortfall", amount: format_money(progress.shortfall)) %></span>
+          <% end %>
+          <%= category_target_status_pill(progress) %>
+        </dd>
+      </div>
+    </dl>
+
+    <% unless progress.accumulates? %>
+      <p class="text-xs text-subdued"><%= t("budget_categories.target_row.rollover_hint") %></p>
+    <% end %>
+
+    <% if editable %>
+      <div class="flex justify-end gap-2">
+        <%= render DS::Link.new(text: t(".edit"),
+                                variant: :secondary,
+                                href: edit_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                                frame: :modal) %>
+        <% if progress.shortfall.positive? %>
+          <%# HTML, not a stream: the page behind the drawer is the budget, whose
+              figures all move with this month's allocation. %>
+          <%= render DS::Button.new(text: t("budget_categories.target_row.fund", amount: format_money(progress.needed)),
+                                    href: fund_budget_budget_category_target_path(budget, budget_category, format: :html, **budget_owner_query),
+                                    method: :post,
+                                    frame: "_top",
+                                    class: "privacy-sensitive") %>
+        <% end %>
+      </div>
+    <% end %>
+  <% elsif budget_category.category.target %>
+    <p class="text-sm text-secondary"><%= t("budget_categories.target_row.unconvertible") %></p>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t(".empty") %></p>
+
+    <% if editable %>
+      <%= render DS::Link.new(text: t("budget_categories.target_row.set_target"),
+                              variant: :outline,
+                              icon: "target",
+                              full_width: true,
+                              href: new_budget_budget_category_target_path(budget, budget_category, **budget_owner_query),
+                              frame: :modal) %>
+    <% end %>
+  <% end %>
+</div>

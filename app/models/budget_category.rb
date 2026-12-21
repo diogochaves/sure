@@ -75,6 +75,15 @@ class BudgetCategory < ApplicationRecord
     # runs). Two concurrent moves would then deadlock — one holding rows and
     # waiting for the advisory lock, the other holding the advisory lock and
     # waiting for those rows.
+    # How much of `source`'s allocation could cover `target`: its unspent
+    # part, within what a move may take. Zero when the move is not allowed.
+    def coverable_amount(source:, target:)
+      return 0.to_d if source.id == target.id || !source.persisted? || source[:category_id].nil?
+      return 0.to_d if source.inherits_parent_budget? || direct_lineage?(source, target)
+
+      [ movable_from(source), source.available_to_spend.to_d ].min.clamp(0, nil)
+    end
+
     def move_allocation!(from:, to:, amount:)
       amount = amount.to_d
       validate_move!(from: from, to: to, amount: amount)
@@ -234,6 +243,30 @@ class BudgetCategory < ApplicationRecord
     category.parent_id.present?
   end
 
+  # What this envelope is over by, or zero.
+  def overspent_amount
+    [ -available_to_spend.to_d, 0 ].max
+  end
+
+  # YNAB's "cover overspending": the other envelopes with unspent allocation
+  # to move here, most first, as [budget_category, amount] pairs.
+  def cover_sources
+    return [] unless overspent_amount.positive?
+
+    budget.budget_categories
+          .map { |source| [ source, self.class.coverable_amount(source: source, target: self) ] }
+          .select { |_, amount| amount.positive? }
+          .sort_by { |source, amount| [ -amount, source.category.name ] }
+  end
+
+  # The category's target as this month sees it, or nil when it has none.
+  # "Uncategorized" is synthesized and can never carry one.
+  def target_progress
+    return nil if self[:category_id].nil?
+
+    category.target&.progress_for(self)
+  end
+
   # Materialized by Budget::RolloverCalculator, never derived on read. Going
   # through the toggle here (and skipping subcategories that share their
   # parent's budget) keeps every consumer consistent even if a stale amount
@@ -250,8 +283,16 @@ class BudgetCategory < ApplicationRecord
   end
 
   # Returns true if this subcategory has no individual budget limit and should use parent's budget
+  # A subcategory with no allocation of its own shares its parent's. One
+  # with a dated target is the exception: it is a sinking fund, its own
+  # envelope even in a month that gives it nothing, so what it saved in
+  # earlier months still rolls in (YNAB keeps such a category's balance).
   def inherits_parent_budget?
-    subcategory? && (self[:budgeted_spending].nil? || self[:budgeted_spending] == 0)
+    subcategory? && (self[:budgeted_spending].nil? || self[:budgeted_spending] == 0) && !sinking_fund?
+  end
+
+  def sinking_fund?
+    self[:category_id].present? && category&.target.present?
   end
 
   # Returns the budgeted spending to display in UI

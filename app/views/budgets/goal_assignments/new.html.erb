@@ -1,0 +1,20 @@
+<%= render DS::Dialog.new(width: "md") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: t(".subtitle", amount: format_money(Money.new(@amount, @budget.currency)))) %>
+
+  <% dialog.with_body do %>
+    <% if @goals.none? || @accounts.none? || !@amount.positive? %>
+      <p class="text-sm text-secondary"><%= t(".nothing") %></p>
+    <% else %>
+      <%= styled_form_with url: budget_goal_assignment_path(@budget, **budget_owner_query), method: :post, class: "space-y-4", data: { turbo_frame: "_top" } do |f| %>
+        <%= f.select :goal_id, @goals.map { |g| [ g.name, g.id ] }, { label: t(".goal") }, { name: "goal_id" } %>
+        <%= f.select :account_id, @accounts.map { |a| [ a.name, a.id ] }, { label: t(".account"), help_text: t(".account_help") }, { name: "account_id" } %>
+        <%= f.number_field :amount, label: t(".amount"), name: "amount", value: @amount, min: 0, max: @amount, step: "0.01", required: true %>
+        <p class="text-xs text-secondary"><%= t(".explanation") %></p>
+        <div class="flex justify-end gap-2">
+          <%= render DS::Button.new(text: t(".cancel"), variant: :secondary, data: { action: "DS--dialog#close" }) %>
+          <%= render DS::Button.new(text: t(".submit"), type: :submit) %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

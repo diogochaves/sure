@@ -62,6 +62,23 @@
               <% end %>
             </div>
 
+            <% if preview_features_enabled? && @budget.editable_by?(Current.user) && (sources = @budget_category.cover_sources).any? %>
+              <% overage = @budget_category.overspent_amount %>
+              <%= styled_form_with url: move_budget_budget_categories_path(@budget, **budget_owner_query), method: :post,
+                                   class: "rounded-lg bg-container-inset p-3 space-y-2", data: { turbo_frame: "_top" } do |f| %>
+                <p class="text-sm text-primary"><%= t(".cover.title", amount: format_money(Money.new(overage, @budget_category.currency))) %></p>
+                <%= hidden_field_tag :to_id, @budget_category.id %>
+                <%= f.select :from_id,
+                             sources.map { |source, amount| [ t(".cover.source", category: source.category.display_name, amount: format_money(Money.new(amount, @budget_category.currency))), source.id ] },
+                             { label: t(".cover.from") }, { name: "from_id" } %>
+                <%= f.number_field :amount, label: t(".cover.amount"), name: "budget_category_move[amount]",
+                                   value: [ overage, sources.first.last ].min.round(2), min: 0, step: "0.01" %>
+                <div class="flex justify-end">
+                  <%= render DS::Button.new(text: t(".cover.submit"), size: :sm, type: :submit) %>
+                </div>
+              <% end %>
+            <% end %>
+
             <div class="flex items-center justify-between text-sm">
               <dt class="text-secondary"><%= t(".budgeted") %></dt>
               <dd class="text-primary font-medium privacy-sensitive">
@@ -94,6 +111,12 @@
           </div>
         </dl>
       </div>
+    <% end %>
+
+    <% if preview_features_enabled? && @budget_category[:category_id].present? %>
+      <% dialog.with_section(title: t(".target"), open: true) do %>
+        <%= render "budget_categories/target_section", budget_category: @budget_category %>
+      <% end %>
     <% end %>
 
     <% dialog.with_section(title: t(".recent_transactions"), open: true) do %>

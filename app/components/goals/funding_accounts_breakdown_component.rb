@@ -50,10 +50,11 @@ class Goals::FundingAccountsBreakdownComponent < ApplicationComponent
   # ("Savings", "HSA"…) over the bare accountable_type ("Depository") so the
   # subline carries useful signal. Falls back to the accountable type's i18n
   # entry (`accounts.types.*`), and finally to a `titleize` so the row is
-  # never blank if a string is missing.
+  # never blank if a string is missing. Subtypes the goals form has no label
+  # for (an investment's "brokerage") take their accountable's own label.
   def accountable_label(account)
     if account.subtype.present?
-      I18n.t("goals.form.subtypes.#{account.subtype}", default: account.subtype.titleize)
+      I18n.t("goals.form.subtypes.#{account.subtype}", default: account.short_subtype_label)
     else
       type = account.accountable_type.to_s
       I18n.t("accounts.types.#{type.underscore}", default: type.titleize)

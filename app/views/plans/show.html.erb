@@ -15,4 +15,8 @@
     <%= render "plans/goals_card", goals: @goals, summary: @goals_summary, linkable_account_count: @linkable_account_count, family_has_goals: @family_has_goals %>
     <%= render "plans/retirement_card", plan: @retirement_plan, projection: @retirement_projection, as_of: @as_of %>
   </div>
+
+  <% if @installments.any? %>
+    <%= render "plans/installments_card", installments: @installments %>
+  <% end %>
 </div>

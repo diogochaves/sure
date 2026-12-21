@@ -1,0 +1,9 @@
+---
+en:
+  activerecord:
+    attributes:
+      category_target:
+        amount: Amount
+        currency: Currency
+        target_date: Target date
+        repeat_every_months: Repeat

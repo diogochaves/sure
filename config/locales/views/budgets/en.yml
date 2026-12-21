@@ -121,6 +121,12 @@ en:
       title: "Edit your category budgets"
       description: "Adjust category budgets to set spending limits. Unallocated funds will be automatically assigned as uncategorized."
     show:
+      cover:
+        title: "This category is %{amount} over. Cover it from what another has left:"
+        source: "%{category} (%{amount} left)"
+        from: Take from
+        amount: Amount
+        submit: Cover
       category: "Category"
       overview: "Overview"
       spending: "%{date} spending"
@@ -134,3 +140,67 @@ en:
       recent_transactions: "Recent Transactions"
       view_all_transactions: "View all category transactions"
       no_transactions: "No transactions found for this budget period."
+      target: "Target"
+    target_fundings:
+      prompt:
+        one: "1 category target wants more than this month gives it."
+        other: "%{count} category targets want more than this month gives them."
+      button: Budget what targets need
+      create:
+        success:
+          one: "1 category budgeted to what its target needs."
+          other: "%{count} categories budgeted to what their targets need."
+        nothing: No target wanted more.
+    target_row:
+      needed: "%{amount} needed this month"
+      fund: "Budget %{amount}"
+      edit: "Edit target"
+      set_target: "Set target"
+      rollover_hint: "Turn on rollover so what you set aside carries into next month."
+      unconvertible: "This target's currency has no exchange rate to the budget's currency yet."
+    target_section:
+      target: "Target"
+      due: "Due"
+      available: "Set aside so far"
+      needed: "Needed this month"
+      status: "Status"
+      shortfall: "%{amount} short"
+      edit: "Edit target"
+      empty: "Set a target to save up for a bill that comes once in a while, such as insurance or car maintenance."
+    targets:
+      summary: "%{amount} by %{date}"
+      status:
+        funded: "Funded"
+        covered: "On track"
+        underfunded: "Underfunded"
+        overdue: "Overdue"
+      repeat:
+        none: "Doesn't repeat"
+        every_n_months:
+          one: "Every month"
+          other: "Every %{count} months"
+        every_n_years:
+          one: "Every year"
+          other: "Every %{count} years"
+      form:
+        amount_label: "Amount needed"
+        target_date_label: "Needed by"
+        repeat_label: "Repeat"
+        repeat_none: "Doesn't repeat"
+        repeat_help: "A repeating target starts over after its month, for bills that come back."
+        explanation: "Each month asks for what is still missing, spread over the months left. Money set aside counts once it rolls over, so keep rollover on for this category."
+        cancel: "Cancel"
+        save: "Save target"
+      new:
+        title: "Set target"
+      edit:
+        title: "Edit target"
+        remove: "Remove target"
+      create:
+        success: "Target saved."
+      update:
+        success: "Target updated."
+      destroy:
+        success: "Target removed."
+      fund:
+        success: "Budgeted what the target needs this month."

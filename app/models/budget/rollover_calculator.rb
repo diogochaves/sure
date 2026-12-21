@@ -135,6 +135,9 @@ class Budget::RolloverCalculator
       [
         digest_of(budgets),
         digest_of(BudgetCategory.where(budget_id: budgets.select(:id))),
+        # A target makes a zero-allocation subcategory its own envelope
+        # (BudgetCategory#sinking_fund?), which changes what rolls over.
+        digest_of(CategoryTarget.where(category_id: family.categories.select(:id)).select(:id, :category_id)),
         digest_of(accounts.select(:id, :owner_id, :status, :exclude_from_reports)),
         digest_of(AccountShare.where(account_id: accounts.select(:id)).select(:id, :account_id, :user_id, :include_in_finances)),
         family.tax_advantaged_account_ids.sort.join(","),
@@ -170,7 +173,7 @@ class Budget::RolloverCalculator
       initialized_budgets
         .where("start_date >= ?", seed || from)
         .order(:start_date)
-        .includes(budget_categories: :category)
+        .includes(budget_categories: { category: :target })
     end
 
     # Only initialized budgets take part: a month the user never set up is a

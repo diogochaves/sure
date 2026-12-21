@@ -65,6 +65,11 @@ class Assistant::Function::CreateGoal < Assistant::Function
         notes: {
           type: "string",
           description: "Optional freeform notes."
+        },
+        kind: {
+          type: "string",
+          enum: Goal::KINDS,
+          description: "\"one_off\" (default): saved for something specific, closed once spent. \"maintained\": a balance kept topped up, such as an emergency fund or a month's buffer; never closes."
         }
       }
     )
@@ -140,7 +145,8 @@ class Assistant::Function::CreateGoal < Assistant::Function
         target_date: target_date,
         currency: family.primary_currency_code,
         notes: notes.presence,
-        color: Goal::COLORS.sample
+        color: Goal::COLORS.sample,
+        kind: Goal::KINDS.include?(params["kind"].to_s) ? params["kind"].to_s : "one_off"
       )
       matched.each { |a| goal.goal_accounts.build(account: a, allocated_amount: earmarks[a.name]) }
       goal.save!
@@ -231,7 +237,8 @@ class Assistant::Function::CreateGoal < Assistant::Function
 
       raw.each_with_object({}) do |(account_name, amount), acc|
         value = parse_decimal(amount)
-        acc[account_name.to_s.strip] = value if value && value.positive?
+        # Zero is a fixed earmark that starts empty, not "whatever is spare".
+        acc[account_name.to_s.strip] = value if value && !value.negative?
       end
     end
 

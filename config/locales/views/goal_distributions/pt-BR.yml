@@ -1,0 +1,22 @@
+---
+pt-BR:
+  goals:
+    distributions:
+      edit:
+        title: Regra do dinheiro extra
+        subtitle: Como dividir o que entra além da renda certa do mês
+        explanation: Primeiro as metas com posição de reposição voltam ao alvo, nessa ordem. O que sobra vai pelas porcentagens. O que nenhuma meta recebe fica pronto para destinar.
+        no_goals: Nenhuma meta ativa.
+        goal_column: Meta
+        refill_column: Repor ao alvo
+        share_column: "% do resto"
+        refill_none: "—"
+        refill_position: "%{position}º"
+        refill_label: Ordem de reposição de %{goal}
+        share_label: Porcentagem de %{goal}
+        unassigned: "Livre (fica pronto para destinar): %{percent}%"
+        cancel: Cancelar
+        save: Salvar regra
+      update:
+        success: Regra do dinheiro extra salva.
+        over_hundred: As porcentagens somam %{total}%, mais que 100%.

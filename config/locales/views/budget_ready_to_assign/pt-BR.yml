@@ -1,0 +1,56 @@
+---
+pt-BR:
+  budgets:
+    ready_to_assign:
+      heading: Pronto para destinar
+      subtitle: Cada real com uma tarefa. É o que sobra do dinheiro em conta depois que as metas, as categorias do mês e os meses já orçados ficam com a parte deles.
+      goals_link: Ver metas
+      cash: Dinheiro em conta
+      cash_hint: Saldos de conta corrente e poupança, hoje.
+      earmarked: Reservado para metas
+      earmarked_hint: A parte destas contas que as metas separaram.
+      held: Ainda nas categorias
+      held_hint: O que as categorias do mês corrente ainda têm para gastar, com o saldo acumulado.
+      ready: Pronto para destinar
+      ready_hint: Dinheiro ainda sem tarefa. Destine a uma categoria ou a uma meta.
+      overassigned: Destinado a mais
+      overassigned_hint: O orçamento prometeu mais do que há em conta.
+      to_invest: A aplicar
+      to_invest_hint: Guardado para metas, mas parado em contas que não rendem.
+      age_of_money: Idade do dinheiro
+      age_of_money_hint: Há quantos dias, em média, o dinheiro gasto nos últimos 10 gastos estava em conta. Um mês à frente passa de 30.
+      age_of_money_days:
+        one: "1 dia"
+        other: "%{count} dias"
+      assign_to_goal: Guardar numa meta
+      cards: Fatura do cartão a pagar
+      cards_hint: Compras no cartão que já saíram das categorias e ainda não foram pagas (sem as parcelas futuras).
+      later: Já destinado aos próximos meses
+      later_hint: O que os orçamentos dos meses seguintes já deram às categorias.
+      next_month:
+        label: "Mês seguinte (%{month})"
+        budgeted_hint: Orçado. Coberto quando o dinheiro em conta paga também este mês.
+        estimate_hint: "Ainda não orçado. Pelo plano deste mês, vai precisar de %{amount}."
+        covered: Coberto
+        short: "Faltam %{amount}"
+    goal_assignments:
+      new:
+        title: Guardar numa meta
+        subtitle: "Pronto para destinar: %{amount}"
+        goal: Meta
+        account: Conta
+        account_help: Onde o dinheiro está. A meta passa a reservar essa parte da conta.
+        amount: Valor
+        explanation: "Nenhum dinheiro se move: a meta reserva o valor na conta escolhida e o pronto para destinar cai na mesma medida."
+        cancel: Cancelar
+        submit: Guardar
+        nothing: Não há dinheiro pronto para destinar, meta ativa ou conta corrente para isso.
+      create:
+        success: "Guardado na meta %{goal}."
+      refused:
+        past_month: Só dá para guardar a partir do mês corrente.
+        not_cash: Escolha uma conta corrente ou poupança.
+        non_positive: Informe um valor maior que zero.
+        more_than_ready: O valor passa do que está pronto para destinar.
+        whole_account: Essa meta já conta a conta inteira; escolha outra conta.
+        not_active: A meta não está ativa.

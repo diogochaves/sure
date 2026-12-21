@@ -1,0 +1,49 @@
+<% d = @distribution %>
+<%= render DS::Dialog.new(width: "md") do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: @entry.name) %>
+
+  <% dialog.with_body do %>
+    <div class="space-y-4">
+      <p class="text-sm text-secondary">
+        <%= t(".intro_html", amount: tag.span(format_money(Money.new(d.amount, d.currency)), class: "privacy-sensitive font-medium text-primary"), account: @entry.account.name) %>
+      </p>
+
+      <% if !d.any_rule? %>
+        <%= render DS::Alert.new(message: t(".no_rule"), variant: :warning) %>
+      <% else %>
+        <div class="space-y-1">
+          <% d.lines.each do |line| %>
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-container-inset px-3 py-2">
+              <div class="min-w-0">
+                <p class="text-sm text-primary truncate"><%= line.goal.name %></p>
+                <p class="text-xs text-secondary">
+                  <% if line.blocked %>
+                    <%= t(".blocked.#{line.blocked}") %>
+                  <% else %>
+                    <%= line.kind == :refill ? t(".refill") : t(".share", percent: number_with_precision(line.goal.extra_share_percent, precision: 2, strip_insignificant_zeros: true)) %>
+                    <% if line.full %>· <%= t(".full") %><% end %>
+                  <% end %>
+                </p>
+              </div>
+              <p class="text-sm font-medium tabular-nums privacy-sensitive text-primary"><%= format_money(Money.new(line.amount, d.currency)) %></p>
+            </div>
+          <% end %>
+          <div class="flex items-center justify-between gap-3 px-3 py-2">
+            <p class="text-sm text-secondary"><%= t(".unassigned") %></p>
+            <p class="text-sm font-medium tabular-nums privacy-sensitive text-primary"><%= format_money(Money.new(d.unassigned_amount, d.currency)) %></p>
+          </div>
+        </div>
+
+        <p class="text-xs text-secondary"><%= t(".explanation") %></p>
+      <% end %>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <%= render DS::Link.new(text: t(".edit_rule"), variant: :ghost, href: edit_goals_distribution_path, frame: :modal) %>
+        <%= render DS::Button.new(text: t(".cancel"), variant: :secondary, data: { action: "DS--dialog#close" }) %>
+        <% if d.assigned_lines.any? %>
+          <%= render DS::Button.new(text: t(".confirm"), href: transaction_extra_distribution_path(@entry), method: :post, frame: "_top") %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+<% end %>

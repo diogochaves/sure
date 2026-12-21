@@ -1493,4 +1493,13 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to goals_path
     assert_equal I18n.t("goals.errors.not_found"), flash[:alert]
   end
+
+  test "the form hands the pace sentence its locale and account phrases" do
+    get new_goal_path
+
+    assert_response :success
+    assert_select "[data-goal-form-locale-value=?]", I18n.locale.to_s
+    assert_select "[data-goal-form-accounts-one-value=?]", I18n.t("goals.form.suggested_accounts_one")
+    assert_select "[data-goal-form-accounts-other-value=?]", I18n.t("goals.form.suggested_accounts_other")
+  end
 end

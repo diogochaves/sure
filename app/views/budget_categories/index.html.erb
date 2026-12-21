@@ -23,6 +23,14 @@
         <div class="max-w-md mx-auto" data-controller="budget-move">
           <%= render "budget_categories/allocation_progress", budget: @budget %>
 
+          <% if preview_features_enabled? && (underfunded = @budget.underfunded_target_categories).any? %>
+            <div class="flex items-center justify-between gap-3 rounded-lg bg-container-inset px-3 py-2 mb-4">
+              <p class="text-sm text-secondary"><%= t("budget_categories.target_fundings.prompt", count: underfunded.size) %></p>
+              <%= render DS::Button.new(text: t("budget_categories.target_fundings.button"), variant: :outline, size: :sm, icon: "target",
+                                        href: fund_targets_budget_budget_categories_path(@budget, **budget_owner_query), method: :post) %>
+            </div>
+          <% end %>
+
           <div class="space-y-4 mb-4">
             <% BudgetCategory::Group.for(@budget_categories).sort_by(&:name).each do |group| %>
               <div class="space-y-4">

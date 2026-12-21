@@ -1,0 +1,9 @@
+---
+pt-BR:
+  activerecord:
+    attributes:
+      category_target:
+        amount: Valor
+        currency: Moeda
+        target_date: Data-alvo
+        repeat_every_months: Repetição

@@ -173,34 +173,77 @@ class BudgetsControllerTest < ActionDispatch::IntegrationTest
     get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
 
     assert_response :success
+    assert_no_match I18n.t("budgets.ready_to_assign.heading"), response.body
     assert_no_match I18n.t("budgets.available_cash.heading"), response.body
   end
 
-  test "the cash panel shows what goals have already claimed" do
-    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
-
-    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
-
-    assert_response :success
-    assert_match I18n.t("budgets.available_cash.heading"), response.body
-    assert_match I18n.t("budgets.available_cash.free"), response.body
-  end
-
-  test "the free figure is the cash panel's one hero figure" do
-    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+  test "the current month shows what is ready to assign as its one hero figure" do
+    enable_preview
+    # The fixture card's debt would overassign the month; this test is about the positive case.
+    Budget.any_instance.stubs(:unpaid_card_spending).returns(0.to_d)
     start_date = Date.current.beginning_of_month
     budget = Budget.find_or_bootstrap(@user.family, start_date: start_date, user: @user)
 
     get budget_url(Budget.date_to_param(start_date))
 
     assert_response :success
+    assert_no_match I18n.t("budgets.available_cash.heading"), response.body
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.held"))}/
+    ready_row = css_select("dt").find { |dt| dt.text.include?(I18n.t("budgets.ready_to_assign.ready_hint")) }.parent
+    assert_select ready_row, "dd.privacy-sensitive", text: /#{Regexp.escape(budget.ready_to_assign.amount_money.format)}/
+    assert_select ready_row.parent, "dd.text-2xl", count: 1
+  end
+
+  test "overassigning reads as a warning, not a negative figure" do
+    enable_preview
+    Budget::ReadyToAssign.any_instance.stubs(:held_by_categories).returns(10_000_000.to_d)
+
+    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
+
+    assert_response :success
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.overassigned"))}/
+    assert_select "dd.text-warning.text-2xl", count: 1
+  end
+
+  test "goal money still in checking shows as to invest" do
+    enable_preview
+    Budget::ReadyToAssign.any_instance.stubs(:to_invest).returns(250.to_d)
+
+    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
+
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.to_invest_hint"))}/
+  end
+
+  test "to invest is hidden when no goal money sits idle" do
+    enable_preview
+    Budget::ReadyToAssign.any_instance.stubs(:to_invest).returns(0.to_d)
+
+    get budget_url(Budget.date_to_param(Date.current.beginning_of_month))
+
+    assert_response :success
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.held"))}/
+    assert_select "dt", text: /#{Regexp.escape(I18n.t("budgets.ready_to_assign.to_invest_hint"))}/, count: 0
+  end
+
+  test "a past month keeps the plain cash panel" do
+    enable_preview
+    start_date = 1.month.ago.beginning_of_month.to_date
+    budget = Budget.find_or_bootstrap(@user.family, start_date: start_date, user: @user)
+
+    get budget_url(Budget.date_to_param(start_date))
+
+    assert_response :success
+    assert_no_match I18n.t("budgets.ready_to_assign.heading"), response.body
     free_row = css_select("dt").find { |dt| dt.text.strip == I18n.t("budgets.available_cash.free") }.parent
     assert_select free_row, "dd.privacy-sensitive", text: /#{Regexp.escape(budget.free_cash_money.format)}/
-    assert_select free_row.parent, "dd.text-2xl", count: 1
     assert_select free_row, "dd.text-2xl", count: 1
   end
 
   private
+    def enable_preview
+      @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    end
+
     # A 100 line whose 90 bill was paid today: 90% spent, none of it outside bills.
     def gym_line
       budget = budgets(:one)

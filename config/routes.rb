@@ -505,6 +505,7 @@ Rails.application.routes.draw do
 
   # Hub page fronting budgets + goals under a single "Plan" nav entry.
   resource :plan, only: :show
+  resources :installments, only: :index
 
   # The signed-in user's retirement plan. Singular: a user edits only their
   # own plan, so no id ever reaches the route.
@@ -521,10 +522,20 @@ Rails.application.routes.draw do
   resources :budgets, only: %i[index show edit update], param: :month_year do
     post :copy_previous, on: :member
     get :picker, on: :collection
+    resource :goal_assignment, only: %i[new create], controller: "budgets/goal_assignments"
 
     resources :budget_categories, only: %i[index show update] do
       post :move, on: :collection
+      post :fund_targets, on: :collection, to: "budget_categories/target_fundings#create"
+      resource :target, only: %i[new create edit update destroy], controller: "budget_categories/targets" do
+        post :fund
+      end
     end
+  end
+
+  # Before `resources :goals`, or /goals/distribution/edit reads as goals#edit.
+  namespace :goals do
+    resource :distribution, only: %i[edit update]
   end
 
   resources :goals do
@@ -633,6 +644,7 @@ Rails.application.routes.draw do
   resources :transactions, only: %i[index new create show update destroy] do
     resource :split, only: %i[new create edit update destroy]
     resource :transfer_match, only: %i[new create destroy]
+    resource :extra_distribution, only: %i[new create destroy], module: :transactions
     resource :pending_duplicate_merges, only: %i[new create]
     resource :category, only: :update, controller: :transaction_categories
     resources :attachments, only: %i[show create destroy], controller: :transaction_attachments

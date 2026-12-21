@@ -1,0 +1,105 @@
+<%# locals: (budget:) %>
+
+<%# YNAB's "every real has a job", on the cash in checking: what is left once
+    goals, this month's categories and later months' budgets have taken theirs. Live balances, so
+    only shown for months still to be spent; past months keep the plain cash
+    panel. %>
+<% ready = budget.ready_to_assign %>
+<div class="w-full bg-container rounded-xl shadow-border-xs p-4">
+  <div class="flex items-start justify-between gap-3 mb-3">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-medium text-primary"><%= t(".heading") %></h2>
+        <%= render DS::Pill.new(label: t("shared.preview")) %>
+      </div>
+      <p class="text-xs text-secondary mt-0.5"><%= t(".subtitle") %></p>
+    </div>
+    <%= render DS::Link.new(text: t(".goals_link"), href: goals_path, variant: "outline", size: "sm") %>
+  </div>
+
+  <dl class="space-y-2">
+    <%= render "budgets/ready_to_assign_line",
+          label: t(".cash"), hint: t(".cash_hint"),
+          value: format_money(ready.cash_money) %>
+    <%= render "budgets/ready_to_assign_line",
+          label: t(".earmarked"), hint: t(".earmarked_hint"),
+          value: "−#{format_money(ready.earmarked_for_goals_money)}", value_class: "text-sm text-secondary" %>
+    <%= render "budgets/ready_to_assign_line",
+          label: t(".held"), hint: t(".held_hint"),
+          value: "−#{format_money(ready.held_by_categories_money)}", value_class: "text-sm text-secondary",
+          row_class: nil %>
+    <% if ready.assigned_to_later_months.positive? %>
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".later"), hint: t(".later_hint"),
+            value: "−#{format_money(ready.assigned_to_later_months_money)}", value_class: "text-sm text-secondary" %>
+    <% end %>
+    <%= render "budgets/ready_to_assign_line",
+          label: t(".cards"), hint: t(".cards_hint"),
+          value: "−#{format_money(ready.card_payments_money)}", value_class: "text-sm text-secondary",
+          row_class: "border-b border-subdued pb-2" %>
+
+    <% if ready.overassigned? %>
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".overassigned"), hint: t(".overassigned_hint"),
+            value: format_money(ready.amount_money.abs),
+            label_class: "font-medium text-warning", value_class: "text-2xl font-medium text-warning",
+            row_class: "-mx-2 px-2 py-2 rounded-lg bg-warning/10" %>
+    <% else %>
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".ready"), hint: t(".ready_hint"),
+            value: format_money(ready.amount_money),
+            label_class: "font-medium text-primary", value_class: "text-2xl font-medium text-primary",
+            row_class: "-mx-2 px-2 py-2 rounded-lg bg-surface-inset" %>
+    <% end %>
+  </dl>
+
+  <% if ready.amount.positive? && budget.editable_by?(Current.user) %>
+    <div class="mt-2 flex justify-end">
+      <%= render DS::Link.new(text: t(".assign_to_goal"), href: new_budget_goal_assignment_path(budget, **budget_owner_query),
+                              variant: "outline", size: "sm", icon: "target", frame: :modal) %>
+    </div>
+  <% end %>
+
+  <% next_month = ready.next_month %>
+  <% month_name = l(next_month.start_date, format: "%B").capitalize %>
+  <div class="mt-3 pt-3 border-t border-subdued flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <p class="text-sm text-primary"><%= t(".next_month.label", month: month_name) %></p>
+      <p class="text-xs text-secondary">
+        <% if next_month.budgeted %>
+          <%= t(".next_month.budgeted_hint") %>
+        <% else %>
+          <%= t(".next_month.estimate_hint", amount: format_money(Money.new(next_month.needed, budget.currency))) %>
+        <% end %>
+      </p>
+    </div>
+    <% if next_month.covered? %>
+      <%= render DS::Pill.new(label: t(".next_month.covered"), tone: :success, icon: "check-circle", marker: false) %>
+    <% else %>
+      <span class="shrink-0 text-sm font-medium text-warning tabular-nums privacy-sensitive"><%= t(".next_month.short", amount: format_money(Money.new(next_month.gap, budget.currency))) %></span>
+    <% end %>
+  </div>
+
+  <% if (age = budget.age_of_money) %>
+    <dl class="mt-3 pt-3 border-t border-subdued">
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".age_of_money"), hint: t(".age_of_money_hint"),
+            value: t(".age_of_money_days", count: age) %>
+    </dl>
+  <% end %>
+
+  <% if ready.to_invest.positive? %>
+    <dl class="mt-3 pt-3 border-t border-subdued">
+      <%= render "budgets/ready_to_assign_line",
+            label: t(".to_invest"), hint: t(".to_invest_hint"),
+            value: format_money(ready.to_invest_money) %>
+    </dl>
+  <% end %>
+
+  <% if ready.missing_cash_currencies.any? %>
+    <div class="mt-3">
+      <%= render DS::Alert.new(variant: "warning",
+            message: t("budgets.available_cash.currency_warning", currencies: ready.missing_cash_currencies.to_a.to_sentence, currency: budget.currency)) %>
+    </div>
+  <% end %>
+</div>

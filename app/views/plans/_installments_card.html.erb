@@ -1,0 +1,36 @@
+<%# locals: (installments:) %>
+
+<%= render DS::Card.new do %>
+  <div class="flex flex-wrap items-center gap-2 mb-4">
+    <span class="w-7 h-7 rounded-lg bg-surface-inset text-secondary flex items-center justify-center shrink-0">
+      <%= icon("credit-card", size: "sm") %>
+    </span>
+    <h2 class="text-sm font-medium text-primary shrink-0"><%= t(".title") %></h2>
+    <span class="text-xs text-subdued">· <%= t(".purchases_count", count: installments.purchases.size) %></span>
+  </div>
+
+  <div class="flex items-baseline gap-2">
+    <span class="text-3xl font-medium text-primary tabular-nums privacy-sensitive">
+      <%= format_money(Money.new(installments.total, installments.currency)) %>
+    </span>
+  </div>
+
+  <div class="mt-4 grid grid-cols-2 @3xl:grid-cols-4 gap-3">
+    <% installments.by_month.first(4).each do |month, amount| %>
+      <div class="rounded-lg bg-container-inset px-3 py-2">
+        <p class="text-xs text-secondary"><%= l(month, format: "%b %Y").capitalize %></p>
+        <p class="text-sm tabular-nums text-primary privacy-sensitive"><%= format_money(Money.new(amount, installments.currency)) %></p>
+      </div>
+    <% end %>
+  </div>
+
+  <%= render DS::Link.new(
+    text: t(".view_all"),
+    variant: "secondary",
+    href: installments_path,
+    icon: "chevron-right",
+    icon_position: :right,
+    full_width: true,
+    class: "mt-5"
+  ) %>
+<% end %>
