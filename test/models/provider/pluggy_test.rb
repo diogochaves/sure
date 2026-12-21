@@ -23,6 +23,17 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     Rails.cache = @original_cache
   end
 
+  test "a base URL that is not HTTPS is refused unless it is on this machine" do
+    configured = Rails.configuration.x.pluggy.base_url
+    Rails.configuration.x.pluggy.base_url = "http://pluggy.example.com"
+    assert_raises(Provider::Pluggy::ConfigurationError) { Provider::Pluggy.base_url }
+
+    Rails.configuration.x.pluggy.base_url = "http://localhost:4010"
+    assert_equal "http://localhost:4010", Provider::Pluggy.base_url
+  ensure
+    Rails.configuration.x.pluggy.base_url = configured
+  end
+
   test "auth_headers uses X-API-KEY not Bearer" do
     h = Provider::Pluggy.auth_headers(api_key: "abc")
     assert_equal "abc", h["X-API-KEY"]
@@ -227,6 +238,23 @@ class Provider::PluggyTest < ActiveSupport::TestCase
   test "delete_item returns true" do
     Provider::Pluggy.stubs(:send_with_auth).with(:delete, "/items/abc", client_id: "c", client_secret: "s").returns({}.with_indifferent_access)
     assert Provider::Pluggy.delete_item(item_id: "abc", client_id: "c", client_secret: "s")
+  end
+
+  test "a delete Pluggy answers with 204 and no body succeeds" do
+    Provider::Pluggy.stubs(:api_key).returns("key")
+    Provider::Pluggy.stubs(:delete).returns(stub(code: 204, parsed_response: nil))
+
+    assert Provider::Pluggy.delete_item(item_id: "abc", client_id: "c", client_secret: "s")
+  end
+
+  test "a success whose body is not JSON fails instead of reading as an empty page" do
+    Provider::Pluggy.stubs(:api_key).returns("key")
+    Provider::Pluggy.stubs(:get).returns(stub(code: 200, parsed_response: "<html>gateway</html>"))
+
+    error = assert_raises(Provider::Pluggy::Error) do
+      Provider::Pluggy.page_transactions(account_id: "ac", after: "cursor1", client_id: "c", client_secret: "s", date_from: nil, date_to: nil)
+    end
+    assert_equal :fetch_failed, error.error_type
   end
 
   # Task 4: page-based loop. Stubs return indifferent-access pages so nested
