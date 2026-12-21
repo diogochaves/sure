@@ -12,6 +12,112 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
   # Bills has always linked out to transactions. Until now nothing linked back,
   # so a transaction that settled a bill was a dead end. The link-back is part
   # of the preview-gated bills surface, so the viewer needs the flag.
+  test "a categorized Pluggy card payment keeps a place for its mark in both layouts" do
+    entry = pluggy_card_payment(date: Date.current - 10)
+    entry.transaction.update!(category: categories(:income))
+
+    get transactions_url(q: { start_date: entry.date, end_date: entry.date })
+    assert_select "span.hidden##{dom_id(entry.transaction, :card_payment_status)}"
+
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true, "transactions_compact" => true))
+    get transactions_url(q: { start_date: entry.date, end_date: entry.date })
+    assert_select "span.hidden##{dom_id(entry.transaction, :card_payment_status)}"
+  end
+
+  test "a Pluggy card payment waiting for its debit is marked in the list and the drawer" do
+    entry = pluggy_card_payment(date: Date.current - 1)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(entry.transaction, :card_payment_status)}", text: /#{I18n.t("transactions.card_payment_status.awaiting_debit")}/
+
+    get transaction_url(entry), headers: { "Turbo-Frame" => "drawer" }
+    assert_response :success
+    assert_includes response.body, I18n.t("transactions.card_payment_status.awaiting_debit_title")
+  end
+
+  test "compact rows mark a Pluggy card payment too" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true, "transactions_compact" => true, "transactions_group_by_date" => false))
+    waiting = pluggy_card_payment(date: Date.current - 1)
+    unmatched = pluggy_card_payment(date: Date.current - PluggyAccount::CardPayment::AWAITING_DEBIT_DAYS - 1)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(waiting.transaction, :card_payment_status)}", text: /#{I18n.t("transactions.card_payment_status.awaiting_debit")}/
+    assert_select "##{dom_id(unmatched.transaction, :card_payment_status)} a[href=?]", new_transaction_transfer_match_path(unmatched)
+  end
+
+  test "a card payment with a transfer hint keeps a place for its mark, filled when the hint is dismissed" do
+    families(:dylan_family).update!(auto_match_transfers_disabled: true)
+    entry = pluggy_card_payment(date: Date.current - 1)
+    accounts(:depository).entries.create!(name: "Pagamento de fatura", date: entry.date, amount: -entry.amount, currency: entry.currency, entryable: Transaction.new)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(entry.transaction, :transfer_hint)}"
+    assert_select "span.hidden##{dom_id(entry.transaction, :card_payment_status)}"
+
+    delete transaction_transfer_match_path(entry), as: :turbo_stream
+    assert_turbo_stream action: "remove", target: dom_id(entry.transaction, :transfer_hint)
+    assert_turbo_stream action: "replace", target: dom_id(entry.transaction, :card_payment_status) do
+      assert_select "a[href=?]", new_transaction_transfer_match_path(entry)
+    end
+  end
+
+  test "past the wait a Pluggy card payment links to the manual match" do
+    entry = pluggy_card_payment(date: Date.current - PluggyAccount::CardPayment::AWAITING_DEBIT_DAYS - 1)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(entry.transaction, :card_payment_status)} a[href=?]", new_transaction_transfer_match_path(entry)
+
+    get transaction_url(entry), headers: { "Turbo-Frame" => "drawer" }
+    assert_response :success
+    assert_select "a[href=?]", new_transaction_transfer_match_path(entry), text: /#{I18n.t("transactions.card_payment_status.match_by_hand")}/
+  end
+
+  test "with automatic matching off a fresh card payment offers the manual match at once" do
+    families(:dylan_family).update!(auto_match_transfers_disabled: true)
+    entry = pluggy_card_payment(date: Date.current - 1)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(entry.transaction, :card_payment_status)} a[href=?]", new_transaction_transfer_match_path(entry)
+
+    get transaction_url(entry), headers: { "Turbo-Frame" => "drawer" }
+    assert_response :success
+    assert_includes response.body, I18n.t("transactions.card_payment_status.manual_matching_title")
+    assert_not_includes response.body, I18n.t("transactions.card_payment_status.awaiting_debit_title")
+    assert_select "a[href=?]", new_transaction_transfer_match_path(entry), text: /#{I18n.t("transactions.card_payment_status.match_by_hand")}/
+  end
+
+  test "someone who cannot write to the card sees an unmatched payment without the match link" do
+    entry = pluggy_card_payment(date: Date.current - PluggyAccount::CardPayment::AWAITING_DEBIT_DAYS - 1)
+    sign_in users(:family_member)
+
+    get transactions_url
+    assert_response :success
+    assert_select "##{dom_id(entry.transaction, :card_payment_status)}", text: /#{I18n.t("transactions.card_payment_status.unmatched")}/
+    assert_select "##{dom_id(entry.transaction, :card_payment_status)} a", count: 0
+
+    get transaction_url(entry), headers: { "Turbo-Frame" => "drawer" }
+    assert_response :success
+    assert_includes response.body, I18n.t("transactions.card_payment_status.unmatched_title")
+    assert_select "a[href=?]", new_transaction_transfer_match_path(entry), count: 0
+  end
+
+  test "categorizing an unmatched card payment clears its notice in the drawer" do
+    entry = pluggy_card_payment(date: Date.current - PluggyAccount::CardPayment::AWAITING_DEBIT_DAYS - 1)
+
+    patch transaction_url(entry), params: {
+      entry: { entryable_type: "Transaction", entryable_attributes: { id: entry.entryable_id, category_id: categories(:income).id } }
+    }, as: :turbo_stream
+
+    assert_turbo_stream action: "replace", target: dom_id(entry, :card_payment_notice) do
+      assert_select "*", text: /#{I18n.t("transactions.card_payment_status.unmatched_title")}/, count: 0
+    end
+  end
+
   test "index lazy loads filters with selected merchants in the frame URL" do
     get transactions_url(q: { merchants: [ "Amazon" ] })
 
@@ -3630,5 +3736,10 @@ end
       end
 
       queries
+    end
+
+    def pluggy_card_payment(date:)
+      Entry.create!(account: accounts(:credit_card), name: "Pagamento recebido", date: date, currency: "USD", amount: -500,
+                    entryable: Transaction.new(extra: { "pluggy" => { "id" => SecureRandom.uuid, "category" => "Credit card payment" } }))
     end
 end
