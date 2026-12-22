@@ -105,6 +105,59 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     end
   end
 
+  test "a foreign purchase is booked at what the account was charged, and keeps the original amount" do
+    use_a_card
+    import row("usd", amount: 1.004999, amountInAccountCurrency: 5.9549999, currencyCode: "USD"), row("brl", amount: 20)
+
+    assert_equal [ BigDecimal("5.95"), "BRL" ], entry("usd").values_at(:amount, :currency)
+    assert_equal({ "fx_from" => "USD", "fx_amount" => "1.0" }, entry("usd").transaction.extra["pluggy"].slice("fx_from", "fx_amount"))
+    assert_not entry("brl").transaction.extra["pluggy"].key?("fx_from")
+  end
+
+  test "a foreign purchase Pluggy has not converted stays in its own currency" do
+    use_a_card
+    import row("usd", amount: 3, currencyCode: "USD")
+
+    assert_equal [ 3, "USD" ], entry("usd").values_at(:amount, :currency)
+  end
+
+  test "money moved between the holder's accounts or into investments is not spending or income" do
+    {
+      "04020000" => "funds_movement", # Same person transfer - PIX
+      "04010000" => "standard",       # Same person transfer - cash
+      "03010000" => "funds_movement", # Automatic investment
+      "03060000" => "standard",       # Interest and dividends
+      "05100000" => "standard",       # Credit card payment
+      "11010000" => "standard",       # Eating out
+      nil => "standard"
+    }.each do |category, kind|
+      import row("tx-#{category}", categoryId: category)
+      assert_equal kind, entry("tx-#{category}").transaction.kind, category.inspect
+    end
+  end
+
+  test "a confirmed transfer and an edited entry keep their own kind" do
+    movement = { categoryId: "03010000" }
+    import row("edited"), row("sent", amount: -30)
+    entry("edited").update!(user_modified: true)
+    broker = @account.family.accounts.create!(name: "Corretora", balance: 0, currency: "BRL", accountable: Investment.new)
+    received = broker.entries.create!(name: "Aplicação", date: "2026-12-10", amount: -30, currency: "BRL", entryable: Transaction.new)
+    entry("sent").transaction.update!(kind: "investment_contribution")
+    Transfer.create!(outflow_transaction: entry("sent").transaction, inflow_transaction: received.transaction, status: "confirmed")
+
+    import row("edited", **movement), row("sent", amount: -30, **movement)
+
+    assert_equal %w[standard investment_contribution], [ entry("edited"), entry("sent") ].map { |entry| entry.transaction.kind }
+  end
+
+  test "a row whose type disagrees with its sign is told apart, on a bank account and on a card" do
+    rows = [ row("in", amount: 10, type: "CREDIT"), row("out", amount: -10, type: "DEBIT"), row("odd", amount: 10, type: "DEBIT"), row("untyped") ]
+    assert_equal [ "odd" ], import(*rows)[:sign_mismatch_ids]
+
+    use_a_card
+    assert_equal [ "in", "out" ], import(*rows)[:sign_mismatch_ids]
+  end
+
   test "a row that can never be booked is skipped without failing the account" do
     result = import row("ok"), row("no-amount", amount: nil), row("no-date", date: nil), row(nil)
 

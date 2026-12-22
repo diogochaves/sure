@@ -74,6 +74,14 @@ class PluggyAccount::ProcessorTest < ActiveSupport::TestCase
     assert_logs { assert_equal({ success: true }, process) }
   end
 
+  test "rows whose type disagrees with their sign are booked by the sign and logged" do
+    @pluggy_account.update!(raw_transactions_payload: [ row("tx-1").merge(type: "CREDIT") ])
+
+    assert_logs { assert_equal({ success: true }, process) }
+    assert_equal 10, @account.entries.find_by!(external_id: "tx-1").amount
+    assert_equal [ "tx-1" ], DebugLogEntry.where(provider_key: "pluggy").last.metadata["transaction_ids"]
+  end
+
   test "an account without a balance keeps the one it had" do
     @account.update!(balance: 5)
     @pluggy_account.update!(current_balance: nil)
