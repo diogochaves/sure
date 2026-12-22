@@ -122,12 +122,22 @@ class PluggyItem::Importer
     # Logged when the connection starts to need the user, not on every sync
     # while it does.
     def record_login_status!(item, attention_reason)
-      pluggy_item.update!(status: attention_reason ? :requires_update : :good)
+      pluggy_item.update!(
+        status: attention_reason ? :requires_update : :good,
+        consent_expires_at: time_from(item["consentExpiresAt"]),
+        upstream_updated_at: time_from(item["lastUpdatedAt"])
+      )
       return unless attention_reason && pluggy_item.saved_change_to_status?
 
       log("warn", "Pluggy connection #{pluggy_item.id} needs the user (#{attention_reason})", reason: attention_reason,
           item_status: item["status"], execution_status: item["executionStatus"],
           error_code: item.dig("error", "code"), consent_expires_at: item["consentExpiresAt"])
+    end
+
+    def time_from(value)
+      Time.zone.parse(value.to_s)
+    rescue ArgumentError # a date that cannot be read
+      nil
     end
 
     # Pluggy's connector is the bank, except for data shared from Meu Pluggy:

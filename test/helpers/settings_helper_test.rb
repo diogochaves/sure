@@ -155,4 +155,17 @@ class SettingsHelperTest < ActionView::TestCase
 
     assert_equal({ status: :ok, last_synced_at: nil }, provider_summary("trade_republic"))
   end
+
+  test "provider_summary for pluggy says first what needs the user first" do
+    @provider_sync_health = {}
+    meta = ->(*items) { @pluggy_items = items; provider_summary("pluggy").values_at(:status, :meta) }
+    stale = PluggyItem.new(upstream_updated_at: 4.days.ago)
+    ending = [ 10, 2 ].map { |days| PluggyItem.new(consent_expires_at: days.days.from_now) }
+
+    assert_equal [ :warn, "No bank update in 4 days" ], meta.(stale)
+    assert_equal [ :warn, "Re-consent needed in 2 days" ], meta.(stale, *ending)
+    assert_equal [ :warn, "Login required" ], meta.(*ending, PluggyItem.new(status: :requires_update))
+    assert_equal [ :warn, "Re-consent required" ], meta.(PluggyItem.new(status: :requires_update, consent_expires_at: 1.day.ago))
+    assert_equal [ :ok, nil ], meta.(PluggyItem.new(upstream_updated_at: 1.day.ago))
+  end
 end

@@ -52,6 +52,7 @@ en:
         last_synced: Last synced %{time} ago
       meta:
         sync_error: Sync error
+        no_recent_bank_update: No bank update in %{count} days
         no_recent_sync: Sync overdue
         reconsent_required: Re-consent required
         login_required: Login required
