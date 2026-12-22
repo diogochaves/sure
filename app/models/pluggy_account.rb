@@ -23,6 +23,34 @@ class PluggyAccount < ProviderAccount
     account_type == "CREDIT"
   end
 
+  # What ProviderItem::AccountFlow reads from an account in the API.
+  def self.name_for(account_data)
+    account_data.with_indifferent_access[:name].presence
+  end
+
+  def self.currency_for(account_data)
+    account_data.with_indifferent_access[:currencyCode].presence || DEFAULT_CURRENCY
+  end
+
+  def self.default_accountable_attributes(_accountable_type)
+    {}
+  end
+
+  # A loan's balance is negated to Sure's convention, as in Processor.
+  def balance_for(accountable_type)
+    accountable_type == "Loan" ? -super : super
+  end
+
+  def suggested_accountable_type
+    credit_card? ? "CreditCard" : "Depository"
+  end
+
+  def suggested_depository_subtype
+    return "" if credit_card?
+
+    raw_payload.to_h["subtype"] == "SAVINGS_ACCOUNT" ? "savings" : "checking"
+  end
+
   # The entries its transactions were booked as. The account it is linked to
   # can also hold some from an earlier connection to the same bank.
   def booked_entries

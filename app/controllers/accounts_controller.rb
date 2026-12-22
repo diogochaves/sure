@@ -757,6 +757,13 @@ class AccountsController < ApplicationController
         @redbark_sync_stats_map[item.id] = latest_sync&.sync_stats || {}
       end
 
+      # Pluggy sync stats
+      @pluggy_sync_stats_map = {}
+      @pluggy_items.each do |item|
+        latest_sync = item.latest_sync_record
+        @pluggy_sync_stats_map[item.id] = latest_sync&.sync_stats || {}
+      end
+
       # Mercury sync stats
       @mercury_sync_stats_map = {}
       @mercury_items.each do |item|

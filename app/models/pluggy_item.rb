@@ -33,11 +33,25 @@ class PluggyItem < ProviderItem
   normalizes :pluggy_item_id, with: ->(value) { value.strip.downcase.presence }
 
   belongs_to :family
+  has_one_attached :logo, dependent: :purge_later
   has_many :pluggy_accounts, dependent: :destroy
   has_many :accounts, through: :pluggy_accounts
 
   validates :name, presence: true
   validates :client_id, :client_secret, presence: true, on: :create
+
+  scope :active, -> { where(scheduled_for_deletion: false) }
+  scope :syncable, -> { active }
+  scope :ordered, -> { order(created_at: :desc) }
+  scope :with_credentials, -> { where.not(client_id: [ nil, *BLANK_TOKEN_SENTINELS ]).where.not(client_secret: [ nil, *BLANK_TOKEN_SENTINELS ]) }
+
+  # The family's connection with this id or, without one, its only connection.
+  def self.resolve_for(family:, pluggy_item_id: nil)
+    items = family.pluggy_items.active.with_credentials
+    return items.find_by(id: pluggy_item_id) if pluggy_item_id.present?
+
+    items.first if items.one?
+  end
 
   # Why the bank behind an item, as the API returns it, needs the user, or nil
   # while Pluggy can keep updating it. Pluggy still answers with what it read
@@ -77,12 +91,51 @@ class PluggyItem < ProviderItem
       account.sync_later(parent_sync: parent_sync, window_start_date: window_start_date, window_end_date: window_end_date)
       { success: true }
     rescue => e
-      DebugLogEntry.capture(
-        category: "provider_sync_error", level: "error", message: "Pluggy account sync could not be scheduled", source: self.class.name,
-        provider_key: "pluggy", family: family, account: account, metadata: { pluggy_item_id: id, error_class: e.class.name, error: e.message }
-      )
+      log_error("error", "Pluggy account sync could not be scheduled", account: account, error_class: e.class.name, error: e.message)
       { success: false }
     end
+  end
+
+  # Why this connection's Item ID cannot be used with its credentials, as a
+  # key under pluggy_items.errors, or nil when it can.
+  def upstream_item_problem
+    return :item_id_required if pluggy_item_id.blank?
+    return :credentials_required unless credentials_configured?
+    return :item_already_connected if connected_elsewhere?
+
+    item = pluggy_provider.get_item
+    # One connected before keeps its owner's id, even in another family.
+    return if persisted? && !pluggy_item_id_changed?
+
+    owns_upstream_item?(item) ? nil : :item_not_owned
+  rescue Provider::Pluggy::Error => e
+    case e.error_type
+    when :client_secret_expired then :client_secret_expired
+    when :unauthorized then :invalid_credentials
+    # Pluggy answers an Item ID that is not a UUID with a bad request.
+    when :not_found, :bad_request then :item_not_found
+    else
+      log_error("warn", "Pluggy could not check an Item ID", error_type: e.error_type)
+      e.error_type == :access_forbidden ? :access_forbidden : :pluggy_unreachable
+    end
+  end
+
+  # Two connections to one item would bring every transaction twice.
+  def connected_elsewhere?
+    family.pluggy_items.active.where(pluggy_item_id: pluggy_item_id).where.not(id: id).exists?
+  end
+
+  # An item from Meu Pluggy names no user, and only the owner of these
+  # credentials can create one. Any other item has to carry this family's id,
+  # since an application can hold the banks of many people.
+  def owns_upstream_item?(item)
+    return item[:clientUserId] == client_user_id if item[:clientUserId].present?
+
+    item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
+  end
+
+  def client_user_id
+    "pluggy_#{family_id}"
   end
 
   # Marks the connection after Pluggy refused its credentials, unless the user
@@ -116,7 +169,62 @@ class PluggyItem < ProviderItem
     end
   end
 
+  # A connection left with the default name takes its bank's. One the user
+  # named keeps it.
+  def name_after_institution!
+    default_names = I18n.available_locales.map { |locale| I18n.t("pluggy_items.default_connection_name", locale: locale, default: "") }
+    update!(name: institution_name) if institution_name.present? && name.in?(default_names)
+  end
+
+  def credentials_update_required?
+    requires_update?
+  end
+
+  def total_accounts_count
+    pluggy_accounts.count
+  end
+
+  def linked_accounts_count
+    pluggy_accounts.joins(:account_provider).count
+  end
+
+  def unlinked_accounts_count
+    pluggy_accounts.where.missing(:account_provider).count
+  end
+
+  def sync_status_summary
+    linked = linked_accounts_count
+    unlinked = unlinked_accounts_count
+    return I18n.t("pluggy_items.sync_status.no_accounts") if linked + unlinked == 0
+    return I18n.t("pluggy_items.sync_status.synced", count: linked) if unlinked == 0
+
+    I18n.t("pluggy_items.sync_status.synced_with_setup", linked: linked, unlinked: unlinked)
+  end
+
+  def institution_display_name
+    institution_name.presence || name
+  end
+
+  # A connection is one bank.
+  def connected_institutions
+    [ institution_display_name ]
+  end
+
+  # Pluggy does not name the bank of a Meu Pluggy connection.
+  def institution_summary
+    institution_name
+  end
+
   def credentials_configured?
     client_id.present? && client_secret.present?
   end
+
+  private
+
+    def log_error(level, message, account: nil, **metadata)
+      DebugLogEntry.capture(
+        category: "provider_sync_error", level: level, message: message, source: self.class.name, provider_key: "pluggy",
+        family: family, account: account, metadata: { pluggy_item_id: id, **metadata }
+      )
+    end
 end

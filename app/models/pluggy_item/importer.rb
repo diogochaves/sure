@@ -63,6 +63,7 @@ class PluggyItem::Importer
       connector = item["connector"] || {}
       while_same_item do
         pluggy_item.update!(raw_payload: accounts_data, raw_institution_payload: connector, **institution_attributes(connector))
+        pluggy_item.name_after_institution!
       end
     end
 
