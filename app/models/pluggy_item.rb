@@ -63,6 +63,27 @@ class PluggyItem < ProviderItem
     PluggyItem::Importer.new(self, sync_start_date: sync_start_date).import
   end
 
+  # Then this, for the linked accounts the user has not disabled.
+  def process_accounts
+    pluggy_accounts.joins(:account).merge(Account.visible).map do |pluggy_account|
+      PluggyAccount::Processor.new(pluggy_account).process
+    end
+  end
+
+  # And this last, to work out each account's balances from its new entries.
+  def schedule_account_syncs(parent_sync: nil, window_start_date: nil, window_end_date: nil)
+    accounts.visible.map do |account|
+      account.sync_later(parent_sync: parent_sync, window_start_date: window_start_date, window_end_date: window_end_date)
+      { success: true }
+    rescue => e
+      DebugLogEntry.capture(
+        category: "provider_sync_error", level: "error", message: "Pluggy account sync could not be scheduled", source: self.class.name,
+        provider_key: "pluggy", family: family, account: account, metadata: { pluggy_item_id: id, error_class: e.class.name, error: e.message }
+      )
+      { success: false }
+    end
+  end
+
   def pluggy_provider
     PluggyItem::Provider.new(self)
   end
