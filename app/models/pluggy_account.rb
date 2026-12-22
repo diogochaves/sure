@@ -18,6 +18,11 @@ class PluggyAccount < ProviderAccount
   validates :account_id, presence: true, uniqueness: { scope: :pluggy_item_id }
   validates :name, :currency, presence: true
 
+  # Pluggy has two types of account, BANK and CREDIT, and CREDIT is a card.
+  def credit_card?
+    account_type == "CREDIT"
+  end
+
   # The entries its transactions were booked as. The account it is linked to
   # can also hold some from an earlier connection to the same bank.
   def booked_entries
