@@ -51,14 +51,34 @@ class PluggyItemsController < ProviderItemsController
     end
   end
 
-  # The token Pluggy Connect opens with, made with the credentials in the form.
+  # The item is deleted at Pluggy before anything is removed here, so when
+  # Pluggy cannot be reached the user can simply try again.
+  def destroy
+    upstream_item_id = @item.pluggy_item_id
+    result = @item.delete_upstream_item
+    return redirect_to accounts_path, alert: t(".pluggy_unreachable"), status: :see_other if result == :unreachable
+    # Another Item ID saved meanwhile is another bank, and was not deleted.
+    return redirect_to accounts_path, alert: t(".connection_changed"), status: :see_other if @item.reload.pluggy_item_id != upstream_item_id
+
+    super
+    # Gone from Sure, but the user still has something to do.
+    flash.alert = t(".login_kept") if result == :refused && @item.scheduled_for_deletion?
+  end
+
+  # The token Pluggy Connect opens with, made with the credentials in the
+  # form or, to reconnect, with those of the connection.
   def connect_token
-    item = family_items.build(params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret))
-    copy_credentials(item, from: params.dig(:pluggy_item, :credentials_from))
+    reconnecting = params.dig(:pluggy_item, :reconnect).present?
+    if reconnecting
+      item = family_items.active.find(params[:pluggy_item][:reconnect])
+    else
+      item = family_items.build(params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret))
+      copy_credentials(item, from: params.dig(:pluggy_item, :credentials_from))
+    end
     return render json: { error: t("pluggy_items.errors.credentials_required") }, status: :unprocessable_entity unless item.credentials_configured?
 
     response.headers["Cache-Control"] = "no-store"
-    render json: { access_token: item.pluggy_provider.connect_token(client_user_id: item.client_user_id) }
+    render json: { access_token: item.pluggy_provider.connect_token(client_user_id: item.client_user_id, reconnect: reconnecting) }
   rescue Provider::Pluggy::Error => e
     DebugLogEntry.capture(
       category: "provider_sync_error", level: "warn", message: "Pluggy Connect token failed", source: self.class.name,

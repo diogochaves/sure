@@ -40,6 +40,12 @@ class PluggyItem < ProviderItem
   # Item IDs are UUIDs, compared as text to tell whether one is connected.
   normalizes :pluggy_item_id, with: ->(value) { value.strip.downcase.presence }
 
+  before_update :forget_connector, if: :will_save_change_to_pluggy_item_id?
+
+  # For a connection deleted with its family, which goes whatever Pluggy
+  # answers. After PluggyItemsController#destroy there is nothing left to delete.
+  before_destroy :delete_upstream_item
+
   belongs_to :family
   has_one_attached :logo, dependent: :purge_later
   has_many :pluggy_accounts, dependent: :destroy
@@ -129,6 +135,33 @@ class PluggyItem < ProviderItem
       log_error("warn", "Pluggy could not check an Item ID", error_type: e.error_type)
       e.error_type == :access_forbidden ? :access_forbidden : :pluggy_unreachable
     end
+  end
+
+  # Whether Pluggy Connect can log in to this connection's bank again. A Meu
+  # Pluggy item is renewed in Meu Pluggy instead. Unknown, and so false, until
+  # the first sync has read the item.
+  def reconnectable?
+    connector_id.present? && !from_meu_pluggy?
+  end
+
+  # Deletes at Pluggy an item Pluggy Connect created. One from Meu Pluggy
+  # belongs to the user's own account there, and stays: nothing is asked
+  # about it. For any other, Pluggy is asked first, since the item may not have
+  # been read yet.
+  # @return [Symbol] :done, also when there is nothing to delete; :refused when
+  #   Pluggy does not accept the credentials, so trying again would not help;
+  #   :unreachable for anything else
+  def delete_upstream_item
+    return :done if from_meu_pluggy? || pluggy_item_id.blank?
+    return :refused unless credentials_configured?
+
+    pluggy_provider.delete_item unless pluggy_provider.get_item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
+    :done
+  rescue Provider::Pluggy::Error => e
+    return :done if e.error_type == :not_found
+
+    log_error("warn", "Could not delete a connection's item at Pluggy", error_type: e.error_type)
+    e.error_type.in?(%i[unauthorized client_secret_expired]) ? :refused : :unreachable
   end
 
   # Two connections to one item would bring every transaction twice.
@@ -255,6 +288,22 @@ class PluggyItem < ProviderItem
   end
 
   private
+
+    # The connector the last sync read.
+    def connector_id
+      raw_institution_payload.to_h["id"]&.to_i
+    end
+
+    def from_meu_pluggy?
+      connector_id == MEU_PLUGGY_CONNECTOR_ID
+    end
+
+    # Another Item ID can be another bank's, or not from Meu Pluggy. Written
+    # even when it was loaded empty: a sync may have filled it since.
+    def forget_connector
+      raw_institution_payload_will_change!
+      self.raw_institution_payload = nil
+    end
 
     def log_error(level, message, account: nil, **metadata)
       DebugLogEntry.capture(
