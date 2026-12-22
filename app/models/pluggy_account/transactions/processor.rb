@@ -13,6 +13,11 @@ class PluggyAccount::Transactions::Processor
   # interest and dividends (0306), which are income.
   FUNDS_MOVEMENT_CATEGORY = /\A(?:04(?!01)|03(?!06))\d{6}\z/
 
+  # A card authorization posts within days. One still pending after this long
+  # is a leftover: banks keep the whole amount of a purchase in installments
+  # pending next to the installments that posted.
+  STALE_AUTHORIZATION_AGE = 30.days
+
   def initialize(pluggy_account)
     @pluggy_account = pluggy_account
   end
@@ -50,7 +55,12 @@ class PluggyAccount::Transactions::Processor
 
     # The rows this import books.
     def rows
-      @rows ||= snapshot.reject { |row| pending?(row) && !include_pending? }
+      @rows ||= snapshot.reject { |row| pending?(row) && (!include_pending? || stale_authorization?(row)) }
+    end
+
+    def stale_authorization?(row)
+      date = parse_date(row[:date])
+      credit_card? && date.present? && date < STALE_AUTHORIZATION_AGE.ago.to_date
     end
 
     def snapshot
@@ -86,7 +96,12 @@ class PluggyAccount::Transactions::Processor
       date = parse_date(row[:date])
       return if amount.nil? || date.nil?
 
+      date = installments.booking_date(row, date) if credit_card?
       { amount: round_money(amount, currency), currency: currency, date: date }
+    end
+
+    def installments
+      @installments ||= PluggyAccount::Transactions::Installments.new(snapshot)
     end
 
     # A purchase in another currency is booked at what the account was charged
@@ -155,8 +170,11 @@ class PluggyAccount::Transactions::Processor
       { "fx_from" => row[:currencyCode], "fx_amount" => parse_decimal(row[:amount])&.then { |amount| round_money(amount, row[:currencyCode]).to_s } }
     end
 
+    # Pluggy keeps a card's purchases pending until their bill closes. One
+    # already on a bill is spending like any other, so only an authorization
+    # without a bill counts as pending.
     def pending?(row)
-      row[:status] == "PENDING"
+      row[:status] == "PENDING" && !(credit_card? && row.dig(:creditCardMetadata, :billPostDate).present?)
     end
 
     # PLUGGY_INCLUDE_PENDING when set, else the instance's own setting.

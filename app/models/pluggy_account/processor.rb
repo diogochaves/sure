@@ -51,6 +51,7 @@ class PluggyAccount::Processor
         return false
       end
 
+      exclude_stale_authorizations if credit_card?
       pluggy_account.update!(transactions_synced_at: Time.current)
       true
     end
@@ -59,8 +60,25 @@ class PluggyAccount::Processor
       pluggy_account.raw_transactions_payload.nil?
     end
 
+    def credit_card?
+      account.accountable_type == "CreditCard"
+    end
+
+    # An authorization imported while it was recent and never posted. The
+    # exclusion is marked as automatic, so posting it later brings it back.
+    def exclude_stale_authorizations
+      days = PluggyAccount::Transactions::Processor::STALE_AUTHORIZATION_AGE.in_days.to_i
+      Entry.auto_exclude_stale_pending(account: account, days: days, mark: true)
+    end
+
     # Pluggy reports what a card owes as a positive balance, as Sure does. A
     # loan is negated to match.
+    #
+    # A card's balance is the limit in use, which already counts the
+    # installments of the coming bills. Sure books those on their own days and
+    # adds each to the balance then, so today's balance is Pluggy's less them.
+    # When the card was not read, or not all of it was booked, they are not
+    # all known, and nothing changes.
     #
     # The balance is also kept as today's anchor, which the history is worked
     # out from. Where the instance reuses anchors, one from an earlier day
@@ -68,15 +86,23 @@ class PluggyAccount::Processor
     # complete import can tell.
     def update_balance(today, complete:)
       balance = pluggy_account.current_balance
-      return if balance.nil?
+      return if balance.nil? || (credit_card? && !complete)
 
       balance = -balance if account.accountable_type == "Loan"
+      balance -= coming_installments_total(today) if credit_card?
       # The import may have left an unsaved entry in the loaded list, which
       # saving the account would validate.
       account.entries.reset
       account.update!(balance: balance, cash_balance: balance)
       result = account.set_current_balance(balance, date: today, schedule_sync: false, reuse_explained_anchor: complete)
       raise result.error unless result.success?
+    end
+
+    # The same entries Account#projected_balance_money adds back, as far as
+    # Pluggy knows them.
+    def coming_installments_total(today)
+      account.entries.where(source: "pluggy", entryable_type: "Transaction", currency: account.currency)
+             .where("entries.date > ?", today).excluding_pending.sum(:amount)
     end
 
     def log(message, **metadata)
