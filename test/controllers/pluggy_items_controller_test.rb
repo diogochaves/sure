@@ -1,0 +1,175 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The routes and flows every provider on the kit shares are covered by
+# PluggyItemsProviderKitTest; these are Pluggy's own.
+class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    sign_in users(:family_admin)
+    SyncJob.stubs(:perform_later)
+    @family = families(:dylan_family)
+    @item = pluggy_items(:one)
+  end
+
+  test "a new connection is checked with Pluggy, saved for its owner and synced" do
+    stub_upstream_item(clientUserId: "pluggy_#{@family.id}")
+
+    assert_difference [ "PluggyItem.count", "Sync.count" ], 1 do
+      post pluggy_items_url, params: { pluggy_item: new_item_params }
+    end
+
+    item = @family.pluggy_items.find_by!(pluggy_item_id: "item-itau")
+    # The accounts page opens on the new connection, where its setup shows up.
+    assert_redirected_to accounts_path(anchor: ActionView::RecordIdentifier.dom_id(item))
+    assert_equal users(:family_admin), item.owner
+    assert_equal %w[client secret], [ item.client_id, item.client_secret ]
+  end
+
+  test "a connection without a name gets the default one" do
+    stub_upstream_item(connector: { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID })
+
+    post pluggy_items_url, params: { pluggy_item: new_item_params(name: "") }
+
+    assert_equal "Pluggy connection", @family.pluggy_items.find_by!(pluggy_item_id: "item-itau").name
+  end
+
+  test "a connection that fails the check is not saved, and the form keeps all but the secret" do
+    stub_upstream_item(clientUserId: "pluggy_someone-else")
+
+    assert_no_difference "PluggyItem.count" do
+      post pluggy_items_url, params: { pluggy_item: new_item_params }, as: :turbo_stream
+    end
+
+    assert_response :unprocessable_entity
+    assert_select "turbo-stream[action=replace][target=pluggy-providers-panel]"
+    assert_includes response.body, I18n.t("pluggy_items.errors.item_not_owned")
+    assert_includes response.body, %(value="item-itau")
+    assert_includes response.body, %(value="client")
+    assert_not_includes response.body, %(value="secret")
+  end
+
+  test "a rename keeps the stored credentials and does not ask Pluggy" do
+    Provider::Pluggy.expects(:get_item).never
+
+    patch pluggy_item_url(@item), params: { pluggy_item: { name: "Nubank PF", client_id: "", client_secret: "" } }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal [ "Nubank PF", "test_client", "test_secret" ], @item.reload.values_at(:name, :client_id, :client_secret)
+  end
+
+  test "a new secret or Item ID is checked with Pluggy before it is saved, then synced" do
+    stub_upstream_item(clientUserId: "pluggy_someone-else")
+    assert_no_difference "Sync.count" do
+      patch pluggy_item_url(@item), params: { pluggy_item: { pluggy_item_id: "item-new" } }, as: :turbo_stream
+    end
+    assert_includes response.body, I18n.t("pluggy_items.errors.item_not_owned")
+    assert_equal "item-1", @item.reload.pluggy_item_id
+
+    stub_upstream_item(clientUserId: "pluggy_#{@family.id}")
+    assert_difference "Sync.count", 1 do
+      patch pluggy_item_url(@item), params: { pluggy_item: { client_secret: "new_secret" } }, as: :turbo_stream
+    end
+    assert_equal %w[test_client new_secret item-1], @item.reload.values_at(:client_id, :client_secret, :pluggy_item_id)
+  end
+
+  test "the Item ID cannot change while the connection is syncing" do
+    @item.syncs.create!(status: "syncing")
+    Provider::Pluggy.expects(:get_item).never
+
+    patch pluggy_item_url(@item), params: { pluggy_item: { pluggy_item_id: "item-new" } }, as: :turbo_stream
+
+    assert_includes response.body, I18n.t("pluggy_items.errors.item_syncing")
+    assert_equal "item-1", @item.reload.pluggy_item_id
+  end
+
+  test "a sync that starts while Pluggy answers keeps the Item ID it is reading" do
+    Provider::Pluggy.stubs(:get_item).with { @item.syncs.create!(status: "syncing") }.returns({ clientUserId: "pluggy_#{@family.id}" }.with_indifferent_access)
+
+    patch pluggy_item_url(@item), params: { pluggy_item: { pluggy_item_id: "item-new" } }, as: :turbo_stream
+
+    assert_includes response.body, I18n.t("pluggy_items.errors.item_syncing")
+    assert_equal "item-1", @item.reload.pluggy_item_id
+  end
+
+  test "an Item ID another request connected after the check is refused when saving" do
+    PluggyItem.any_instance.stubs(:upstream_item_problem).returns(nil)
+    other = @family.pluggy_items.create!(name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau")
+
+    assert_no_difference [ "PluggyItem.count", "Sync.count" ] do
+      post pluggy_items_url, params: { pluggy_item: new_item_params(pluggy_item_id: "item-1") }, as: :turbo_stream
+      assert_includes response.body, I18n.t("pluggy_items.errors.item_already_connected")
+
+      patch pluggy_item_url(other), params: { pluggy_item: { pluggy_item_id: "item-1" } }, as: :turbo_stream
+      assert_includes response.body, I18n.t("pluggy_items.errors.item_already_connected")
+    end
+    assert_equal "item-itau", other.reload.pluggy_item_id
+  end
+
+  test "adding an account leads to the Pluggy panel in Bank sync" do
+    get select_accounts_pluggy_items_url(accountable_type: "Depository"), headers: { "Turbo-Frame" => "modal" }
+    assert_select "turbo-frame#modal a[href=?]", settings_providers_path(pluggy: 1)
+
+    get select_accounts_pluggy_items_url(accountable_type: "Depository")
+    assert_redirected_to settings_providers_path(pluggy: 1)
+
+    get settings_providers_url(pluggy: 1)
+    assert_select "details#pluggy-connection[data-controller=auto-open][data-auto-open-param-value=pluggy]"
+  end
+
+  test "Pluggy is offered once for a new account, and once per connection for an existing one" do
+    itau = @family.pluggy_items.create!(name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau")
+
+    get new_depository_url(step: "method_select")
+    assert_select "a[href*=?]", "pluggy_items/select_accounts", count: 1
+
+    account = @family.accounts.create!(name: "Manual", balance: 0, currency: "BRL", accountable: Depository.new, owner: users(:family_admin))
+    get select_provider_account_url(account)
+    [ @item, itau ].each do |item|
+      assert_select "a[href=?]", select_existing_account_pluggy_items_path(account_id: account.id, pluggy_item_id: item.id)
+    end
+  end
+
+  test "an existing account is linked to the chosen connection's account, named as a sync names it" do
+    newer = @family.pluggy_items.create!(name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau")
+    account = @family.accounts.create!(name: "Manual", balance: 0, currency: "BRL", accountable: Depository.new, owner: users(:family_admin))
+    Provider::Pluggy.expects(:get_accounts).with(has_entries(item_id: "item-1"))
+      .returns([ { "id" => "acc-nu", "name" => "NU PAGAMENTOS SA", "type" => "BANK", "currencyCode" => "BRL", "balance" => 10 } ])
+
+    post link_existing_account_pluggy_items_url, params: { pluggy_item_id: @item.id, account_id: account.id, provider_account_id: "acc-nu", pluggy_account_id: "acc-nu" }
+
+    linked = @item.pluggy_accounts.find_by!(account_id: "acc-nu")
+    assert_equal account, linked.current_account
+    assert_equal "Test Pluggy · Account", linked.name
+    assert_empty newer.pluggy_accounts
+  end
+
+  test "the setup form starts each account on the type Pluggy gives it" do
+    savings = @item.pluggy_accounts.create!(account_id: "savings", name: "Poupança", account_type: "BANK", currency: "BRL", raw_payload: { "subtype" => "SAVINGS_ACCOUNT" })
+    card = @item.pluggy_accounts.create!(account_id: "card", name: "Cartão", account_type: "CREDIT", currency: "BRL")
+
+    get setup_accounts_pluggy_item_url(@item)
+
+    assert_response :success
+    assert_equal "savings", css_select("input[name='account_subtypes[#{savings.id}]']").first["value"]
+    assert_equal "Depository", css_select("input[name='account_types[#{savings.id}]']").first["value"]
+    assert_equal "CreditCard", css_select("input[name='account_types[#{card.id}]']").first["value"]
+  end
+
+  test "a member who is not an admin cannot add a connection" do
+    sign_in users(:family_member)
+    Provider::Pluggy.expects(:get_item).never
+
+    assert_no_difference("PluggyItem.count") { post pluggy_items_url, params: { pluggy_item: new_item_params } }
+  end
+
+  private
+
+    def new_item_params(**overrides)
+      { name: "Itaú", client_id: "client", client_secret: "secret", pluggy_item_id: "item-itau" }.merge(overrides)
+    end
+
+    def stub_upstream_item(**attributes)
+      Provider::Pluggy.stubs(:get_item).returns({ id: "item-itau", connector: { id: 201 } }.merge(attributes).with_indifferent_access)
+    end
+end

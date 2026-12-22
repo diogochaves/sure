@@ -38,6 +38,19 @@ class PluggyItem < ProviderItem
   validates :name, presence: true
   validates :client_id, :client_secret, presence: true, on: :create
 
+  scope :active, -> { where(scheduled_for_deletion: false) }
+  scope :syncable, -> { active }
+  scope :ordered, -> { order(created_at: :desc) }
+  scope :with_credentials, -> { where.not(client_id: [ nil, *BLANK_TOKEN_SENTINELS ]).where.not(client_secret: [ nil, *BLANK_TOKEN_SENTINELS ]) }
+
+  # The family's connection with this id or, without one, its only connection.
+  def self.resolve_for(family:, pluggy_item_id: nil)
+    items = family.pluggy_items.active.with_credentials
+    return items.find_by(id: pluggy_item_id) if pluggy_item_id.present?
+
+    items.first if items.one?
+  end
+
   # Why the bank behind an item, as the API returns it, needs the user, or nil
   # while Pluggy can keep updating it. Pluggy still answers with what it read
   # last, so this does not fail the sync.
@@ -84,8 +97,88 @@ class PluggyItem < ProviderItem
     end
   end
 
+  # Why this connection's Item ID cannot be used with its credentials, as a
+  # key under pluggy_items.errors, or nil when it can.
+  def upstream_item_problem
+    return :item_id_required if pluggy_item_id.blank?
+    return :credentials_required unless credentials_configured?
+    return :item_already_connected if connected_elsewhere?
+
+    owns_upstream_item?(pluggy_provider.get_item) ? nil : :item_not_owned
+  rescue ::Provider::Pluggy::AuthenticationError => e
+    e.error_type == :client_secret_expired ? :client_secret_expired : :invalid_credentials
+  rescue ::Provider::Pluggy::Error => e
+    e.error_type == :not_found ? :item_not_found : :pluggy_unreachable
+  rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
+    :pluggy_unreachable
+  end
+
+  # Two connections to one item would bring every transaction twice.
+  def connected_elsewhere?
+    family.pluggy_items.active.where(pluggy_item_id: pluggy_item_id).where.not(id: id).exists?
+  end
+
+  # An item from Meu Pluggy names no user, and only the owner of these
+  # credentials can create one. Any other item has to carry this family's id,
+  # since an application can hold the banks of many people.
+  def owns_upstream_item?(item)
+    return item[:clientUserId] == client_user_id if item[:clientUserId].present?
+
+    item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
+  end
+
+  def client_user_id
+    "pluggy_#{family_id}"
+  end
+
   def pluggy_provider
     PluggyItem::Provider.new(self)
+  end
+
+  # A connection left with the default name takes its bank's. One the user
+  # named keeps it.
+  def name_after_institution!
+    default_names = I18n.available_locales.map { |locale| I18n.t("pluggy_items.default_connection_name", locale: locale, default: "") }
+    update!(name: institution_name) if institution_name.present? && name.in?(default_names)
+  end
+
+  def credentials_update_required?
+    requires_update?
+  end
+
+  def total_accounts_count
+    pluggy_accounts.count
+  end
+
+  def linked_accounts_count
+    pluggy_accounts.joins(:account_provider).count
+  end
+
+  def unlinked_accounts_count
+    pluggy_accounts.where.missing(:account_provider).count
+  end
+
+  def sync_status_summary
+    linked = linked_accounts_count
+    unlinked = unlinked_accounts_count
+    return I18n.t("pluggy_items.sync_status.no_accounts") if linked + unlinked == 0
+    return I18n.t("pluggy_items.sync_status.synced", count: linked) if unlinked == 0
+
+    I18n.t("pluggy_items.sync_status.synced_with_setup", linked: linked, unlinked: unlinked)
+  end
+
+  def institution_display_name
+    institution_name.presence || name
+  end
+
+  # A connection is one bank.
+  def connected_institutions
+    [ institution_display_name ]
+  end
+
+  # Pluggy does not name the bank of a Meu Pluggy connection.
+  def institution_summary
+    institution_name
   end
 
   def credentials_configured?

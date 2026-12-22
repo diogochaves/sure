@@ -66,4 +66,69 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert_difference(-> { DebugLogEntry.where(provider_key: "pluggy", level: "error").count }, 1) { results = item.schedule_account_syncs }
     assert_equal [ false, true ], results.pluck(:success)
   end
+
+  test "an Item ID that cannot be used says why" do
+    item = pluggy_items(:one)
+    family = item.family
+    build = ->(**attributes) { family.pluggy_items.build({ name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-2" }.merge(attributes)) }
+
+    Provider::Pluggy.expects(:get_item).never
+    assert_equal :item_id_required, build.(pluggy_item_id: " ").upstream_item_problem
+    assert_equal :credentials_required, build.(client_secret: nil).upstream_item_problem
+    assert_equal :item_already_connected, build.(pluggy_item_id: item.pluggy_item_id).upstream_item_problem
+
+    {
+      Provider::Pluggy::Error.new("x", :not_found) => :item_not_found,
+      Provider::Pluggy::Error.new("x", :fetch_failed) => :pluggy_unreachable,
+      SocketError.new("offline") => :pluggy_unreachable,
+      Provider::Pluggy::AuthenticationError.new("x", :invalid_credentials) => :invalid_credentials,
+      Provider::Pluggy::AuthenticationError.new("x", :client_secret_expired) => :client_secret_expired
+    }.each do |error, problem|
+      Provider::Pluggy.stubs(:get_item).raises(error)
+      assert_equal problem, build.().upstream_item_problem
+    end
+  end
+
+  test "an item is this family's when it carries the family's id, or comes from Meu Pluggy without one" do
+    item = pluggy_items(:one)
+    meu_pluggy = { id: PluggyItem::MEU_PLUGGY_CONNECTOR_ID }
+    owned = ->(client_user_id, connector) { item.owns_upstream_item?({ clientUserId: client_user_id, connector: connector }.with_indifferent_access) }
+
+    assert owned.("pluggy_#{item.family_id}", { id: 201 })
+    assert owned.(nil, meu_pluggy)
+    assert_not owned.("pluggy_other", { id: 201 })
+    assert_not owned.("pluggy_other", meu_pluggy)
+    assert_not owned.(nil, { id: 201 })
+  end
+
+  test "without an id, only a family's single connection is chosen" do
+    item = pluggy_items(:one)
+    assert_equal item, PluggyItem.resolve_for(family: item.family)
+
+    other = item.family.pluggy_items.create!(name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-2")
+    assert_nil PluggyItem.resolve_for(family: item.family)
+    assert_equal other, PluggyItem.resolve_for(family: item.family, pluggy_item_id: other.id)
+    assert_nil PluggyItem.resolve_for(family: families(:empty), pluggy_item_id: other.id)
+  end
+
+  test "a connection with the default name takes its bank's, and one the user named keeps it" do
+    item = pluggy_items(:one)
+    item.update!(name: "Pluggy connection", institution_name: "Itaú")
+    item.name_after_institution!
+    assert_equal "Itaú", item.name
+
+    item.update!(name: "Conta da casa")
+    item.name_after_institution!
+    assert_equal "Conta da casa", item.name
+  end
+
+  test "the status line counts the accounts still to set up" do
+    item = pluggy_items(:one)
+    assert_equal "0 synced, 1 need setup", item.sync_status_summary
+
+    AccountProvider.create!(account: accounts(:depository), provider: pluggy_accounts(:one))
+    assert_equal "1 account synced", item.sync_status_summary
+
+    assert_equal "No accounts found", create_pluggy_item(pluggy_item_id: "item-2").sync_status_summary
+  end
 end
