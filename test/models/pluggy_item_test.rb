@@ -117,6 +117,11 @@ class PluggyItemTest < ActiveSupport::TestCase
     item.name_after_institution!
     assert_equal "Itaú", item.name
 
+    # Whatever language it was added in.
+    item.update!(name: "Conexão Pluggy")
+    item.name_after_institution!
+    assert_equal "Itaú", item.name
+
     item.update!(name: "Conta da casa")
     item.name_after_institution!
     assert_equal "Conta da casa", item.name
