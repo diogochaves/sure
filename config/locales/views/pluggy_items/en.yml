@@ -14,3 +14,4 @@ en:
       unauthorized: "Pluggy did not accept the client ID and secret."
     errors:
       provider_not_configured: This Pluggy connection has no client ID and secret.
+    transaction_default_name: Transaction

@@ -1,0 +1,148 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/pluggy_test_helper"
+
+class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
+  include PluggyTestHelper
+
+  setup do
+    @pluggy_account = create_pluggy_account
+    @account = link_pluggy_account(@pluggy_account)
+    Setting.stubs(:syncs_include_pending).returns(true)
+  end
+
+  test "a bank account's money out is negative at Pluggy and positive in Sure" do
+    import row("out", amount: -42.5), row("in", amount: 100)
+
+    assert_equal 42.5, entry("out").amount
+    assert_equal(-100, entry("in").amount)
+    assert_equal [ "pluggy", "BRL" ], entry("out").values_at(:source, :currency)
+  end
+
+  test "a card's purchase is positive on both sides" do
+    use_a_card
+    import row("purchase", amount: 75), row("payment", amount: -150)
+
+    assert_equal 75, entry("purchase").amount
+    assert_equal(-150, entry("payment").amount)
+  end
+
+  test "importing the same rows again updates them, without doubling" do
+    import row("tx", amount: -10, status: "PENDING", category: "Food")
+    assert_predicate entry("tx").transaction, :pending?
+
+    import row("tx", amount: -12, status: "POSTED")
+
+    assert_equal 12, entry("tx").amount
+    assert_not_predicate entry("tx").transaction, :pending?
+    assert_not entry("tx").transaction.extra["pluggy"].key?("category"), "a field Pluggy stopped sending is gone"
+    assert_equal 1, @account.entries.count
+  end
+
+  test "money is rounded to its currency's precision, so it matches what the user typed" do
+    typed = @account.entries.create!(name: "Mercado", date: "2026-12-10", amount: 55.90, currency: "BRL", entryable: Transaction.new)
+
+    import row("tx", amount: -55.900000000001)
+
+    assert_equal "tx", typed.reload.external_id
+    assert_equal 1, @account.entries.count
+  end
+
+  test "a row takes over the entry typed ahead for it" do
+    scheduled = @account.entries.create!(name: "Aluguel", date: "2026-12-10", amount: 1500, currency: "BRL",
+                                         entryable: Transaction.new, created_at: Time.zone.local(2026, 12, 1))
+
+    import row("rent", amount: -1500, date: "2026-12-11T12:00:00.000Z")
+
+    assert_equal [ "rent", Date.new(2026, 12, 11) ], scheduled.reload.values_at(:external_id, :date)
+    assert_equal 1, @account.entries.count
+  end
+
+  test "a posted row does not take over another purchase's pending entry of the same amount" do
+    pending = row("auth-a", amount: -80, status: "PENDING", date: "2026-12-08T12:00:00.000Z")
+    import pending
+    import pending, row("post-b", amount: -80)
+
+    assert_equal 2, @account.entries.count
+    assert_predicate entry("auth-a").transaction, :pending?
+  end
+
+  test "pending rows follow the instance's setting, which PLUGGY_INCLUDE_PENDING overrides" do
+    rows = [ row("posted"), row("pending", status: "PENDING") ]
+    { [ true, nil ] => 2, [ false, nil ] => 1, [ false, true ] => 2, [ true, false ] => 1 }.each do |(setting, override), count|
+      Setting.stubs(:syncs_include_pending).returns(setting)
+      Rails.configuration.x.pluggy.stubs(:include_pending).returns(override)
+
+      assert_equal count, import(*rows)[:imported], [ setting, override ].inspect
+    end
+  end
+
+  test "a row is read on the family's day, and a date with no time as written" do
+    Time.use_zone("America/Sao_Paulo") do
+      {
+        "2026-12-06T03:00:00.000Z" => "2026-12-06",
+        "2026-12-06T02:59:59.999Z" => "2026-12-05",
+        "2026-12-06T00:00:00.001Z" => "2026-12-06",
+        "2026-12-06" => "2026-12-06"
+      }.each_with_index do |(sent, booked), index|
+        import row("tx-#{index}", date: sent)
+        assert_equal Date.parse(booked), entry("tx-#{index}").date, sent
+      end
+    end
+  end
+
+  test "the name joins the merchant to the bank's description when they differ" do
+    {
+      { description: "PAGO NETFLIX SERV", merchant: { name: "Netflix" } } => "Netflix - PAGO NETFLIX SERV",
+      { description: "NETFLIX", merchant: { name: "Netflix" } } => "NETFLIX",
+      { description: "", merchant: { name: "Padaria" } } => "Padaria",
+      { description: "PIX ENVIADO" } => "PIX ENVIADO",
+      { description: "" } => I18n.t("pluggy_items.transaction_default_name")
+    }.each_with_index do |(attributes, name), index|
+      import row("tx-#{index}", **attributes)
+      assert_equal name, entry("tx-#{index}").name
+    end
+  end
+
+  test "a row that can never be booked is skipped without failing the account" do
+    result = import row("ok"), row("no-amount", amount: nil), row("no-date", date: nil), row(nil)
+
+    assert result[:success]
+    assert_equal [ 1, [ "no-amount", "no-date", nil ] ], result.values_at(:imported, :skipped_ids)
+  end
+
+  test "a row that raises fails the account, and the others are booked" do
+    Account::ProviderImportAdapter.any_instance.stubs(:import_transaction).raises(ActiveRecord::RecordInvalid).then.returns(true)
+
+    result = import row("bad"), row("good")
+
+    assert_not result[:success]
+    assert_equal [ 1, "bad" ], [ result[:imported], result[:errors].sole[:transaction_id] ]
+  end
+
+  test "an account with no snapshot books nothing" do
+    @pluggy_account.update!(raw_transactions_payload: nil)
+
+    assert_equal 0, PluggyAccount::Transactions::Processor.new(@pluggy_account).process[:total]
+  end
+
+  private
+
+    def use_a_card
+      @pluggy_account.update!(account_type: "CREDIT")
+    end
+
+    def import(*rows)
+      @pluggy_account.update!(raw_transactions_payload: rows)
+      PluggyAccount::Transactions::Processor.new(@pluggy_account).process
+    end
+
+    def row(id, **attributes)
+      { id: id, amount: -10, currencyCode: "BRL", status: "POSTED", date: "2026-12-10T12:00:00.000Z", description: "Compra" }.merge(attributes)
+    end
+
+    def entry(external_id)
+      @account.entries.find_by!(external_id: external_id)
+    end
+end
