@@ -28,6 +28,12 @@ class Provider::PluggyAdapterTest < ActiveSupport::TestCase
     assert_includes config[:existing_account_path].call("acc-1"), "account_id=acc-1"
   end
 
+  test "the entries follow the user's language" do
+    config = I18n.with_locale(:"pt-BR") { Provider::PluggyAdapter.connection_configs(family: families(:dylan_family)) }.last
+
+    assert_equal "Conectar via Test Pluggy", config[:description]
+  end
+
   test "an account's bank is the one Pluggy names, else the connection's name" do
     item = pluggy_items(:one)
     adapter = Provider::PluggyAdapter.new(pluggy_accounts(:one))
