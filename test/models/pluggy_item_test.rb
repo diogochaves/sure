@@ -101,6 +101,56 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert_not owned.(nil, { id: 201 })
   end
 
+  test "only a bank connected through Pluggy Connect can be reconnected" do
+    item = pluggy_items(:one)
+
+    assert_not item.reconnectable?
+    item.raw_institution_payload = { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID }
+    assert_not item.reconnectable?
+    item.raw_institution_payload = { "id" => 201 }
+    assert item.reconnectable?
+  end
+
+  test "an item Pluggy Connect created is deleted at Pluggy, and one from Meu Pluggy is not" do
+    item = pluggy_items(:one)
+    stub_connector(201)
+    Provider::Pluggy.expects(:delete_item).with(item_id: "item-1", client_id: "test_client", client_secret: "test_secret").once
+    assert item.delete_upstream_item
+
+    stub_connector(PluggyItem::MEU_PLUGGY_CONNECTOR_ID)
+    assert item.delete_upstream_item
+
+    # Once a sync has read that, Pluggy does not even have to answer.
+    item.update!(raw_institution_payload: { "id" => PluggyItem::MEU_PLUGGY_CONNECTOR_ID })
+    Provider::Pluggy.stubs(:get_item).raises(SocketError.new("offline"))
+    assert item.delete_upstream_item
+  end
+
+  test "deleting at Pluggy can be tried again only when Pluggy may answer later" do
+    item = pluggy_items(:one)
+    stub_connector(201)
+    {
+      Provider::Pluggy::Error.new("busy", :rate_limited) => [ false, 1 ],
+      Provider::Pluggy::Error.new("502", :fetch_failed) => [ false, 1 ],
+      SocketError.new("offline") => [ false, 1 ],
+      Provider::Pluggy::AuthenticationError.new("no", :invalid_credentials) => [ true, 1 ],
+      Provider::Pluggy::Error.new("gone", :not_found) => [ true, 0 ]
+    }.each do |error, (result, logged)|
+      Provider::Pluggy.stubs(:delete_item).raises(error)
+      assert_difference(-> { DebugLogEntry.where(provider_key: "pluggy").count }, logged) { assert_equal result, item.delete_upstream_item }
+    end
+  end
+
+  test "a connection deleted with its family goes even when Pluggy cannot be reached" do
+    item = pluggy_items(:one)
+    item.update!(raw_institution_payload: { "id" => 201 })
+    Provider::Pluggy.expects(:get_item).raises(SocketError.new("offline"))
+
+    item.destroy!
+
+    assert_not PluggyItem.exists?(item.id)
+  end
+
   test "without an id, only a family's single connection is chosen" do
     item = pluggy_items(:one)
     assert_equal item, PluggyItem.resolve_for(family: item.family)
@@ -156,4 +206,10 @@ class PluggyItemTest < ActiveSupport::TestCase
 
     assert_equal "No accounts found", create_pluggy_item(pluggy_item_id: "item-2").sync_status_summary
   end
+
+  private
+
+    def stub_connector(id)
+      Provider::Pluggy.stubs(:get_item).returns({ connector: { id: id } }.with_indifferent_access)
+    end
 end

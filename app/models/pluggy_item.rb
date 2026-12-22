@@ -39,6 +39,10 @@ class PluggyItem < ProviderItem
 
   normalizes :pluggy_item_id, with: ->(value) { value.strip.presence }
 
+  # For a connection deleted with its family, which goes whatever Pluggy
+  # answers. PluggyItemsController#destroy has already done this.
+  before_destroy :delete_upstream_item, if: :reconnectable?
+
   belongs_to :family
   has_many :pluggy_accounts, dependent: :destroy
   has_many :accounts, through: :pluggy_accounts
@@ -122,6 +126,36 @@ class PluggyItem < ProviderItem
     e.error_type == :not_found ? :item_not_found : :pluggy_unreachable
   rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError
     :pluggy_unreachable
+  end
+
+  # Whether Pluggy Connect can log in to this connection's bank again. A Meu
+  # Pluggy item is renewed in Meu Pluggy instead. Unknown, and so false, until
+  # the first sync has read the item.
+  def reconnectable?
+    !connector_id.in?([ nil, MEU_PLUGGY_CONNECTOR_ID ])
+  end
+
+  # Deletes at Pluggy an item Pluggy Connect created. One from Meu Pluggy
+  # belongs to the user's own account there, and stays: nothing is asked
+  # about it. For any other, Pluggy is asked first, since what a sync read may
+  # be missing, or about an earlier Item ID.
+  # @return [Boolean] false when Pluggy could not be reached or was busy, so
+  #   trying again later may work. True also when it refuses for good, which
+  #   is logged: keeping the connection would not change that.
+  def delete_upstream_item
+    return true if connector_id == MEU_PLUGGY_CONNECTOR_ID || pluggy_item_id.blank? || !credentials_configured?
+
+    pluggy_provider.delete_item unless pluggy_provider.get_item.dig(:connector, :id).to_i == MEU_PLUGGY_CONNECTOR_ID
+    true
+  rescue ::Provider::Pluggy::Error, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError => e
+    error_type = e.try(:error_type)
+    return true if error_type == :not_found
+
+    DebugLogEntry.capture(
+      category: "provider_sync_error", level: "warn", message: "Could not delete the Pluggy item of connection #{id}", source: self.class.name,
+      provider_key: "pluggy", family: family, metadata: { pluggy_item_id: id, error_class: e.class.name, error_type: error_type }
+    )
+    !error_type.in?([ nil, :rate_limited, :fetch_failed ])
   end
 
   # Two connections to one item would bring every transaction twice.
@@ -210,4 +244,11 @@ class PluggyItem < ProviderItem
   def credentials_configured?
     client_id.present? && client_secret.present?
   end
+
+  private
+
+    # The connector the last sync read.
+    def connector_id
+      raw_institution_payload.to_h["id"]&.to_i
+    end
 end

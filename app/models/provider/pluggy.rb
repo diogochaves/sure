@@ -81,10 +81,16 @@ class Provider::Pluggy
       raise incomplete("Pluggy has more than #{MAX_TRANSACTION_PAGES} pages of #{description}")
     end
 
+    # Pluggy also erases the bank login it keeps and revokes the consent.
+    def delete_item(item_id:, client_id:, client_secret:)
+      request("/items/#{CGI.escape(item_id.to_s)}", verb: :delete, client_id:, client_secret:)
+    end
+
     # The token Pluggy Connect opens with. The items it creates carry
-    # `client_user_id`, which tells whose they are.
-    def connect_token(client_id:, client_secret:, client_user_id:)
-      body = { options: { clientUserId: client_user_id } }
+    # `client_user_id`, which tells whose they are. With `item_id`, it logs in
+    # to that item's bank again instead of creating one.
+    def connect_token(client_id:, client_secret:, client_user_id:, item_id: nil)
+      body = { itemId: item_id, options: { clientUserId: client_user_id } }.compact
       data = request("/connect_token", verb: :post, client_id:, client_secret:, body: body.to_json)
       data[:accessToken].presence || raise(Error.new("Pluggy connect_token returned no accessToken", :fetch_failed))
     end
@@ -175,6 +181,7 @@ class Provider::Pluggy
       # An error's message can reach the user, so it is a short sentence in
       # their language; Pluggy's own explanation goes to the log.
       def handle_response(response)
+        return {} if response.code == 204
         return decoded(response) || raise(unreadable(response)) if response.code.in?([ 200, 201 ])
 
         error_type = ERROR_TYPES.fetch(response.code, :fetch_failed)

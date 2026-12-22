@@ -20,6 +20,7 @@ function setup({ body = { access_token: "token" } } = {}) {
   const widgets = [];
   const requests = [];
   const submitted = [];
+  const rendered = [];
   const fields = { "pluggy_item[client_id]": { value: "c" }, "pluggy_item[client_secret]": { value: "s" }, "pluggy_item[credentials_from]": { value: "" } };
 
   const context = vm.createContext({
@@ -38,9 +39,10 @@ function setup({ body = { access_token: "token" } } = {}) {
     },
     fetch: (url, options) =>
       new Promise((resolve) => {
-        requests.push({ url, sent: options.body.sent, answer: () => resolve({ json: async () => body }) });
+        requests.push({ url, sent: options.body?.sent, answer: () => resolve({ ok: true, json: async () => body, text: async () => "<turbo-stream>" }) });
       }),
     console: { error() {} },
+    Turbo: { renderStreamMessage: (html) => rendered.push(html) },
     document: { querySelector: () => null },
     FormData: class {
       sent = {};
@@ -65,7 +67,7 @@ function setup({ body = { access_token: "token" } } = {}) {
     requests.shift().answer();
     await settled();
   };
-  return { instance, widgets, requests, submitted, answer };
+  return { instance, widgets, requests, submitted, rendered, answer };
 }
 
 test("the widget opens with a token for the form's credentials, and its item is submitted once", async () => {
@@ -135,4 +137,20 @@ test("a bank that approves later still has its item saved; another error saves n
 
   widgets[0].options.onError({ code: "USER_AUTHORIZATION_PENDING", data: { item: { id: "item-caixa" } } });
   assert.deepEqual(submitted, ["item-caixa"]);
+});
+
+test("reconnecting opens the connection's own item, then syncs it and shows the panel", async () => {
+  const { instance, widgets, requests, submitted, rendered, answer } = setup();
+  Object.assign(instance, { reconnectIdValue: "connection-1", updateItemValue: "item-1", syncUrlValue: "/sync" });
+
+  instance.reconnect();
+  assert.deepEqual({ ...requests[0].sent }, { "pluggy_item[reconnect]": "connection-1" });
+  await answer();
+  assert.equal(widgets[0].options.updateItem, "item-1");
+
+  widgets[0].options.onSuccess({ item: { id: "item-1" } });
+  assert.equal(requests[0].url, "/sync");
+  await answer();
+  assert.deepEqual(rendered, ["<turbo-stream>"]);
+  assert.deepEqual(submitted, []);
 });

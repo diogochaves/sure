@@ -18,8 +18,13 @@ class PluggyItem::Provider
     ::Provider::Pluggy.get_account_transactions(account_id:, date_from:, **credentials)
   end
 
-  def connect_token
-    ::Provider::Pluggy.connect_token(client_user_id: pluggy_item.client_user_id, **credentials)
+  def delete_item
+    ::Provider::Pluggy.delete_item(item_id:, **credentials)
+  end
+
+  # @param reconnect [Boolean] logs in again to this connection's own item
+  def connect_token(reconnect: false)
+    ::Provider::Pluggy.connect_token(client_user_id: pluggy_item.client_user_id, item_id: (item_id if reconnect), **credentials)
   end
 
   private
