@@ -6,6 +6,13 @@
 class PluggyAccount::Transactions::Processor
   include PluggyAccount::DataHelpers
 
+  # Pluggy's categories have 8 digits, the first two their group (GET
+  # /categories). Money moved between the holder's own accounts (04) or in and
+  # out of investments (03) is neither spending nor income. The exceptions are
+  # a cash withdrawal (0401), which is spent where Sure cannot follow it, and
+  # interest and dividends (0306), which are income.
+  FUNDS_MOVEMENT_CATEGORY = /\A(?:04(?!01)|03(?!06))\d{6}\z/
+
   def initialize(pluggy_account)
     @pluggy_account = pluggy_account
   end
@@ -25,7 +32,8 @@ class PluggyAccount::Transactions::Processor
       errors << { transaction_id: row[:id], error: "#{e.class}: #{e.message}" }
     end
 
-    { success: errors.empty?, total: rows.size, imported: imported, skipped_ids: skipped_ids, errors: errors }
+    { success: errors.empty?, total: rows.size, imported: imported, skipped_ids: skipped_ids, errors: errors,
+      sign_mismatch_ids: rows.select { |row| sign_mismatch?(row) }.pluck(:id) }
   end
 
   private
@@ -59,6 +67,8 @@ class PluggyAccount::Transactions::Processor
         source: "pluggy",
         name: transaction_name(row).first(255),
         extra: { "pluggy" => metadata(row) },
+        # A hint: a confirmed transfer or an entry the user edited wins over it.
+        kind: ("funds_movement" if row[:categoryId].to_s.match?(FUNDS_MOVEMENT_CATEGORY)),
         # Pluggy normally keeps a transaction's id from pending to posted, so
         # a pending entry of the same amount is likely another purchase.
         allow_pending_matching: false,
@@ -72,20 +82,41 @@ class PluggyAccount::Transactions::Processor
 
     # What a row is booked with, or nil without an amount or a date.
     def booking(row)
-      amount = signed_amount(row)
+      amount, currency = charged_amount(row)
       date = parse_date(row[:date])
       return if amount.nil? || date.nil?
 
-      currency = row[:currencyCode].presence || account.currency
       { amount: round_money(amount, currency), currency: currency, date: date }
+    end
+
+    # A purchase in another currency is booked at what the account was charged
+    # for it, when Pluggy says; else in the purchase's own currency.
+    def charged_amount(row)
+      return [ signed(row[:amountInAccountCurrency]), account.currency ] if converted?(row)
+
+      [ signed(row[:amount]), row[:currencyCode].presence || account.currency ]
+    end
+
+    def converted?(row)
+      row[:currencyCode].present? && row[:currencyCode] != account.currency && parse_decimal(row[:amountInAccountCurrency]).present?
     end
 
     # In Sure, money out is positive. Pluggy signs a bank account from its
     # holder's side, where money out is negative, and a card from its bill's
     # side, where a purchase is positive (docs.pluggy.ai/docs/transactions).
-    def signed_amount(row)
-      amount = parse_decimal(row[:amount])
+    def signed(value)
+      amount = parse_decimal(value)
       amount && (credit_card? ? amount : -amount)
+    end
+
+    # Whether Pluggy's DEBIT or CREDIT disagrees with the amount's sign, which
+    # is what the row is booked by. Reported, in case a bank signs its rows
+    # the other way.
+    def sign_mismatch?(row)
+      amount = signed(row[:amount])
+      return false if amount.nil? || amount.zero?
+
+      row[:type] == (amount.positive? ? "CREDIT" : "DEBIT")
     end
 
     def credit_card?
@@ -112,8 +143,16 @@ class PluggyAccount::Transactions::Processor
         "pending" => pending?(row),
         "merchant" => merchant_name(row),
         "category" => row[:category],
-        "category_id" => row[:categoryId]
+        "category_id" => row[:categoryId],
+        **original_amount(row)
       }.compact
+    end
+
+    # What a converted purchase cost in its own currency.
+    def original_amount(row)
+      return {} unless converted?(row)
+
+      { "fx_from" => row[:currencyCode], "fx_amount" => parse_decimal(row[:amount])&.then { |amount| round_money(amount, row[:currencyCode]).to_s } }
     end
 
     def pending?(row)

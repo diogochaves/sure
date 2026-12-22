@@ -43,6 +43,9 @@ class PluggyAccount::Processor
       if result[:skipped_ids].any?
         log("Pluggy sent #{result[:skipped_ids].size} transactions without an id, an amount or a date; skipped", transaction_ids: result[:skipped_ids].first(10))
       end
+      if result[:sign_mismatch_ids].any?
+        log("Pluggy sent #{result[:sign_mismatch_ids].size} transactions whose type disagrees with their sign; booked by the sign", transaction_ids: result[:sign_mismatch_ids].first(10))
+      end
       unless result[:success]
         log("#{result[:errors].size} of #{result[:total]} Pluggy transactions could not be booked", errors: result[:errors].first(10))
         return false
