@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2081,6 +2081,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.uuid "pluggy_item_id", null: false
     t.jsonb "raw_payload"
     t.jsonb "raw_transactions_payload"
+    t.datetime "transactions_as_of"
+    t.datetime "transactions_synced_at"
+    t.date "transactions_window_start"
     t.datetime "updated_at", null: false
     t.index ["pluggy_item_id", "account_id"], name: "index_pluggy_accounts_on_item_and_account_id", unique: true
   end

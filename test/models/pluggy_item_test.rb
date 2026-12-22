@@ -24,4 +24,21 @@ class PluggyItemTest < ActiveSupport::TestCase
   test "only an admin may add a connection, since its credentials reach every bank of their application" do
     assert_not PluggyItem.member_connectable?
   end
+
+  test "the API is called with the connection's own Item ID and credentials, and only a sync waits and tries again" do
+    item = PluggyItem.new(client_id: "c", client_secret: "s", pluggy_item_id: "item-1")
+    Provider::Pluggy.expects(:new).with(client_id: "c", client_secret: "s", item_id: "item-1", retries: false)
+    item.pluggy_provider
+
+    Provider::Pluggy.expects(:new).with(client_id: "c", client_secret: "s", item_id: "item-1", retries: true)
+    PluggyItem::Importer.new(item)
+
+    assert_nil PluggyItem.new.pluggy_provider
+  end
+
+  test "a connection without credentials is not imported" do
+    PluggyItem::Importer.expects(:new).never
+
+    assert_raises(RuntimeError) { PluggyItem.new.import_latest_pluggy_data }
+  end
 end

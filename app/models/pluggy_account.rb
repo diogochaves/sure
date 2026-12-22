@@ -18,6 +18,14 @@ class PluggyAccount < ProviderAccount
   validates :account_id, presence: true, uniqueness: { scope: :pluggy_item_id }
   validates :name, :currency, presence: true
 
+  # The entries its transactions were booked as. The account it is linked to
+  # can also hold some from an earlier connection to the same bank.
+  def booked_entries
+    current_account.entries.where(source: "pluggy", entryable_type: "Transaction")
+                   .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
+                   .where("transactions.extra -> 'pluggy' ->> 'account_id' = ?", account_id)
+  end
+
   # Stores an account from the API, creating it the first time. It is looked
   # up within its connection only, so a bank connected again gets accounts of
   # its own instead of taking over the first connection's.
