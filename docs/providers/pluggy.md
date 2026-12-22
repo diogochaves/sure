@@ -58,6 +58,8 @@ Open **Settings → Bank sync → Pluggy** and add one connection for **each ban
 
 Sure checks the Item ID with Pluggy before saving, and then starts the first sync.
 
+With a **commercial Pluggy plan** there is no Item ID to copy: enter your Client ID and Client Secret, open **Have a commercial Pluggy plan?** and click **Open Pluggy Connect**. You choose the bank and log in there, and the connection is saved when it finishes. If Sure can't save it, the form comes back with the Item ID filled in: type the secret again and add it, instead of opening Pluggy Connect, which would create a second item.
+
 ### 7. Set up the accounts
 
 Nothing is created on its own. When the first sync finishes, the connection's card shows **Set Up New Accounts**: confirm which of the bank's accounts to add, and their types. Accounts that Pluggy reports later show up the same way.
@@ -103,7 +105,7 @@ Pluggy support is **alpha**. It has been used daily with checking accounts at Nu
 
 - **Investments** show only the balance Pluggy reports for the account, not the positions.
 - **A credit card payment can show up before the account that paid it**, by a day or more, and counts as income until then. Leave it as it is: when the debit arrives, Sure suggests the two as a payment, and **Confirm match** settles it.
-- **Loans** are covered by automated tests only.
+- **Pluggy Connect** and **loans** are covered by automated tests only.
 
 If you've used a bank that isn't listed, or something here is out of date, tell us.
 

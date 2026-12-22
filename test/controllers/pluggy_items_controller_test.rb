@@ -222,11 +222,52 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "CreditCard", css_select("input[name='account_types[#{card.id}]']").first["value"]
   end
 
-  test "a member who is not an admin cannot add a connection" do
+  test "Pluggy Connect gets a token for the credentials typed, or copied from a connection the user owns" do
+    @item.update!(owner: users(:family_admin))
+    identity = { client_user_id: "pluggy_#{@family.id}" }
+    Provider::Pluggy.expects(:connect_token).with(client_id: "client", client_secret: "secret", **identity).returns("token-1")
+    Provider::Pluggy.expects(:connect_token).with(client_id: "test_client", client_secret: "test_secret", **identity).returns("token-2")
+
+    post connect_token_pluggy_items_url, params: { pluggy_item: { client_id: "client", client_secret: "secret" } }
+    assert_equal "token-1", response.parsed_body["access_token"]
+    assert_equal "no-store", response.headers["Cache-Control"]
+
+    post connect_token_pluggy_items_url, params: { pluggy_item: { credentials_from: @item.id } }
+    assert_equal "token-2", response.parsed_body["access_token"]
+  end
+
+  test "without a token, Pluggy Connect gets the reason" do
+    post connect_token_pluggy_items_url, params: { pluggy_item: { client_id: "client" } }
+    assert_response :unprocessable_entity
+    assert_equal I18n.t("pluggy_items.errors.credentials_required"), response.parsed_body["error"]
+
+    Provider::Pluggy.stubs(:connect_token).raises(Provider::Pluggy::AuthenticationError.new("Pluggy did not accept them", :invalid_credentials))
+    assert_difference -> { DebugLogEntry.where(provider_key: "pluggy", family: @family).count }, 1 do
+      post connect_token_pluggy_items_url, params: { pluggy_item: { client_id: "client", client_secret: "secret" } }
+    end
+    assert_equal "Pluggy did not accept them", response.parsed_body["error"]
+  end
+
+  test "the page of providers does not ask Pluggy for a token" do
+    Provider::Pluggy.expects(:connect_token).never
+
+    get settings_providers_url
+
+    assert_select "[data-controller=pluggy][data-pluggy-token-url-value=?]", connect_token_pluggy_items_path
+  end
+
+  test "a member who is not an admin can neither add, change, delete nor open Pluggy Connect" do
     sign_in users(:family_member)
     Provider::Pluggy.expects(:get_item).never
+    Provider::Pluggy.expects(:connect_token).never
 
-    assert_no_difference("PluggyItem.count") { post pluggy_items_url, params: { pluggy_item: new_item_params } }
+    assert_no_difference "PluggyItem.active.count" do
+      post pluggy_items_url, params: { pluggy_item: new_item_params }
+      patch pluggy_item_url(@item), params: { pluggy_item: { name: "Changed" } }
+      delete pluggy_item_url(@item)
+      post connect_token_pluggy_items_url, params: { pluggy_item: { client_id: "client", client_secret: "secret" } }
+    end
+    assert_equal "Test Pluggy", @item.reload.name
   end
 
   private

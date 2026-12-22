@@ -18,6 +18,10 @@ class PluggyItem::Provider
     ::Provider::Pluggy.get_account_transactions(account_id:, date_from:, **credentials)
   end
 
+  def connect_token
+    ::Provider::Pluggy.connect_token(client_user_id: pluggy_item.client_user_id, **credentials)
+  end
+
   private
 
     attr_reader :pluggy_item
