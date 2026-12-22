@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/pluggy_test_helper"
 
 class PluggyItemTest < ActiveSupport::TestCase
+  include PluggyTestHelper
+
   test "a connection needs a name, a client id and a secret to be created" do
     item = PluggyItem.new(family: families(:dylan_family))
 
@@ -41,5 +44,26 @@ class PluggyItemTest < ActiveSupport::TestCase
     PluggyItem::Importer.expects(:new).never
 
     assert_raises(RuntimeError) { PluggyItem.new.import_latest_pluggy_data }
+  end
+
+  test "the linked accounts the user has not disabled are processed" do
+    item = create_pluggy_item
+    active, disabled, _unlinked = %w[active disabled unlinked].map { |id| create_pluggy_account(pluggy_item: item, account_id: id, raw_transactions_payload: []) }
+    link_pluggy_account(active)
+    link_pluggy_account(disabled).disable!
+
+    assert_equal [ { success: true } ], item.process_accounts
+    assert active.reload.transactions_synced_at
+    assert_nil disabled.reload.transactions_synced_at
+  end
+
+  test "an account whose sync cannot be scheduled is logged, and the others go on" do
+    item = create_pluggy_item
+    %w[a b].each { |id| link_pluggy_account(create_pluggy_account(pluggy_item: item, account_id: id)) }
+    Account.any_instance.stubs(:sync_later).raises(StandardError, "queue down").then.returns(true)
+
+    results = nil
+    assert_difference(-> { DebugLogEntry.where(provider_key: "pluggy", level: "error").count }, 1) { results = item.schedule_account_syncs }
+    assert_equal [ false, true ], results.pluck(:success)
   end
 end
