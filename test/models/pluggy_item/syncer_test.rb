@@ -29,6 +29,17 @@ class PluggyItem::SyncerTest < ActiveSupport::TestCase
     assert_equal 1, @item.unlinked_accounts_count
   end
 
+  test "a connection's warning goes in the sync's summary" do
+    PluggyItem.any_instance.stubs(:import_latest_pluggy_data).returns(success: true)
+    @item.update!(upstream_updated_at: 5.days.ago)
+
+    sync = @item.syncs.create!
+    sync.perform
+
+    assert_equal 1, sync.reload.sync_stats["data_warnings"]
+    assert_equal "Bank not updated for 5 days", sync.sync_stats["data_quality_details"].sole["message"]
+  end
+
   test "a sync takes what Pluggy answers to entries on the linked accounts" do
     bank = accounts(:depository)
     card = accounts(:credit_card)

@@ -76,6 +76,20 @@ class ProviderItem::CardComponent < ApplicationComponent
     whole_connection_visible? ? item.sync_error : self.class.partial_sync_error(item, visible_accounts)
   end
 
+  # The title and help of a connection that needs the user: now, or soon while
+  # its data still arrives. A provider says the second by answering
+  # `connection_warning` ({ code:, **values for the texts }), under its
+  # `warnings.<code>` keys. The help is optional for both.
+  # A failed sync comes before a warning: it may be why the data is old.
+  def attention
+    if item.credentials_update_required?
+      { title: card_t("requires_update"), help: card_t("requires_update_description", default: nil) }
+    elsif sync_error.blank? && (warning = item.try(:connection_warning))
+      values = warning.except(:code)
+      { title: card_t("warnings.#{warning[:code]}.title", **values), help: card_t("warnings.#{warning[:code]}.description", **values, default: nil) }
+    end
+  end
+
   # Whether the sync summary says activities are still being fetched. A viewer
   # who cannot see every account hears only about the accounts they see.
   def self.visible_activities_pending?(item, provider_accounts, visible_accounts)
