@@ -30,6 +30,7 @@ class PluggyAccount::Transactions::Processor
     imported = 0
     skipped_ids = []
     errors = []
+    follow_reissued_ids
 
     rows.each do |row|
       import_row(row) ? imported += 1 : skipped_ids << row[:id]
@@ -67,6 +68,18 @@ class PluggyAccount::Transactions::Processor
 
     def snapshot
       @snapshot ||= Array(pluggy_account.raw_transactions_payload).map(&:with_indifferent_access)
+    end
+
+    def follow_reissued_ids
+      reissued = rows.filter_map do |row|
+        next if row[:id].blank? || (booking = booking(row)).nil?
+
+        PluggyAccount::Transactions::Reissue::Row.new(
+          id: row[:id].to_s, provider_id: row[:providerId].presence, installment: card_facts(row)["installment"], name: transaction_name(row).first(255),
+          date: parse_date(row[:date]), amount: booking[:amount], currency: booking[:currency]
+        )
+      end
+      PluggyAccount::Transactions::Reissue.new(pluggy_account, rows: reissued, listed_ids: snapshot.map { |row| row[:id].to_s }).call
     end
 
     # @return [Entry, nil] nil when the row cannot be booked
@@ -207,8 +220,11 @@ class PluggyAccount::Transactions::Processor
       {
         "id" => row[:id],
         "account_id" => pluggy_account.account_id,
-        # The day Pluggy dates it on, which can differ from the entry's.
+        # What Reissue and Reconciler compare: the bank's own id, and the day
+        # and name Pluggy gave it.
+        "provider_id" => row[:providerId].presence,
         "date" => parse_date(row[:date])&.iso8601,
+        "name" => transaction_name(row).first(255),
         "pending" => pending?(row),
         "merchant" => merchant_name(row),
         "category" => row[:category],
