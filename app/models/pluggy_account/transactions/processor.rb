@@ -155,6 +155,8 @@ class PluggyAccount::Transactions::Processor
     def metadata(row)
       {
         "id" => row[:id],
+        # The day Pluggy dates it on, which Reconciler compares.
+        "date" => parse_date(row[:date])&.iso8601,
         "pending" => pending?(row),
         "merchant" => merchant_name(row),
         "category" => row[:category],

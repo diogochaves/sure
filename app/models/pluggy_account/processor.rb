@@ -51,6 +51,7 @@ class PluggyAccount::Processor
         return false
       end
 
+      PluggyAccount::Transactions::Reconciler.new(pluggy_account).reconcile
       exclude_stale_authorizations if credit_card?
       pluggy_account.update!(transactions_synced_at: Time.current)
       true
@@ -98,11 +99,13 @@ class PluggyAccount::Processor
       raise result.error unless result.success?
     end
 
-    # The same entries Account#projected_balance_money adds back, as far as
-    # Pluggy knows them.
+    # What Pluggy's balance counts ahead of its day. An installment it stopped
+    # reporting, and that the reconciler kept or left for the next sync, is no
+    # longer in its balance.
     def coming_installments_total(today)
+      gone = PluggyAccount::Transactions::Reconciler.new(pluggy_account).unreported_entries
       account.entries.where(source: "pluggy", entryable_type: "Transaction", currency: account.currency)
-             .where("entries.date > ?", today).excluding_pending.sum(:amount)
+             .where("entries.date > ?", today).where.not(id: gone.map(&:id)).excluding_pending.sum(:amount)
     end
 
     def log(message, **metadata)

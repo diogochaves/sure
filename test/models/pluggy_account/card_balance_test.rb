@@ -49,6 +49,18 @@ class PluggyAccount::CardBalanceTest < ActiveSupport::TestCase
     end
   end
 
+  # The entry of the old id stays, since the user worked on it.
+  test "an installment Pluggy stopped reporting no longer lowers the balance" do
+    open_bill = row("open-bill", 100, "2026-06-10")
+    sync 150, open_bill, row("july", 50, "2026-07-10")
+    @account.entries.find_by!(external_id: "july").update!(notes: "Presente")
+
+    sync 150, open_bill, row("july-new-id", 50, "2026-07-10")
+
+    assert @account.entries.exists?(external_id: "july")
+    assert_equal 100, @account.balance
+  end
+
   test "an authorization dated ahead stays in the balance, as it stays out of the projection" do
     Setting.stubs(:syncs_include_pending).returns(true)
     sync 100, row("authorization", 40, "2026-06-20", status: "PENDING")
