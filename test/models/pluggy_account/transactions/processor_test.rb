@@ -158,6 +158,25 @@ class PluggyAccount::Transactions::ProcessorTest < ActiveSupport::TestCase
     assert_equal [ "in", "out" ], import(*rows)[:sign_mismatch_ids]
   end
 
+  test "a card purchase already on a bill is not pending, and a bare authorization is" do
+    use_a_card
+    import row("on-bill", status: "PENDING", creditCardMetadata: { billPostDate: "2026-12-03" }), row("authorization", status: "PENDING", date: 2.days.ago.iso8601)
+
+    assert_not_predicate entry("on-bill").transaction, :pending?
+    assert_predicate entry("authorization").transaction, :pending?
+  end
+
+  test "an authorization left pending long ago is not booked on a card, and is on a bank account" do
+    old = [ row("old", status: "PENDING", date: 31.days.ago.iso8601), row("old-on-bill", status: "PENDING", date: 31.days.ago.iso8601, creditCardMetadata: { billPostDate: "2026-12-03" }) ]
+    use_a_card
+    import(*old)
+    assert_equal [ "old-on-bill" ], @account.entries.pluck(:external_id)
+
+    @pluggy_account.update!(account_type: "BANK")
+    import(*old)
+    assert_equal 2, @account.entries.count
+  end
+
   test "a row that can never be booked is skipped without failing the account" do
     result = import row("ok"), row("no-amount", amount: nil), row("no-date", date: nil), row(nil)
 
