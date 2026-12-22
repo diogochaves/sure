@@ -341,6 +341,24 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "a non-admin cannot add, change, sync or delete a connection" do
+    sign_in users(:family_member)
+    PluggyItem.any_instance.expects(:sync_later).never
+
+    assert_no_difference "PluggyItem.count" do
+      post pluggy_items_url, params: { pluggy_item: { name: "Itaú", client_id: "c", client_secret: "s", pluggy_item_id: "item-itau" } }
+      assert_redirected_to accounts_path
+      patch pluggy_item_url(@own_item), params: { pluggy_item: { name: "Changed" } }
+      assert_redirected_to accounts_path
+      post sync_pluggy_item_url(@own_item)
+      assert_redirected_to accounts_path
+      delete pluggy_item_url(@own_item)
+      assert_redirected_to accounts_path
+    end
+    assert_not_equal "Changed", @own_item.reload.name
+    assert_not @own_item.scheduled_for_deletion?
+  end
+
   test "a non-admin cannot create a connect token" do
     sign_in users(:family_member)
     Provider::Pluggy.expects(:connect_token).never

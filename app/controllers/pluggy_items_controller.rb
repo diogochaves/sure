@@ -1,5 +1,7 @@
 class PluggyItemsController < ProviderItemsController
-  before_action :require_admin!, only: :connect_token
+  # A block, since naming :require_admin! again would replace the check
+  # ProviderItemsController makes for the other actions.
+  before_action(only: :connect_token) { require_admin! }
 
   # Each Pluggy bank is its own connection, added and set up in Settings → Bank
   # sync, so linking a new account sends the user there with the Pluggy panel
