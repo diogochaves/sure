@@ -2,7 +2,8 @@
 
 # Client for the Pluggy API (pluggy.ai), which reads Brazilian banks through
 # Open Finance: an item (one bank connection), its accounts and their
-# transactions. It is made for one item, with the credentials that read it.
+# transactions, and the token Pluggy Connect opens with. It is made for one
+# item, with the credentials that read it.
 #
 # POST /auth trades the client id and secret for an API key that lasts 2 hours
 # and goes in the X-API-KEY header. The key lives as long as the client does,
@@ -87,6 +88,13 @@ class Provider::Pluggy
       query = query.merge(after: cursor)
     end
     raise incomplete("more than #{MAX_TRANSACTION_PAGES} pages of transactions")
+  end
+
+  # The token Pluggy Connect opens with. The items it creates carry
+  # `client_user_id`, which tells whose they are.
+  def connect_token(client_user_id:)
+    data = request_with_fresh_key(:post, "/connect_token", body: { options: { clientUserId: client_user_id } }.to_json)
+    data[:accessToken].presence || raise(Error.new(I18n.t("pluggy_items.api_errors.unreadable"), :unreadable))
   end
 
   # Every request carries the client secret or the API key, so a base URL

@@ -5,7 +5,7 @@ Sure sends a Content-Security-Policy (CSP) header with every page. The browser t
 ## What it allows out of the box
 
 - Scripts, styles, fonts and connections from Sure's own origin.
-- Plaid Link, so bank connections keep working.
+- Plaid Link and Pluggy Connect, so bank connections keep working.
 - PostHog, but only when analytics or the feedback survey are turned on. If `POSTHOG_HOST` contains a path (for example a reverse proxy at `https://example.com/ingest`), only its origin is allowed, so every path on that host works.
 - Images from any `https:` URL. If you use `generic_s3` storage with a plain `http://` `GENERIC_S3_ENDPOINT` (for example a local MinIO), that endpoint's origin is allowed too. Without `GENERIC_S3_FORCE_PATH_STYLE=true` the bucket subdomain of that endpoint is allowed as well.
 
