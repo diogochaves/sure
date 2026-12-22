@@ -12,13 +12,17 @@ const WIDGET_TIMEOUT = 10_000;
 // Opens Pluggy Connect from the form that adds a connection: asks the server
 // for a token with the form's credentials, then puts the Item ID the widget
 // returns into the form and submits it, so the connection is checked and
-// saved like one whose Item ID was typed.
+// saved like one whose Item ID was typed. In an existing connection's form,
+// `reconnect` logs in again to its own item, and then syncs it.
 export default class extends Controller {
   static targets = ["itemId", "error"];
   static values = {
     tokenUrl: String,
     errorMessage: String,
     includeSandbox: Boolean,
+    reconnectId: String,
+    updateItem: String,
+    syncUrl: String,
   };
 
   disconnect() {
@@ -27,8 +31,35 @@ export default class extends Controller {
     this.widget = null;
   }
 
+  open() {
+    return this.launch((form) => {
+      const body = new FormData();
+      for (const field of ["client_id", "client_secret", "credentials_from"]) {
+        const name = `pluggy_item[${field}]`;
+        const value = form.elements.namedItem(name)?.value;
+        if (value) body.append(name, value);
+      }
+      return body;
+    });
+  }
+
+  reconnect() {
+    return this.launch(
+      () => {
+        const body = new FormData();
+        body.append("pluggy_item[reconnect]", this.reconnectIdValue);
+        return body;
+      },
+      {
+        updateItem: this.updateItemValue,
+        onSuccess: () => this.sync(),
+        onError: (error) => this.fail(error),
+      },
+    );
+  }
+
   // One widget at a time: a click while one is opening or open does nothing.
-  async open() {
+  async launch(tokenRequest, options = {}) {
     if (this.launching) return;
 
     // A form removed meanwhile, or put back, is no longer in this launch.
@@ -38,7 +69,9 @@ export default class extends Controller {
     this.showMessage("");
 
     try {
-      const connectToken = await this.fetchToken();
+      const connectToken = await this.fetchToken(
+        tokenRequest(this.element.closest("form")),
+      );
       await this.loadWidget();
       if (this.launching !== launch) return;
 
@@ -50,6 +83,7 @@ export default class extends Controller {
         onClose: () => {
           this.launching = null;
         },
+        ...options,
       });
       // A modal dialog leaves the rest of the page out of reach, and closes on
       // a click outside its content, so there the widget goes in the form.
@@ -65,24 +99,12 @@ export default class extends Controller {
     }
   }
 
-  async fetchToken() {
-    const form = this.element.closest("form");
-    const body = new FormData();
-    for (const field of ["client_id", "client_secret", "credentials_from"]) {
-      const name = `pluggy_item[${field}]`;
-      const value = form.elements.namedItem(name)?.value;
-      if (value) body.append(name, value);
-    }
-
-    const response = await fetch(this.tokenUrlValue, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
-          ?.content,
-      },
+  async fetchToken(body) {
+    const response = await this.post(
+      this.tokenUrlValue,
+      "application/json",
       body,
-    });
+    );
     const data = await response.json();
     if (!data.access_token) {
       throw Object.assign(new Error("No connect token"), {
@@ -90,6 +112,18 @@ export default class extends Controller {
       });
     }
     return data.access_token;
+  }
+
+  post(url, accept, body) {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: accept,
+        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')
+          ?.content,
+      },
+      body,
+    });
   }
 
   loadWidget() {
@@ -124,6 +158,21 @@ export default class extends Controller {
     this.saved = true;
     this.itemIdTarget.value = item.id;
     this.element.closest("form").requestSubmit();
+  }
+
+  // The item kept its id, so there is nothing to save. The answer is the
+  // panel, now showing the sync.
+  async sync() {
+    try {
+      const response = await this.post(
+        this.syncUrlValue,
+        "text/vnd.turbo-stream.html",
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      Turbo.renderStreamMessage(await response.text());
+    } catch (error) {
+      this.fail(error);
+    }
   }
 
   // A bank that approves later, as Caixa does, ends in this error with the

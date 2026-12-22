@@ -75,6 +75,8 @@ A Passport account holds one person's banks, since Open Finance only shares a pe
 - **Each bank's consent** has its own expiry. When it ends, or the bank's login fails, the connection's card in Sure shows **Needs attention**. The balances stay, but stop updating. Reconnect the bank in the Carteira, then check under **Conexões na API** that it is still selected and whether its Item ID changed. If it did, enter the new one in the connection in Sure.
 - **Revogar acesso**, under **Acesso via API**, ends Sure's access to every bank at once.
 
+A bank connected through **Pluggy Connect** is renewed in Sure: open its connection in **Settings → Bank sync → Pluggy** and click **Reconnect**. Deleting such a connection also deletes it at Pluggy, with the bank login kept there; when Pluggy can't be reached, nothing is removed and you can try again. A bank from Pluggy Passport stays in your Carteira.
+
 The card also warns while the data still arrives, so you can act in time: when a bank's consent ends within 14 days, and when Pluggy has not updated the bank for 3 days. **Settings → Bank sync** shows the same.
 
 ## Common problems

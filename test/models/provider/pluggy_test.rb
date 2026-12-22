@@ -208,6 +208,22 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     assert_raises(Provider::Pluggy::Error) { Provider::Pluggy.connect_token(**CREDENTIALS, client_user_id: "pluggy_family") }
   end
 
+  test "an item is deleted, whether or not Pluggy answers with a body" do
+    [ { body: { count: 1 } }, { status: 204, body: nil } ].each do |answer|
+      stub_api("/items/item-1", verb: :delete, **answer)
+      assert_nothing_raised { Provider::Pluggy.delete_item(item_id: "item-1", **CREDENTIALS) }
+    end
+    assert_requested :delete, "#{API}/items/item-1", times: 2
+  end
+
+  test "a token to reconnect carries the item" do
+    token = stub_api("/connect_token", verb: :post, body: { accessToken: "connect-1" }, headers: { "X-API-KEY" => "key-1" })
+      .with(body: { itemId: "item-1", options: { clientUserId: "pluggy_family" } }.to_json)
+
+    Provider::Pluggy.connect_token(**CREDENTIALS, client_user_id: "pluggy_family", item_id: "item-1")
+    assert_requested token
+  end
+
   test "a token for Pluggy Connect names the family its items will belong to" do
     token = stub_api("/connect_token", verb: :post, body: { accessToken: "connect-1" }, headers: { "X-API-KEY" => "key-1" })
       .with(body: { options: { clientUserId: "pluggy_family" } }.to_json)

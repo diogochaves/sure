@@ -46,14 +46,28 @@ class PluggyItemsController < ProviderItemsController
     end
   end
 
-  # The token Pluggy Connect opens with, made with the credentials in the form.
+  # The item is deleted at Pluggy before anything is removed here, so when
+  # Pluggy cannot be reached the user can simply try again.
+  def destroy
+    return redirect_to accounts_path, alert: t(".pluggy_unreachable"), status: :see_other unless @item.delete_upstream_item
+
+    super
+  end
+
+  # The token Pluggy Connect opens with, made with the credentials in the
+  # form or, to reconnect, with those of the connection.
   def connect_token
-    item = family_items.build(params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret))
-    copy_credentials(item, from: params.dig(:pluggy_item, :credentials_from))
+    reconnecting = params.dig(:pluggy_item, :reconnect).present?
+    if reconnecting
+      item = family_items.active.find(params[:pluggy_item][:reconnect])
+    else
+      item = family_items.build(params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret))
+      copy_credentials(item, from: params.dig(:pluggy_item, :credentials_from))
+    end
     return render json: { error: t("pluggy_items.errors.credentials_required") }, status: :unprocessable_entity unless item.credentials_configured?
 
     response.headers["Cache-Control"] = "no-store"
-    render json: { access_token: item.pluggy_provider.connect_token }
+    render json: { access_token: item.pluggy_provider.connect_token(reconnect: reconnecting) }
   rescue Provider::Pluggy::Error => e
     DebugLogEntry.capture(
       category: "provider_sync_error", level: "warn", message: "Pluggy Connect token failed", source: self.class.name,

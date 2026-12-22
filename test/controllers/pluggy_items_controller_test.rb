@@ -225,8 +225,8 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
   test "Pluggy Connect gets a token for the credentials typed, or copied from a connection the user owns" do
     @item.update!(owner: users(:family_admin))
     identity = { client_user_id: "pluggy_#{@family.id}" }
-    Provider::Pluggy.expects(:connect_token).with(client_id: "client", client_secret: "secret", **identity).returns("token-1")
-    Provider::Pluggy.expects(:connect_token).with(client_id: "test_client", client_secret: "test_secret", **identity).returns("token-2")
+    Provider::Pluggy.expects(:connect_token).with(has_entries(client_id: "client", client_secret: "secret", **identity)).returns("token-1")
+    Provider::Pluggy.expects(:connect_token).with(has_entries(client_id: "test_client", client_secret: "test_secret", **identity)).returns("token-2")
 
     post connect_token_pluggy_items_url, params: { pluggy_item: { client_id: "client", client_secret: "secret" } }
     assert_equal "token-1", response.parsed_body["access_token"]
@@ -234,6 +234,40 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
 
     post connect_token_pluggy_items_url, params: { pluggy_item: { credentials_from: @item.id } }
     assert_equal "token-2", response.parsed_body["access_token"]
+  end
+
+  test "reconnecting gets a token for the connection's own item, and only for the family's connections" do
+    Provider::Pluggy.expects(:connect_token).with(client_id: "test_client", client_secret: "test_secret", client_user_id: "pluggy_#{@family.id}", item_id: "item-1").returns("token")
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: @item.id } }
+    assert_equal "token", response.parsed_body["access_token"]
+
+    foreign = families(:empty).pluggy_items.create!(name: "Other", client_id: "c", client_secret: "s", pluggy_item_id: "item-x")
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: foreign.id } }
+    assert_response :not_found
+  end
+
+  test "only a bank connected through Pluggy Connect offers to reconnect" do
+    get settings_providers_url
+    assert_select "[data-action='pluggy#reconnect']", 0
+
+    @item.update!(raw_institution_payload: { "id" => 201 })
+    get settings_providers_url
+    assert_select "[data-action='pluggy#reconnect']", 1
+    assert_select "[data-pluggy-reconnect-id-value=?][data-pluggy-sync-url-value=?]", @item.id, sync_pluggy_item_path(@item, source: "panel")
+  end
+
+  test "deleting removes nothing while Pluggy cannot be reached" do
+    AccountProvider.create!(account: accounts(:depository), provider: pluggy_accounts(:one))
+    Provider::Pluggy.stubs(:get_item).raises(SocketError.new("offline"))
+
+    assert_no_difference("AccountProvider.count") { delete pluggy_item_url(@item) }
+    assert_equal I18n.t("pluggy_items.destroy.pluggy_unreachable"), flash[:alert]
+    assert_not @item.reload.scheduled_for_deletion
+
+    stub_upstream_item
+    Provider::Pluggy.expects(:delete_item).once
+    assert_difference("AccountProvider.count", -1) { delete pluggy_item_url(@item) }
+    assert @item.reload.scheduled_for_deletion
   end
 
   test "without a token, Pluggy Connect gets the reason" do
