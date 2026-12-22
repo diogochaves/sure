@@ -18,6 +18,34 @@ class PluggyAccount < ProviderAccount
   validates :account_id, presence: true, uniqueness: { scope: :pluggy_item_id }
   validates :name, :currency, presence: true
 
+  # What ProviderItem::AccountFlow reads from an account in the API.
+  def self.name_for(account_data)
+    account_data.with_indifferent_access[:name].presence
+  end
+
+  def self.currency_for(account_data)
+    account_data.with_indifferent_access[:currencyCode].presence || DEFAULT_CURRENCY
+  end
+
+  def self.default_accountable_attributes(_accountable_type)
+    {}
+  end
+
+  # A loan's balance is negated to Sure's convention, as in Processor.
+  def balance_for(accountable_type)
+    accountable_type == "Loan" ? -super : super
+  end
+
+  def suggested_accountable_type
+    account_type == "CREDIT" ? "CreditCard" : "Depository"
+  end
+
+  def suggested_depository_subtype
+    return "" if account_type == "CREDIT"
+
+    raw_payload.to_h["subtype"] == "SAVINGS_ACCOUNT" ? "savings" : "checking"
+  end
+
   # Stores an account from the API, creating it the first time. It is looked
   # up within its connection only, so a bank connected again gets accounts of
   # its own instead of taking over the first connection's.

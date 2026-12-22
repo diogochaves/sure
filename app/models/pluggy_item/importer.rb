@@ -63,6 +63,7 @@ class PluggyItem::Importer
     def save_item!(item, accounts_data)
       connector = item["connector"] || {}
       pluggy_item.update!(raw_payload: accounts_data, raw_institution_payload: connector, **institution_attributes(connector))
+      pluggy_item.name_after_institution!
     end
 
     # One account that fails does not stop the others. Refused credentials

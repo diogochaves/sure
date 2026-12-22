@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+class PluggyItemsController < ProviderItemsController
+  # Each bank is a connection, added and set up in Settings → Bank sync, so
+  # adding an account leads there instead of to one connection's accounts.
+  def select_accounts
+    return redirect_to settings_providers_path(pluggy: 1) unless turbo_frame_request?
+
+    render partial: "pluggy_items/connect_in_settings", layout: false
+  end
+
+  def create
+    self.item = family_items.build(item_params)
+    @item.name = t("pluggy_items.default_connection_name") if @item.name.blank?
+
+    if usable_item_id?(@item) && save_unless_connected_meanwhile { @item.save }
+      @item.sync_later
+      redirect_to accounts_path(anchor: helpers.dom_id(@item)), notice: t(".success"), status: :see_other
+    else
+      # The form comes back with what was typed, except the secret.
+      render_provider_panel(provider_key, alert: @item.errors.full_messages.join(", "), new_item: @item)
+    end
+  end
+
+  def update
+    attributes = item_params
+    @item.assign_attributes(attributes)
+    reads_differently = @item.pluggy_item_id_changed? || @item.client_id_changed? || @item.client_secret_changed?
+    usable = !reads_differently || usable_item_id?(@item)
+    @item.restore_attributes
+
+    if usable && save_unless_connected_meanwhile { account_flow_class.update_item_with_cache_expiration(@item, family: Current.family, attributes: attributes) }
+      @item.sync_later if reads_differently && !@item.syncing?
+      render_provider_panel(provider_key, notice: t(".success"), fallback_path: accounts_path,
+                            pluggy_items: declaration[:lists][:settings_panel].call(family_items))
+    else
+      render_provider_panel(provider_key, alert: @item.errors.full_messages.join(", "))
+    end
+  end
+
+  private
+
+    def item_params
+      permitted = params.require(:pluggy_item).permit(:name, :client_id, :client_secret, :pluggy_item_id)
+      # The edit form leaves a stored credential blank, which keeps it.
+      @item ? permitted.reject { |param, value| param.in?(%w[client_id client_secret]) && value.blank? } : permitted
+    end
+
+    # Asks Pluggy whether these credentials read this Item ID, and adds an
+    # error saying why when they do not.
+    def usable_item_id?(item)
+      # A sync under way is reading the bank the connection has now.
+      problem = :item_syncing if item.persisted? && item.pluggy_item_id_changed? && item.syncing?
+      problem ||= item.upstream_item_problem
+      item.errors.add(:base, t("pluggy_items.errors.#{problem}")) if problem
+      problem.nil?
+    end
+
+    # Pluggy is asked outside any lock, so two requests for one Item ID can
+    # both pass that check, and a sync can start meanwhile. The second waits
+    # here, and is then undone.
+    def save_unless_connected_meanwhile
+      Current.family.with_lock do
+        saved = yield
+        if saved && @item.saved_change_to_pluggy_item_id?
+          problem = :item_already_connected if @item.connected_elsewhere?
+          problem ||= :item_syncing if @item.syncing?
+        end
+        if problem
+          @item.errors.add(:base, t("pluggy_items.errors.#{problem}"))
+          raise ActiveRecord::Rollback
+        end
+        saved
+      end
+    end
+end
