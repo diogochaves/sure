@@ -1,5 +1,9 @@
 en:
   pluggy_items:
+    account_names:
+      card: Card
+      checking: Account
+      savings: Savings
     api_errors:
       access_forbidden: "Pluggy refused access to this connection."
       bad_request: "Pluggy could not understand the request."
@@ -8,3 +12,5 @@ en:
       not_found: "Pluggy could not find this connection or account."
       rate_limited: "Pluggy is receiving too many requests. Try again in a minute."
       unauthorized: "Pluggy did not accept the client ID and secret."
+    errors:
+      provider_not_configured: This Pluggy connection has no client ID and secret.
