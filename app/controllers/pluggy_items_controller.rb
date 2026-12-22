@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class PluggyItemsController < ProviderItemsController
+  # A block, since naming :require_admin! again would replace the parent's
+  # check and leave every other action open.
+  before_action(only: :connect_token) { require_admin! }
+
   # Each bank is a connection, added and set up in Settings → Bank sync, so
   # adding an account leads there instead of to one connection's accounts.
   def select_accounts
@@ -40,6 +44,22 @@ class PluggyItemsController < ProviderItemsController
     else
       render_provider_panel(provider_key, alert: @item.errors.full_messages.join(", "))
     end
+  end
+
+  # The token Pluggy Connect opens with, made with the credentials in the form.
+  def connect_token
+    item = family_items.build(params.fetch(:pluggy_item, {}).permit(:client_id, :client_secret))
+    copy_credentials(item, from: params.dig(:pluggy_item, :credentials_from))
+    return render json: { error: t("pluggy_items.errors.credentials_required") }, status: :unprocessable_entity unless item.credentials_configured?
+
+    response.headers["Cache-Control"] = "no-store"
+    render json: { access_token: item.pluggy_provider.connect_token }
+  rescue Provider::Pluggy::Error => e
+    DebugLogEntry.capture(
+      category: "provider_sync_error", level: "warn", message: "Pluggy Connect token failed", source: self.class.name,
+      provider_key: "pluggy", family: Current.family, metadata: { error_class: e.class.name, error_type: e.error_type }
+    )
+    render json: { error: e.message }, status: :unprocessable_entity
   end
 
   private

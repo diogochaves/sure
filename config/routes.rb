@@ -974,7 +974,9 @@ Rails.application.routes.draw do
 
   resources :lunchflow_items, only: %i[create update destroy], concerns: :provider_items
 
-  resources :pluggy_items, only: %i[create update destroy], concerns: :provider_items
+  resources :pluggy_items, only: %i[create update destroy], concerns: :provider_items do
+    post :connect_token, on: :collection
+  end
   resources :redbark_items, only: %i[create update destroy], concerns: :provider_items
 
   resources :akahu_items, only: %i[index new create show edit update destroy] do

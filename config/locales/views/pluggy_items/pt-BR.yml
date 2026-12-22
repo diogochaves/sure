@@ -44,7 +44,7 @@ pt-BR:
       heading: Bancos da Pluggy são conectados em Sincronização bancária
       link: Abrir a Pluggy em Sincronização bancária
       steps:
-        connect_bank: Adicione o Item ID do banco como uma nova conexão
+        connect_bank: Adicione o Item ID do banco como uma nova conexão, ou abra o Pluggy Connect
         open_panel_html: Abra o painel da <strong>Pluggy</strong> em <strong>Configurações > Sincronização bancária</strong>
         set_up_accounts_html: Use <strong>Configurar contas</strong> no banco para escolher quais contas adicionar
       steps_title: 'No painel da Pluggy:'
@@ -162,6 +162,11 @@ pt-BR:
       setup_accounts: Configurar contas
       sync: Sincronizar
       update_connection: Atualizar conexão
+      widget_button: Abrir Pluggy Connect
+      widget_error: Não foi possível abrir o Pluggy Connect
+      widget_help: "Com um plano comercial da Pluggy, você pode conectar um banco pelo Pluggy Connect, sem copiar Item ID."
+      widget_label: Conectar pelo Pluggy Connect
+      widget_title: "Tem um plano comercial da Pluggy?"
     select_accounts:
       api_error: 'Erro da API: %{message}'
       no_accounts_found: Nenhuma conta encontrada. Verifique o Item ID da conexão nas Configurações do provedor.

@@ -44,7 +44,7 @@ en:
       heading: Pluggy banks are connected in Bank sync
       link: Open Pluggy in Bank sync
       steps:
-        connect_bank: Add the bank's Item ID as a new connection
+        connect_bank: Add the bank's Item ID as a new connection, or open Pluggy Connect
         open_panel_html: Open the <strong>Pluggy</strong> panel in <strong>Settings > Bank sync</strong>
         set_up_accounts_html: Use <strong>Set up accounts</strong> on the bank to choose which of its accounts to add
       steps_title: 'In the Pluggy panel:'
@@ -162,6 +162,11 @@ en:
       setup_accounts: Set up accounts
       sync: Sync
       update_connection: Update connection
+      widget_button: Open Pluggy Connect
+      widget_error: Pluggy Connect could not be opened
+      widget_help: "With a commercial Pluggy plan, you can connect a bank through Pluggy Connect, without copying an Item ID."
+      widget_label: Connect with Pluggy Connect
+      widget_title: "Have a commercial Pluggy plan?"
     select_accounts:
       api_error: 'API error: %{message}'
       no_accounts_found: No accounts found. Check the connection's Item ID in Provider Settings.
