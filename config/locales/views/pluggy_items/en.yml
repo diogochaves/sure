@@ -1,0 +1,10 @@
+en:
+  pluggy_items:
+    api_errors:
+      access_forbidden: "Pluggy refused access to this connection."
+      bad_request: "Pluggy could not understand the request."
+      client_secret_expired: "Pluggy's client secret has expired. Generate a new one in Pluggy Passport, under Acesso via API, and enter it here."
+      fetch_failed: "Pluggy could not answer (error %{status}). Try again later."
+      not_found: "Pluggy could not find this connection or account."
+      rate_limited: "Pluggy is receiving too many requests. Try again in a minute."
+      unauthorized: "Pluggy did not accept the client ID and secret."
