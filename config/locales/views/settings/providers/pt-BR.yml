@@ -95,6 +95,7 @@ pt-BR:
         indexa_capital: Acompanhe seu portfólio de investimentos automatizado da Indexa Capital.
         sophtron: Conecte bancos e concessionárias de serviços dos EUA e do Canadá.
         plaid: Conecte milhares de instituições financeiras dos EUA via Plaid.
+        pluggy: Conecte bancos e cartões brasileiros via Pluggy.
         plaid_eu: Conecte instituições financeiras europeias via Plaid (PSD2 / Open Banking).
       search_filters:
         aria_label: Buscar provedores
