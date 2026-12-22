@@ -2094,6 +2094,39 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
     end
   end
 
+  test "without pending matching, a posted transaction neither claims nor flags another pending" do
+    { "exact" => 100, "tip" => 105, "big tip" => 160 }.each do |label, posted_amount|
+      pending_entry = import_shop_transaction("pending #{label}", amount: 100, date: Date.current - 1.day, pending: true)
+
+      assert_difference "@account.entries.count", 1, label do
+        import_shop_transaction("posted #{label}", amount: posted_amount, allow_pending_matching: false)
+      end
+
+      pending_entry.reload
+      assert_equal "pending #{label}", pending_entry.external_id
+      assert pending_entry.transaction.pending?, label
+      assert_not pending_entry.transaction.has_potential_duplicate?, label
+      pending_entry.destroy!
+    end
+  end
+
+  test "without pending matching, a posted transaction still claims an entry typed by hand" do
+    manual_entry = @account.entries.create!(
+      name: "Shop", date: Date.current, amount: 100, currency: "USD", entryable: Transaction.new
+    )
+
+    assert_no_difference "@account.entries.count" do
+      assert_equal manual_entry, import_shop_transaction("posted", amount: 100, allow_pending_matching: false)
+    end
+  end
+
+  test "pending matching follows heuristic matching unless it is given" do
+    pending_entry = import_shop_transaction("pending", amount: 100, date: Date.current - 1.day, pending: true)
+
+    assert_not_equal pending_entry, import_shop_transaction("unmatched", amount: 100, allow_heuristic_matching: false)
+    assert_equal pending_entry, import_shop_transaction("matched", amount: 100)
+  end
+
   test "does not reconcile pending when amount difference exceeds tolerance" do
     # Import pending transaction
     pending_entry = @adapter.import_transaction(
@@ -2989,6 +3022,14 @@ class Account::ProviderImportAdapterTest < ActiveSupport::TestCase
   end
 
   private
+
+    def import_shop_transaction(external_id, amount:, date: Date.current, pending: false, **options)
+      @adapter.import_transaction(
+        external_id: external_id, amount: amount, currency: "USD", date: date, name: "Shop",
+        source: "simplefin", extra: { "simplefin" => { "pending" => pending } }, **options
+      )
+    end
+
 
     def capture_sql_queries
       queries = []
