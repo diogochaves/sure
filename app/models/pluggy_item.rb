@@ -29,6 +29,9 @@ class PluggyItem < ProviderItem
     encrypts :raw_institution_payload
   end
 
+  # The user's connection the add form copies the client id and secret from.
+  attr_accessor :credentials_from
+
   normalizes :pluggy_item_id, with: ->(value) { value.strip.presence }
 
   belongs_to :family
@@ -42,6 +45,9 @@ class PluggyItem < ProviderItem
   scope :syncable, -> { active }
   scope :ordered, -> { order(created_at: :desc) }
   scope :with_credentials, -> { where.not(client_id: [ nil, *BLANK_TOKEN_SENTINELS ]).where.not(client_secret: [ nil, *BLANK_TOKEN_SENTINELS ]) }
+  # A user may reuse the credentials of the connections they own, not of
+  # another member's.
+  scope :credential_sources_for, ->(user) { active.with_credentials.owned_by(user) }
 
   # The family's connection with this id or, without one, its only connection.
   def self.resolve_for(family:, pluggy_item_id: nil)

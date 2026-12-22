@@ -12,6 +12,7 @@ class PluggyItemsController < ProviderItemsController
   def create
     self.item = family_items.build(item_params)
     @item.name = t("pluggy_items.default_connection_name") if @item.name.blank?
+    copy_credentials(@item, from: params[:pluggy_item][:credentials_from])
 
     if usable_item_id?(@item) && save_unless_connected_meanwhile { @item.save }
       @item.sync_later
@@ -26,11 +27,14 @@ class PluggyItemsController < ProviderItemsController
     attributes = item_params
     @item.assign_attributes(attributes)
     reads_differently = @item.pluggy_item_id_changed? || @item.client_id_changed? || @item.client_secret_changed?
+    replaced_secret = @item.client_secret_was if @item.client_secret_changed? && !@item.client_id_changed?
     usable = !reads_differently || usable_item_id?(@item)
     @item.restore_attributes
 
-    if usable && save_unless_connected_meanwhile { account_flow_class.update_item_with_cache_expiration(@item, family: Current.family, attributes: attributes) }
-      @item.sync_later if reads_differently && !@item.syncing?
+    if usable && save_unless_connected_meanwhile { update_connection(attributes, replaced_secret) }
+      if reads_differently
+        [ @item, *@siblings_to_sync ].each { |item| item.sync_later unless item.syncing? }
+      end
       render_provider_panel(provider_key, notice: t(".success"), fallback_path: accounts_path,
                             pluggy_items: declaration[:lists][:settings_panel].call(family_items))
     else
@@ -44,6 +48,30 @@ class PluggyItemsController < ProviderItemsController
       permitted = params.require(:pluggy_item).permit(:name, :client_id, :client_secret, :pluggy_item_id)
       # The edit form leaves a stored credential blank, which keeps it.
       @item ? permitted.reject { |param, value| param.in?(%w[client_id client_secret]) && value.blank? } : permitted
+    end
+
+    # Credentials typed in the form win over the connection chosen there.
+    def copy_credentials(item, from:)
+      return if item.client_secret.present?
+
+      source = family_items.credential_sources_for(Current.user).find_by(id: from) if from.present?
+      return unless source
+
+      # The id is kept so a form sent back with an error still shows the choice.
+      item.assign_attributes(credentials_from: source.id, client_id: source.client_id, client_secret: source.client_secret)
+    end
+
+    # A new secret replaces the old one in Pluggy's application, so it also
+    # goes to the owner's other connections that used the old one. Another
+    # client id is another application, which cannot read their items.
+    def update_connection(attributes, replaced_secret)
+      saved = account_flow_class.update_item_with_cache_expiration(@item, family: Current.family, attributes: attributes)
+      if saved && replaced_secret
+        siblings = family_items.active.where(owner_id: @item.owner_id, client_id: @item.client_id, client_secret: replaced_secret)
+        @siblings_to_sync = siblings.to_a
+        siblings.update_all(client_secret: @item.client_secret, updated_at: Time.current)
+      end
+      saved
     end
 
     # Asks Pluggy whether these credentials read this Item ID, and adds an

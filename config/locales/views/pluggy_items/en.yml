@@ -123,6 +123,10 @@ en:
       client_secret_placeholder: Your Pluggy application's client secret
       connection_name_label: Connection name
       connection_name_placeholder: Nubank · Maria
+      credentials_from_help: "Each bank is its own connection. One person's banks come from the same Pluggy Passport account and share its client ID and secret. For another person's banks, enter the client ID and secret from their own Pluggy Passport."
+      credentials_from_label: Credentials
+      credentials_from_new: Enter a client ID and secret
+      credentials_from_option: Same as %{name}
       disconnect: Disconnect
       disconnect_confirm: Disconnect %{name}?
       disconnect_label: Disconnect %{name}
