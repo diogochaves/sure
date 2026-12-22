@@ -106,6 +106,72 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "item-itau", other.reload.pluggy_item_id
   end
 
+  test "a new connection can copy the credentials of one the user owns" do
+    @item.update!(owner: users(:family_admin))
+    stub_upstream_item(clientUserId: "pluggy_#{@family.id}")
+
+    post pluggy_items_url, params: { pluggy_item: { name: "Itaú", pluggy_item_id: "item-itau", credentials_from: @item.id } }
+
+    assert_equal %w[test_client test_secret], @family.pluggy_items.find_by!(pluggy_item_id: "item-itau").then { |item| [ item.client_id, item.client_secret ] }
+  end
+
+  test "a secret typed in the form wins over the connection chosen to copy from" do
+    @item.update!(owner: users(:family_admin))
+    stub_upstream_item(clientUserId: "pluggy_#{@family.id}")
+
+    post pluggy_items_url, params: { pluggy_item: new_item_params(client_id: "test_client", client_secret: "renewed", credentials_from: @item.id) }
+
+    assert_equal "renewed", @family.pluggy_items.find_by!(pluggy_item_id: "item-itau").client_secret
+  end
+
+  test "a form sent back with an error keeps the connection to copy from, and not its secret" do
+    @item.update!(owner: users(:family_admin))
+    Provider::Pluggy.stubs(:get_item).raises(Provider::Pluggy::Error.new("Not found", :not_found))
+
+    post pluggy_items_url, params: { pluggy_item: { name: "Itaú", pluggy_item_id: "item-typo", credentials_from: @item.id } }, as: :turbo_stream
+
+    assert_select "select[name='pluggy_item[credentials_from]'] option[selected][value='#{@item.id}']"
+    assert_not_includes response.body, "test_secret"
+  end
+
+  test "another member's credentials are neither offered nor copied" do
+    @item.update!(owner: users(:family_member))
+    Provider::Pluggy.expects(:get_item).never
+
+    post pluggy_items_url, params: { pluggy_item: { name: "Itaú", pluggy_item_id: "item-itau", credentials_from: @item.id } }, as: :turbo_stream
+
+    assert_includes response.body, I18n.t("pluggy_items.errors.credentials_required")
+    assert_select "select[name='pluggy_item[credentials_from]']", 0
+  end
+
+  test "a new secret goes to the owner's other connections that used the old one, and nowhere else" do
+    connect = ->(id, **attributes) { @family.pluggy_items.create!({ name: id, client_id: "test_client", client_secret: "test_secret", pluggy_item_id: id }.merge(attributes)) }
+    @item.update!(owner: users(:family_admin))
+    sibling = connect.("item-2", owner: users(:family_admin))
+    other_application = connect.("item-3", owner: users(:family_admin), client_id: "other_client")
+    other_member = connect.("item-4", owner: users(:family_member))
+    added_meanwhile = nil
+    Provider::Pluggy.stubs(:get_item).with { added_meanwhile ||= connect.("item-5", owner: users(:family_admin)) }
+      .returns({ clientUserId: "pluggy_#{@family.id}" }.with_indifferent_access)
+
+    patch pluggy_item_url(@item), params: { pluggy_item: { client_secret: "new_secret" } }, as: :turbo_stream
+
+    assert_equal %w[new_secret] * 3, [ @item, sibling, added_meanwhile ].map { |item| item.reload.client_secret }
+    assert_equal [ 1, 1, 1, 0, 0 ], [ @item, sibling, added_meanwhile, other_application, other_member ].map { |item| item.syncs.count }
+    assert_equal %w[test_secret] * 2, [ other_application, other_member ].map { |item| item.reload.client_secret }
+  end
+
+  test "credentials of another application stay on the connection they were typed for" do
+    @item.update!(owner: users(:family_admin))
+    sibling = @family.pluggy_items.create!(name: "Itaú", owner: users(:family_admin), client_id: "test_client", client_secret: "test_secret", pluggy_item_id: "item-2")
+    stub_upstream_item(clientUserId: "pluggy_#{@family.id}")
+
+    patch pluggy_item_url(@item), params: { pluggy_item: { client_id: "new_client", client_secret: "new_secret" } }, as: :turbo_stream
+
+    assert_equal "new_client", @item.reload.client_id
+    assert_equal %w[test_client test_secret], sibling.reload.then { |item| [ item.client_id, item.client_secret ] }
+  end
+
   test "adding an account leads to the Pluggy panel in Bank sync" do
     get select_accounts_pluggy_items_url(accountable_type: "Depository"), headers: { "Turbo-Frame" => "modal" }
     assert_select "turbo-frame#modal a[href=?]", settings_providers_path(pluggy: 1)

@@ -53,7 +53,7 @@ Under **Conexões na API**, each bank you shared is marked **Disponível na API*
 Open **Settings → Bank sync → Pluggy** and add one connection for **each bank**:
 
 - **Connection name**: the bank and, in a household, whose it is ("Nubank · Maria"). Pluggy does not tell Sure which bank it is, so the name is yours to give.
-- **Client ID** and **Client Secret**, from step 4. They are the same for all of one person's banks.
+- **Client ID** and **Client Secret**, from step 4. They are the same for all of one person's banks: from the second bank on, pick **Same as …** one of your connections instead of typing them again. For someone else's bank, type theirs: yours can't read it.
 - **Item ID**: that bank's, from step 5.
 
 Sure checks the Item ID with Pluggy before saving, and then starts the first sync.
@@ -69,7 +69,7 @@ A Passport account holds one person's banks, since Open Finance only shares a pe
 ## Keeping it working
 
 - **Pluggy updates the data about once a day.** **Sync** in Sure reads what Pluggy has; it can't make Pluggy read the bank sooner.
-- **The Client Secret lasts 180 days.** Before then, generate a new one (**Gerar novo secret**, under **Acesso via API**) and enter it in Sure.
+- **The Client Secret lasts 180 days.** Before then, generate a new one (**Gerar novo secret**, under **Acesso via API**) and enter it in one of your connections in Sure. The others of yours that used the old one get it too.
 - **Each bank's consent** has its own expiry. When it ends, or the bank's login fails, the connection's card in Sure shows **Needs attention**. The balances stay, but stop updating. Reconnect the bank in the Carteira, then check under **Conexões na API** that it is still selected and whether its Item ID changed. If it did, enter the new one in the connection in Sure.
 - **Revogar acesso**, under **Acesso via API**, ends Sure's access to every bank at once.
 

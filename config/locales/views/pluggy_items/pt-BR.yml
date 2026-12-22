@@ -123,6 +123,10 @@ pt-BR:
       client_secret_placeholder: O client secret da sua aplicação Pluggy
       connection_name_label: Nome da conexão
       connection_name_placeholder: Nubank · Maria
+      credentials_from_help: "Cada banco é uma conexão. Os bancos de uma pessoa vêm da mesma conta do Pluggy Passport e usam o mesmo client ID e secret. Para os bancos de outra pessoa, informe o client ID e o secret do Pluggy Passport dela."
+      credentials_from_label: Credenciais
+      credentials_from_new: Informar client ID e secret
+      credentials_from_option: As mesmas de %{name}
       disconnect: Desconectar
       disconnect_confirm: Desconectar %{name}?
       disconnect_label: Desconectar %{name}
