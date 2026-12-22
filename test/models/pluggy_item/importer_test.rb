@@ -181,6 +181,17 @@ class PluggyItem::ImporterTest < ActiveSupport::TestCase
     end
   end
 
+  test "the consent's end and the bank's last update are kept" do
+    stub_item("consentExpiresAt" => "2027-06-20T12:00:00.000Z", "lastUpdatedAt" => "2026-12-08T20:00:00.000Z")
+    stub_accounts
+    import
+    assert_equal [ Time.utc(2027, 6, 20, 12), Time.utc(2026, 12, 8, 20) ], [ @item.consent_expires_at, @item.upstream_updated_at ]
+
+    stub_item("consentExpiresAt" => nil, "lastUpdatedAt" => "not a date")
+    import
+    assert_equal [ nil, nil ], [ @item.consent_expires_at, @item.upstream_updated_at ]
+  end
+
   test "a login Pluggy can keep updating clears the mark" do
     stub_accounts
     [

@@ -16,6 +16,11 @@ class PluggyItem < ProviderItem
     USER_AUTHORIZATION_PENDING USER_AUTHORIZATION_NOT_GRANTED USER_AUTHORIZATION_REVOKED
   ].freeze
 
+  # How close the end of a consent, and how long without an update of the
+  # bank's data, warns the user. Pluggy updates a bank about once a day.
+  CONSENT_WARNING_WINDOW = 14.days
+  UPSTREAM_STALE_AFTER = 3.days
+
   # One client id and secret reads every bank its Pluggy application
   # connected, so a member adding one could reach accounts that are not theirs.
   credential_scope :tenant_wide
@@ -139,6 +144,21 @@ class PluggyItem < ProviderItem
 
   def pluggy_provider
     PluggyItem::Provider.new(self)
+  end
+
+  # What the user should act on soon while the data still arrives, or nil.
+  # `date` and `count` (days) go in the texts under pluggy_item.warnings.
+  # A bank can stop being updated while Pluggy keeps answering with what it
+  # read last, so only the time of that update tells.
+  # @return [Hash, nil] { code:, count:, date: }
+  def connection_warning
+    return if requires_update?
+
+    if consent_expires_at&.between?(Time.current, CONSENT_WARNING_WINDOW.from_now)
+      { code: :consent_expiring, count: ((consent_expires_at - Time.current) / 1.day).ceil, date: I18n.l(consent_expires_at.to_date, format: :long) }
+    elsif upstream_updated_at&.before?(UPSTREAM_STALE_AFTER.ago)
+      { code: :upstream_stale, count: ((Time.current - upstream_updated_at) / 1.day).floor }
+    end
   end
 
   # A connection left with the default name takes its bank's. One the user

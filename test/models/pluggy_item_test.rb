@@ -127,6 +127,26 @@ class PluggyItemTest < ActiveSupport::TestCase
     assert_equal "Conta da casa", item.name
   end
 
+  test "a consent about to end, or a bank Pluggy stopped updating, warns" do
+    travel_to Time.zone.local(2026, 12, 9, 12) do
+      item = pluggy_items(:one)
+      assert_nil item.connection_warning
+
+      item.consent_expires_at = 10.days.from_now
+      assert_equal({ code: :consent_expiring, count: 10, date: "December 19, 2026" }, item.connection_warning)
+
+      item.assign_attributes(consent_expires_at: 15.days.from_now, upstream_updated_at: 4.days.ago)
+      assert_equal({ code: :upstream_stale, count: 4 }, item.connection_warning)
+
+      item.upstream_updated_at = 2.days.ago
+      assert_nil item.connection_warning
+
+      # What needs the user now says so by itself.
+      item.assign_attributes(status: :requires_update, upstream_updated_at: 10.days.ago)
+      assert_nil item.connection_warning
+    end
+  end
+
   test "the status line counts the accounts still to set up" do
     item = pluggy_items(:one)
     assert_equal "0 synced, 1 need setup", item.sync_status_summary

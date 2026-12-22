@@ -70,6 +70,7 @@ module SettingsHelper
     when "enable_banking" then enable_banking_summary
     when "truelayer" then truelayer_summary
     when "trade_republic" then trade_republic_summary
+    when "pluggy" then pluggy_summary
     else sync_based_summary(key)
     end
   end
@@ -261,6 +262,25 @@ module SettingsHelper
       else
         { status: :ok, last_synced_at: nil }
       end
+    end
+
+    # Sure's own syncs keep succeeding on what Pluggy read last, so the state
+    # of the bank's login comes from the connections: one that needs the user
+    # now, then the consent that ends first, then a bank no longer updated.
+    def pluggy_summary
+      summary = sync_based_summary("pluggy")
+
+      if (blocked = @pluggy_items.find(&:requires_update?))
+        key = blocked.consent_expires_at&.past? ? "reconsent_required" : "login_required"
+        return summary.merge(status: :warn, meta: t("settings.providers.meta.#{key}"))
+      end
+      return summary if summary[:status] == :err
+
+      warning = @pluggy_items.filter_map(&:connection_warning).min_by { |w| w[:code] == :consent_expiring ? [ 0, w[:count] ] : [ 1, -w[:count] ] }
+      return summary unless warning
+
+      key = warning[:code] == :consent_expiring ? "reconsent_needed" : "no_recent_bank_update"
+      summary.merge(status: :warn, meta: t("settings.providers.meta.#{key}", count: warning[:count]))
     end
 
     def not_self_hosted?

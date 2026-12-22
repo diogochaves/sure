@@ -102,6 +102,7 @@ pt-BR:
       no_accounts_description: Esta conexão ainda não tem contas vinculadas.
       no_accounts_title: Sem contas
       requires_update: Precisa de atenção
+      requires_update_description: "A Pluggy não consegue mais atualizar este banco: o login falhou, o consentimento expirou ou a Pluggy não aceita mais o client ID e o secret da conexão. Reconecte o banco no Pluggy Passport (passport.pluggy.ai), confira se ele continua selecionado em Acesso via API e cole o Item ID se ele mudou; se as credenciais mudaram, informe as novas nas configurações da conexão. Depois sincronize de novo."
       setup_action: Configurar novas contas
       setup_description: "%{linked} de %{total} contas vinculadas. Escolha os tipos de conta para suas contas da Pluggy recém-importadas."
       setup_needed: Novas contas prontas para configurar
@@ -110,6 +111,15 @@ pt-BR:
       status_with_summary: Sincronizado há %{timestamp} - %{summary}
       syncing: Sincronizando...
       update_credentials: Revisar conexão
+      warnings:
+        consent_expiring:
+          description: "A Pluggy consegue ler este banco até %{date}; depois disso, não devolve mais dados. Antes, renove o consentimento do banco no Pluggy Passport (passport.pluggy.ai)."
+          title: O consentimento do banco vence em %{date}
+        upstream_stale:
+          description: "A Pluggy não lê dados novos deste banco há %{count} dias, então o Sure continua mostrando o que leu por último, e o Sure não consegue forçar a atualização. Atualize o banco no Pluggy Passport (passport.pluggy.ai)."
+          title:
+            one: O banco não atualiza há %{count} dia
+            other: O banco não atualiza há %{count} dias
     provider_connection:
       default_description: Conectar à sua conta da Pluggy
       default_name: Pluggy
