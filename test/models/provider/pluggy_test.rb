@@ -243,6 +243,17 @@ class Provider::PluggyTest < ActiveSupport::TestCase
     end
   end
 
+  test "a token for Pluggy Connect names the family its items will belong to" do
+    token = stub_api("/connect_token", verb: :post, body: { accessToken: "connect-1" }, headers: { "X-API-KEY" => "key-1" })
+      .with(body: { options: { clientUserId: "pluggy_family" } }.to_json)
+
+    assert_equal "connect-1", client.connect_token(client_user_id: "pluggy_family")
+    assert_requested token
+
+    stub_api("/connect_token", verb: :post, body: {})
+    assert_raises(Provider::Pluggy::Error) { client.connect_token(client_user_id: "pluggy_family") }
+  end
+
   private
 
     def client(item_id: "item-1", **options)
@@ -265,8 +276,8 @@ class Provider::PluggyTest < ActiveSupport::TestCase
       stub_request(:post, "#{API}/auth").to_return(*responses.map { |response| json_response(**response) })
     end
 
-    def stub_api(path, body:, status: 200, headers: {}, query: nil, response_headers: {})
-      request = stub_request(:get, "#{API}#{path}")
+    def stub_api(path, body:, verb: :get, status: 200, headers: {}, query: nil, response_headers: {})
+      request = stub_request(verb, "#{API}#{path}")
       request = request.with({ headers: headers.presence, query: query }.compact) if headers.any? || query
       request.to_return(json_response(status: status, body: body, headers: response_headers))
     end
