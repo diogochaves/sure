@@ -18,3 +18,4 @@ en:
     errors:
       item_changed: The Item ID was changed during the sync.
       provider_not_configured: This Pluggy connection has no client ID and secret.
+    transaction_default_name: Transaction
