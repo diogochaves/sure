@@ -1,0 +1,6 @@
+one:
+  pluggy_item: one
+  account_id: pa-1
+  name: Test Account
+  account_type: BANK
+  currency: BRL

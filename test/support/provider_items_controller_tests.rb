@@ -126,10 +126,12 @@ module ProviderItemsControllerTests
       key = provider_item.provider_key
       unlinked_account = provider_item.family.accounts.create!(name: "Unlinked", balance: 0, currency: "USD", accountable: Depository.new)
 
-      {
-        provider_routes.public_send(:"select_accounts_#{key}_items_path", "#{key}_item_id": provider_item.id, accountable_type: "Depository") => new_account_path,
-        provider_routes.public_send(:"select_existing_account_#{key}_items_path", "#{key}_item_id": provider_item.id, account_id: unlinked_account.id) => accounts_path
-      }.each do |path, target|
+      targets = { provider_routes.public_send(:"select_existing_account_#{key}_items_path", "#{key}_item_id": provider_item.id, account_id: unlinked_account.id) => accounts_path }
+      if new_account_picker?
+        targets[provider_routes.public_send(:"select_accounts_#{key}_items_path", "#{key}_item_id": provider_item.id, accountable_type: "Depository")] = new_account_path
+      end
+
+      targets.each do |path, target|
         get path
         assert_redirected_to target
 
@@ -179,6 +181,12 @@ module ProviderItemsControllerTests
   end
 
   private
+    # Whether adding an account lists one connection's accounts to pick from.
+    # A provider that leads elsewhere overrides this and tests where it leads.
+    def new_account_picker?
+      true
+    end
+
     # A provider account of the same provider that belongs to another connection.
     def foreign_provider_account
       other_item = provider_item.dup.tap { |item| item.save!(validate: false) }
