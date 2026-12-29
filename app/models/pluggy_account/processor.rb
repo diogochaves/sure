@@ -43,6 +43,7 @@ class PluggyAccount::Processor
       result = PluggyAccount::Transactions::Processor.new(pluggy_account).process
       log_rows("Pluggy sent transactions without an id, an amount or a date; skipped", result[:skipped_ids])
       log_rows("Pluggy sent transactions in a currency Sure does not know; booked in the account's", result[:unknown_currency_ids])
+      log_rows("Pluggy sent transactions whose type disagrees with their sign; booked by the sign", result[:sign_mismatch_ids])
       unless result[:success]
         log("#{result[:errors].size} of #{result[:total]} Pluggy transactions could not be booked", errors: result[:errors].first(10))
         return false
