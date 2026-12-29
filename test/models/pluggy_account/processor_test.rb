@@ -7,7 +7,7 @@ class PluggyAccount::ProcessorTest < ActiveSupport::TestCase
   include PluggyTestHelper
 
   setup do
-    @pluggy_account = create_pluggy_account(current_balance: 432.1, raw_transactions_payload: [ row("tx-1") ])
+    @pluggy_account = create_pluggy_account(current_balance: 432.1, raw_transactions_payload: [ row("tx-1") ], transactions_window_start: Date.new(2026, 11, 1))
     @account = link_pluggy_account(@pluggy_account)
   end
 
@@ -90,6 +90,20 @@ class PluggyAccount::ProcessorTest < ActiveSupport::TestCase
     assert_logs { assert_equal({ success: true }, process) }
     assert_equal 10, @account.entries.find_by!(external_id: "tx-1").amount
     assert_equal [ "tx-1" ], DebugLogEntry.where(provider_key: "pluggy").last.metadata["transaction_ids"]
+  end
+
+  test "what Pluggy stopped reporting is removed only when every row was booked" do
+    @pluggy_account.update!(raw_transactions_payload: [ row("first").merge(date: "2026-12-01"), row("gone") ])
+    process
+    @pluggy_account.update!(raw_transactions_payload: [ row("first").merge(date: "2026-12-01"), row("new", amount: -20) ])
+
+    Account::ProviderImportAdapter.any_instance.stubs(:import_transaction).raises(ActiveRecord::RecordInvalid)
+    process
+    assert @account.entries.exists?(external_id: "gone")
+
+    Account::ProviderImportAdapter.any_instance.unstub(:import_transaction)
+    process
+    assert_equal %w[first new], @account.entries.where(source: "pluggy").order(:external_id).pluck(:external_id)
   end
 
   test "an account without a balance keeps the one it had" do
