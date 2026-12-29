@@ -108,9 +108,13 @@ class PluggyItem::Importer
     # snapshot, so an old one is never taken for this sync's.
     # @return [Integer] how many accounts could not be read
     def read_transactions(listed_ids, as_of:)
-      while_same_item { pluggy_item.pluggy_accounts.update_all(raw_transactions_payload: nil) }
-      accounts = pluggy_item.pluggy_accounts.joins(:account).merge(Account.visible).where(account_id: listed_ids)
-      accounts.count { |pluggy_account| !read_account_transactions(pluggy_account, as_of) }
+      linked = pluggy_item.pluggy_accounts.joins(:account).merge(Account.visible)
+      while_same_item do
+        pluggy_item.pluggy_accounts.update_all(raw_transactions_payload: nil)
+        # One that is not read any more is not late either.
+        pluggy_item.pluggy_accounts.where.not(id: linked.select(:id)).update_all(transactions_as_of: nil)
+      end
+      linked.where(account_id: listed_ids).count { |pluggy_account| !read_account_transactions(pluggy_account, as_of) }
     end
 
     # Refused credentials are the whole connection's, and stop the import.
@@ -163,7 +167,13 @@ class PluggyItem::Importer
     # Logged when the connection starts to need the user, not on every sync
     # while it does.
     def record_login_status!(item, attention_reason)
-      while_same_item { pluggy_item.update!(status: attention_reason ? :requires_update : :good) }
+      while_same_item do
+        pluggy_item.update!(
+          status: attention_reason ? :requires_update : :good,
+          consent_expires_at: time_from(item["consentExpiresAt"]),
+          upstream_updated_at: time_from(item["lastUpdatedAt"])
+        )
+      end
       return unless attention_reason && pluggy_item.saved_change_to_status?
 
       log("warn", "Pluggy connection #{pluggy_item.id} needs the user (#{attention_reason})", reason: attention_reason,

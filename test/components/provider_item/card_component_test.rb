@@ -39,6 +39,29 @@ class ProviderItem::CardComponentTest < ActiveSupport::TestCase
     assert_includes html, %(action="/brex_items/#{@item.id}")
   end
 
+  test "a connection that needs the user, now or soon, says so with help" do
+    Current.stubs(:user).returns(users(:family_admin))
+    item = pluggy_items(:one)
+    render = -> { ApplicationController.render(ProviderItem::CardComponent.new(item: item, visible_accounts: []), layout: false) }
+
+    item.update!(upstream_updated_at: 5.days.ago)
+    html = render.call
+    assert_includes html, "Bank not updated for 5 days"
+    assert_includes html, ERB::Util.html_escape(I18n.t("pluggy_items.pluggy_item.warnings.upstream_stale.description", count: 5))
+
+    # A failed sync may be why the data is old, so it is said first.
+    item.syncs.create!(status: "failed", error: "Pluggy is down")
+    html = render.call
+    assert_includes html, "Pluggy is down"
+    assert_not_includes html, "Bank not updated"
+
+    item.update!(status: :requires_update)
+    html = render.call
+    assert_includes html, "Needs attention"
+    assert_includes html, ERB::Util.html_escape(I18n.t("pluggy_items.pluggy_item.requires_update_description"))
+    assert_not_includes html, "Bank not updated"
+  end
+
   # #3630: a member shown one of a connection's two accounts must see only that one.
   test "the card lists only the accounts it is given" do
     html = render_card(user: :family_member, visible: :linked, linked: true, second_linked: true) do |visible|
