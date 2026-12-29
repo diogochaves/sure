@@ -251,7 +251,7 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
     @item.update!(owner: users(:family_admin))
     { "client" => "token-1", "test_client" => "token-2" }.each do |client_id, token|
       provider = mock("Provider::Pluggy")
-      provider.expects(:connect_token).with(client_user_id: "pluggy_#{@family.id}").returns(token)
+      provider.expects(:connect_token).with(client_user_id: "pluggy_#{@family.id}", reconnect: false).returns(token)
       Provider::Pluggy.expects(:new).with(has_entries(client_id: client_id, client_secret: client_id.sub("client", "secret"))).returns(provider)
     end
 
@@ -261,6 +261,62 @@ class PluggyItemsControllerTest < ActionDispatch::IntegrationTest
 
     post connect_token_pluggy_items_url, params: { pluggy_item: { credentials_from: @item.id } }
     assert_equal "token-2", response.parsed_body["access_token"]
+  end
+
+  test "reconnecting gets a token for the connection's own item, and only for the family's connections" do
+    Provider::Pluggy.any_instance.expects(:connect_token).with(client_user_id: "pluggy_#{@family.id}", reconnect: true).returns("token")
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: @item.id } }
+    assert_equal "token", response.parsed_body["access_token"]
+
+    foreign = families(:empty).pluggy_items.create!(name: "Other", client_id: "c", client_secret: "s", pluggy_item_id: "item-x")
+    post connect_token_pluggy_items_url, params: { pluggy_item: { reconnect: foreign.id } }
+    assert_response :not_found
+  end
+
+  test "only a bank connected through Pluggy Connect offers to reconnect" do
+    get settings_providers_url
+    assert_select "[data-action='pluggy#reconnect']", 0
+
+    @item.update!(raw_institution_payload: { "id" => 201 })
+    get settings_providers_url
+    assert_select "[data-action='pluggy#reconnect']", 1
+    assert_select "[data-pluggy-reconnect-id-value=?][data-pluggy-sync-url-value=?]", @item.id, sync_pluggy_item_path(@item, source: "panel")
+  end
+
+  test "deleting removes nothing while Pluggy cannot be reached" do
+    @item.update!(raw_institution_payload: { "id" => 201 })
+    AccountProvider.create!(account: accounts(:depository), provider: pluggy_accounts(:one))
+    Provider::Pluggy.any_instance.stubs(:get_item).raises(Provider::Pluggy::Error.new("offline", :network_error))
+
+    assert_no_difference("AccountProvider.count") { delete pluggy_item_url(@item) }
+    assert_equal I18n.t("pluggy_items.destroy.pluggy_unreachable"), flash[:alert]
+    assert_not @item.reload.scheduled_for_deletion
+
+    stub_upstream_item
+    Provider::Pluggy.any_instance.expects(:delete_item).once
+    assert_difference("AccountProvider.count", -1) { delete pluggy_item_url(@item) }
+    assert @item.reload.scheduled_for_deletion
+  end
+
+  test "deleting a connection Pluggy refuses to delete says the bank login is still there" do
+    @item.update!(raw_institution_payload: { "id" => 201 })
+    Provider::Pluggy.any_instance.stubs(:get_item).raises(Provider::Pluggy::AuthenticationError.new("expired", :client_secret_expired))
+
+    delete pluggy_item_url(@item)
+
+    assert @item.reload.scheduled_for_deletion
+    assert_equal I18n.t("pluggy_items.destroy.login_kept"), flash[:alert]
+  end
+
+  test "a connection given another Item ID while Pluggy deletes the first is kept" do
+    @item.update!(raw_institution_payload: { "id" => 201 })
+    stub_upstream_item
+    Provider::Pluggy.any_instance.stubs(:delete_item).with { PluggyItem.find(@item.id).update!(pluggy_item_id: "item-new") }
+
+    delete pluggy_item_url(@item)
+
+    assert_not @item.reload.scheduled_for_deletion
+    assert_equal I18n.t("pluggy_items.destroy.connection_changed"), flash[:alert]
   end
 
   test "without a token, Pluggy Connect gets the reason" do

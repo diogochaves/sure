@@ -90,10 +90,18 @@ class Provider::Pluggy
     raise incomplete("more than #{MAX_TRANSACTION_PAGES} pages of transactions")
   end
 
+  # Pluggy also erases the bank login it keeps and revokes the consent.
+  def delete_item
+    request_with_fresh_key(:delete, item_path)
+  end
+
   # The token Pluggy Connect opens with. The items it creates carry
   # `client_user_id`, which tells whose they are.
-  def connect_token(client_user_id:)
-    data = request_with_fresh_key(:post, "/connect_token", body: { options: { clientUserId: client_user_id } }.to_json)
+  # @param reconnect [Boolean] logs in to this item's bank again instead of
+  #   creating another item
+  def connect_token(client_user_id:, reconnect: false)
+    body = { itemId: (item_id if reconnect), options: { clientUserId: client_user_id } }.compact
+    data = request_with_fresh_key(:post, "/connect_token", body: body.to_json)
     data[:accessToken].presence || raise(Error.new(I18n.t("pluggy_items.api_errors.unreadable"), :unreadable))
   end
 
@@ -190,6 +198,7 @@ class Provider::Pluggy
     # their language. Pluggy's own reason goes to the log, without the rest of
     # the body.
     def handle_response(response)
+      return {} if response.code == 204
       return decoded(response) || raise(unreadable(response)) if response.code.in?([ 200, 201 ])
 
       error_type = ERROR_TYPES.fetch(response.code) { response.code >= 500 ? :server_error : :fetch_failed }
