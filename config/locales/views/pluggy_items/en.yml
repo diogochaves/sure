@@ -1,5 +1,9 @@
 en:
   pluggy_items:
+    account_names:
+      card: Card
+      checking: Account
+      savings: Savings
     api_errors:
       access_forbidden: "Pluggy refused access to this connection."
       bad_request: "Pluggy could not understand the request."
@@ -11,3 +15,6 @@ en:
       server_error: "Pluggy could not answer (error %{status}). Try again later."
       unauthorized: "Pluggy did not accept the client ID and secret."
       unreadable: "Pluggy sent an answer Sure could not read. Try again later."
+    errors:
+      item_changed: The Item ID was changed during the sync.
+      provider_not_configured: This Pluggy connection has no client ID and secret.
