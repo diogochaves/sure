@@ -13,6 +13,12 @@ class PluggyAccount::Transactions::Processor
   # interest and dividends (0306), which are income.
   FUNDS_MOVEMENT_CATEGORY = /\A(?:04(?!01)|03(?!06))\d{6}\z/
 
+  # A card purchase can stay pending until its bill is due, up to a month and
+  # ten days or so. One still pending after this long is a leftover: banks keep
+  # the whole amount of a purchase in installments pending next to the
+  # installments that posted.
+  STALE_AUTHORIZATION_AGE = 45.days
+
   def initialize(pluggy_account)
     @pluggy_account = pluggy_account
   end
@@ -51,7 +57,12 @@ class PluggyAccount::Transactions::Processor
 
     # The rows this import books.
     def rows
-      @rows ||= snapshot.reject { |row| pending?(row) && !include_pending? }
+      @rows ||= snapshot.reject { |row| pending?(row) && (!include_pending? || stale_authorization?(row)) }
+    end
+
+    def stale_authorization?(row)
+      date = parse_date(row[:date])
+      pluggy_account.credit_card? && date.present? && date < STALE_AUTHORIZATION_AGE.ago.to_date
     end
 
     def snapshot
@@ -112,7 +123,34 @@ class PluggyAccount::Transactions::Processor
       date = parse_date(row[:date])
       return if amount.nil? || date.nil?
 
+      date = card_booking_date(row, date) if pluggy_account.credit_card?
       { amount: round_money(amount, currency), currency: currency, date: date }
+    end
+
+    # An installment stays on the day an earlier sync booked it while Pluggy
+    # says the same about it. A later read can start partway through its bill,
+    # which then looks shorter than it is.
+    def card_booking_date(row, date)
+      booked_date, stored = booked_installments[row[:id].to_s]
+      return booked_date if stored && stored.slice("bill_id", "installment", "date") == card_facts(row).merge("date" => date.iso8601)
+
+      installments.booking_date(row, date)
+    end
+
+    def booked_installments
+      @booked_installments ||= pluggy_account.booked_entries
+        .where(external_id: snapshot.select { |row| card_facts(row)["installment"].to_i >= 2 }.pluck(:id))
+        .pluck(:external_id, :date, Arel.sql("transactions.extra -> 'pluggy'")).to_h { |id, date, stored| [ id, [ date, stored ] ] }
+    end
+
+    # What says which bill a card's row is on.
+    def card_facts(row)
+      card = row[:creditCardMetadata] || {}
+      { "bill_id" => card[:billId], "installment" => card[:installmentNumber] }.compact
+    end
+
+    def installments
+      @installments ||= PluggyAccount::Transactions::Installments.new(snapshot)
     end
 
     # A purchase in another currency is booked at what the account was charged
@@ -169,10 +207,13 @@ class PluggyAccount::Transactions::Processor
       {
         "id" => row[:id],
         "account_id" => pluggy_account.account_id,
+        # The day Pluggy dates it on, which can differ from the entry's.
+        "date" => parse_date(row[:date])&.iso8601,
         "pending" => pending?(row),
         "merchant" => merchant_name(row),
         "category" => row[:category],
         "category_id" => row[:categoryId],
+        **card_facts(row),
         **original_amount(row)
       }.compact
     end
@@ -184,8 +225,16 @@ class PluggyAccount::Transactions::Processor
       { "fx_from" => row[:currencyCode], "fx_amount" => parse_decimal(row[:amount])&.then { |amount| round_money(amount, row[:currencyCode]).to_s } }
     end
 
+    # Pluggy keeps a card's purchases pending until their bill is due. One
+    # already on a bill is spending like any other, and so is the second or a
+    # later installment of a purchase, so only the rest counts as pending.
     def pending?(row)
-      row[:status] == "PENDING"
+      row[:status] == "PENDING" && !(pluggy_account.credit_card? && on_a_bill?(row))
+    end
+
+    def on_a_bill?(row)
+      card = row[:creditCardMetadata] || {}
+      card[:billPostDate].present? || card[:installmentNumber].to_i >= 2
     end
 
     # PLUGGY_INCLUDE_PENDING when set, else the instance's own setting.
